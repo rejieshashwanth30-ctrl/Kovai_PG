@@ -44,7 +44,7 @@ export async function createNeonPool(connectionString = process.env.DATABASE_URL
     database,
     user,
     password,
-    max: 10,
+    max: 5,
     idleTimeoutMillis: 20_000,
     connectionTimeoutMillis: 15_000,
     ssl: {

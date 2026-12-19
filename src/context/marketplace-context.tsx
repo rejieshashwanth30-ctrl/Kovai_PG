@@ -22,7 +22,10 @@ import type {
 import { DEMO_PROPERTIES } from "@/data/demo-properties";
 import { DEMO_CURRENT_STUDENT, DEMO_OWNERS, DEMO_STUDENTS } from "@/data/demo-users";
 import { DEMO_LOCATIONS } from "@/data/locations";
-import { createClient as createSupabaseClient } from "@/utils/supabase/client";
+import {
+  createClient as createSupabaseClient,
+  isSupabaseConfigured,
+} from "@/utils/supabase/client";
 import { getRoleFromSupabaseUser } from "@/utils/supabase/auth-helpers";
 
 export interface ToastItem {
@@ -165,7 +168,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }
 
     let cancelled = false;
-    const supabase = createSupabaseClient();
+    let supabase: ReturnType<typeof createSupabaseClient> | null = null;
+    if (isSupabaseConfigured()) {
+      try {
+        supabase = createSupabaseClient();
+      } catch {
+        supabase = null;
+      }
+    }
 
     async function hydrate() {
       // 1. Public marketplace data (no PII)
@@ -189,6 +199,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       }
 
       // 2. Server-verified Supabase Auth session (NEVER trust localStorage roles)
+      if (!supabase) {
+        if (!cancelled) {
+          setSession(DEFAULT_SESSION);
+          setIsHydrated(true);
+        }
+        return;
+      }
+
       try {
         const {
           data: { user },
@@ -253,7 +271,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
     hydrate();
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const listener = supabase?.auth.onAuthStateChange((_event, nextSession) => {
       if (!nextSession?.user) {
         setSession(DEFAULT_SESSION);
         setSavedIds([]);
@@ -265,7 +283,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
     return () => {
       cancelled = true;
-      listener.subscription.unsubscribe();
+      listener?.data.subscription.unsubscribe();
     };
   }, []);
 
