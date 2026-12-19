@@ -1,0 +1,337 @@
+import type {
+  AccommodationType,
+  GenderPreference,
+  Enquiry,
+  ListingReport,
+  LocationRecord,
+  NotificationItem,
+  Owner,
+  Property,
+  Student,
+} from "@/types/domain";
+import type {
+  AccommodationType as DbAccommodationType,
+  GenderPreference as DbGenderPreference,
+  Prisma,
+} from "@prisma/client";
+
+export function toDbAccommodationType(type: AccommodationType): DbAccommodationType {
+  switch (type) {
+    case "Hostel":
+      return "hostel";
+    case "Private Room":
+      return "private_room";
+    case "Shared Room":
+      return "shared_room";
+    case "PG":
+    default:
+      return "pg";
+  }
+}
+
+export function fromDbAccommodationType(type: DbAccommodationType): AccommodationType {
+  switch (type) {
+    case "hostel":
+      return "Hostel";
+    case "private_room":
+      return "Private Room";
+    case "shared_room":
+      return "Shared Room";
+    case "pg":
+    default:
+      return "PG";
+  }
+}
+
+export function toDbGender(gender: GenderPreference): DbGenderPreference {
+  switch (gender) {
+    case "Girls":
+      return "girls";
+    case "Unisex":
+      return "unisex";
+    case "Boys":
+    default:
+      return "boys";
+  }
+}
+
+export function fromDbGender(gender: DbGenderPreference): GenderPreference {
+  switch (gender) {
+    case "girls":
+      return "Girls";
+    case "unisex":
+      return "Unisex";
+    case "boys":
+    default:
+      return "Boys";
+  }
+}
+
+export type DbPropertyWithRelations = Prisma.PropertyGetPayload<{
+  include: {
+    rooms: true;
+    images: true;
+    nearbyColleges: { include: { college: true } };
+    reviews: true;
+  };
+}>;
+
+export function mapPropertyFromDb(p: DbPropertyWithRelations): Property {
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    type: fromDbAccommodationType(p.type),
+    gender: fromDbGender(p.gender),
+    description: p.description,
+    highlights: p.highlights,
+    houseRules: p.houseRules,
+    noticePeriodDays: p.noticePeriodDays,
+    location: {
+      address: p.address,
+      area: p.area,
+      city: p.city,
+      state: p.state,
+      pincode: p.pincode,
+      placeId: p.placeId ?? undefined,
+      coordinates: { lat: p.lat, lng: p.lng },
+    },
+    nearbyColleges: p.nearbyColleges
+      .map((nc) => ({
+        collegeId: nc.collegeId,
+        collegeName: nc.college.name,
+        shortName: nc.college.shortName,
+        distanceKm: Number(nc.distanceKm),
+      }))
+      .sort((a, b) => a.distanceKm - b.distanceKm),
+    rooms: p.rooms.map((r) => ({
+      id: r.id,
+      label: r.label,
+      sharing: (r.sharing >= 4 ? 4 : r.sharing) as 1 | 2 | 3 | 4,
+      monthlyRent: r.monthlyRent,
+      deposit: r.deposit,
+      totalBeds: r.totalBeds,
+      availableBeds: r.availableBeds,
+      attachedBathroom: r.attachedBathroom,
+      ac: r.ac,
+    })),
+    facilities: p.facilities as Property["facilities"],
+    images: [...p.images]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((img) => ({
+        id: img.id,
+        url: img.url,
+        alt: img.alt,
+        category: img.category as Property["images"][number]["category"],
+        isPrimary: img.isPrimary,
+      })),
+    availability: {
+      totalBeds: p.totalBeds,
+      availableBeds: p.availableBeds,
+      status: p.availabilityStatus,
+      lastUpdatedAt: p.availabilityUpdatedAt.toISOString(),
+      updatedBy: p.availabilityUpdatedBy === "admin" ? "admin" : "owner",
+    },
+    ownerId: p.ownerId,
+    verificationStatus: p.verificationStatus,
+    verificationNote: p.verificationNote ?? undefined,
+    listingStatus: p.listingStatus,
+    isNew: p.isNew,
+    isFeatured: p.isFeatured,
+    viewsCount: p.viewsCount,
+    savesCount: p.savesCount,
+    enquiriesCount: p.enquiriesCount,
+    contactClicksCount: p.contactClicksCount,
+    whatsappClicksCount: p.whatsappClicksCount,
+    phoneClicksCount: p.phoneClicksCount,
+    directionsClicksCount: p.directionsClicksCount,
+    rating: p.rating !== null ? Number(p.rating) : null,
+    reviewsCount: p.reviewsCount,
+    reviews: [...p.reviews]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((r) => ({
+        id: r.id,
+        propertyId: r.propertyId,
+        studentName: r.studentName,
+        college: r.college,
+        rating: Number(r.rating),
+        comment: r.comment,
+        roomContext: r.roomContext ?? undefined,
+        stayedDuration: r.stayedDuration,
+        createdAt: r.createdAt.toISOString().slice(0, 10),
+        ownerReply:
+          r.ownerReply && r.ownerRepliedAt
+            ? { message: r.ownerReply, repliedAt: r.ownerRepliedAt.toISOString().slice(0, 10) }
+            : undefined,
+      })),
+    createdAt: p.createdAt.toISOString(),
+    dataSource: "database",
+  };
+}
+
+export function mapLocationFromDb(l: {
+  id: string;
+  name: string;
+  slug: string;
+  city: string;
+  pincode: string;
+  placeId: string | null;
+  lat: number;
+  lng: number;
+  active: boolean;
+  landmarks: string[];
+  description: string | null;
+}): LocationRecord {
+  return {
+    id: l.id,
+    name: l.name,
+    slug: l.slug,
+    city: l.city,
+    pincode: l.pincode,
+    placeId: l.placeId ?? undefined,
+    coordinates: { lat: l.lat, lng: l.lng },
+    active: l.active,
+    landmarks: l.landmarks,
+    description: l.description ?? undefined,
+  };
+}
+
+export function mapOwnerFromDb(o: {
+  id: string;
+  name: string;
+  email: string;
+  maskedPhone: string;
+  whatsappRef: string;
+  verified: boolean;
+  memberSince: Date;
+  responseTimeLabel: string;
+  responseRatePercent: number;
+  status: Owner["status"];
+  _count?: { properties: number };
+}): Owner {
+  return {
+    id: o.id,
+    name: o.name,
+    email: o.email,
+    maskedPhone: o.maskedPhone,
+    whatsappRef: o.whatsappRef,
+    verified: o.verified,
+    memberSince: o.memberSince.toISOString().slice(0, 10),
+    responseTimeLabel: o.responseTimeLabel,
+    responseRatePercent: o.responseRatePercent,
+    propertiesCount: o._count?.properties ?? 0,
+    status: o.status,
+  };
+}
+
+export function mapStudentFromDb(s: {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  collegeId: string | null;
+  preferredArea: string | null;
+  gender: DbGenderPreference | null;
+  budgetMin: number | null;
+  budgetMax: number | null;
+  preferredSharing: number | null;
+  requiredFacilities: string[];
+  foodRequired: boolean | null;
+  moveInMonth: string | null;
+  enquiriesCount: number;
+  status: "active" | "pending" | "suspended";
+  joinedAt: Date;
+}): Student {
+  return {
+    id: s.id,
+    name: s.name,
+    email: s.email,
+    phone: s.phone ?? undefined,
+    collegeId: s.collegeId ?? undefined,
+    preferredArea: s.preferredArea ?? undefined,
+    gender: s.gender ? fromDbGender(s.gender) : undefined,
+    budgetMin: s.budgetMin ?? undefined,
+    budgetMax: s.budgetMax ?? undefined,
+    preferredSharing: s.preferredSharing ? (s.preferredSharing as 1 | 2 | 3 | 4) : undefined,
+    requiredFacilities: s.requiredFacilities as Student["requiredFacilities"],
+    foodRequired: s.foodRequired ?? undefined,
+    moveInMonth: s.moveInMonth ?? undefined,
+    joinedAt: s.joinedAt.toISOString().slice(0, 10),
+    enquiriesCount: s.enquiriesCount,
+    status: s.status === "suspended" ? "suspended" : "active",
+  };
+}
+
+export function mapEnquiryFromDb(
+  e: Prisma.EnquiryGetPayload<{ include: { timeline: true } }>
+): Enquiry {
+  return {
+    id: e.id,
+    propertyId: e.propertyId,
+    propertyName: e.propertyName,
+    propertyArea: e.propertyArea,
+    studentId: e.studentId,
+    studentName: e.studentName,
+    studentEmail: e.studentEmail,
+    ownerId: e.ownerId,
+    roomTypeLabel: e.roomTypeLabel,
+    preferredMoveInDate: e.preferredMoveInDate.toISOString().slice(0, 10),
+    message: e.message,
+    status: e.status,
+    createdAt: e.createdAt.toISOString(),
+    updatedAt: e.updatedAt.toISOString(),
+    timeline: [...e.timeline]
+      .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
+      .map((t) => ({
+        status: t.status,
+        timestamp: t.timestamp.toISOString(),
+        note: t.note,
+      })),
+  };
+}
+
+export function mapReportFromDb(r: {
+  id: string;
+  propertyId: string;
+  propertyName: string;
+  area: string;
+  reportedBy: string;
+  reason: string;
+  details: string;
+  status: ListingReport["status"];
+  createdAt: Date;
+}): ListingReport {
+  return {
+    id: r.id,
+    propertyId: r.propertyId,
+    propertyName: r.propertyName,
+    area: r.area,
+    reportedBy: r.reportedBy,
+    reason: r.reason,
+    details: r.details,
+    status: r.status,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+export function mapNotificationFromDb(n: {
+  id: string;
+  role: NotificationItem["role"];
+  kind: NonNullable<NotificationItem["kind"]>;
+  title: string;
+  description: string;
+  href: string | null;
+  read: boolean;
+  createdAt: Date;
+}): NotificationItem {
+  return {
+    id: n.id,
+    role: n.role,
+    kind: n.kind,
+    title: n.title,
+    description: n.description,
+    href: n.href ?? undefined,
+    read: n.read,
+    createdAt: n.createdAt.toISOString(),
+  };
+}

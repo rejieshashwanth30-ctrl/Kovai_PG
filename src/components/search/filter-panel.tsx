@@ -1,0 +1,350 @@
+"use client";
+
+import React from "react";
+import { MapPin } from "lucide-react";
+import type {
+  AccommodationType,
+  FacilityKey,
+  GenderPreference,
+  SearchFilters,
+  SharingType,
+} from "@/types/domain";
+import { DEMO_COLLEGES } from "@/data/locations";
+import { FACILITIES } from "@/data/facilities";
+import { useMarketplace } from "@/context/marketplace-context";
+import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+interface FilterPanelProps {
+  filters: SearchFilters;
+  onChange: (next: SearchFilters) => void;
+  onReset: () => void;
+  onUseCurrentLocation?: () => void;
+}
+
+const RENT_PRESETS = [
+  { label: "Under ₹5,000", min: null, max: 5000 },
+  { label: "₹5,000–₹7,000", min: 5000, max: 7000 },
+  { label: "₹7,000–₹10,000", min: 7000, max: 10000 },
+  { label: "₹10,000+", min: 10000, max: null },
+];
+
+const ACCOMMODATION_TYPES: AccommodationType[] = ["PG", "Hostel", "Private Room", "Shared Room"];
+const SHARING_OPTIONS: Array<{ value: SharingType; label: string }> = [
+  { value: 1, label: "Single" },
+  { value: 2, label: "Double" },
+  { value: 3, label: "Triple" },
+  { value: 4, label: "4+ sharing" },
+];
+const GENDER_OPTIONS: GenderPreference[] = ["Boys", "Girls", "Unisex"];
+const DISTANCE_OPTIONS = [1, 3, 5, 10];
+const FILTER_FACILITIES: FacilityKey[] = [
+  "food",
+  "wifi",
+  "cctv",
+  "parking",
+  "power_backup",
+  "washing_machine",
+  "attached_bathroom",
+  "hot_water",
+  "ac",
+  "study_area",
+];
+
+function toggleItem<T>(list: T[], item: T): T[] {
+  return list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
+}
+
+export function FilterPanel({
+  filters,
+  onChange,
+  onReset,
+  onUseCurrentLocation,
+}: FilterPanelProps) {
+  const { locations } = useMarketplace();
+  const activeLocations = locations.filter((l) => l.active);
+
+  return (
+    <div className="space-y-6">
+      {/* Location */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Location</h3>
+          {onUseCurrentLocation && (
+            <button
+              type="button"
+              onClick={onUseCurrentLocation}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+            >
+              <MapPin className="h-3 w-3" /> Use current
+            </button>
+          )}
+        </div>
+        <Select
+          label="Area / Locality"
+          value={filters.area}
+          onChange={(e) => onChange({ ...filters, area: e.target.value, collegeId: "" })}
+        >
+          <option value="">All Coimbatore areas</option>
+          {activeLocations.map((loc) => (
+            <option key={loc.id} value={loc.name}>
+              {loc.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Near College"
+          value={filters.collegeId}
+          onChange={(e) => onChange({ ...filters, collegeId: e.target.value, area: "" })}
+        >
+          <option value="">Any college</option>
+          {DEMO_COLLEGES.map((col) => (
+            <option key={col.id} value={col.id}>
+              {col.shortName} — {col.area}
+            </option>
+          ))}
+        </Select>
+      </section>
+
+      {/* Distance */}
+      <section className="space-y-2.5 border-t border-border pt-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Distance</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {DISTANCE_OPTIONS.map((km) => {
+            const active = filters.maxDistanceKm === km;
+            return (
+              <button
+                key={km}
+                type="button"
+                onClick={() => onChange({ ...filters, maxDistanceKm: active ? null : km })}
+                className={cn(
+                  "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                  active
+                    ? "border-primary bg-primary-subtle text-primary"
+                    : "border-border bg-background text-secondary-text hover:border-border-strong"
+                )}
+              >
+                Within {km} km
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Rent */}
+      <section className="space-y-3 border-t border-border pt-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Monthly Rent</h3>
+        <div className="flex flex-wrap gap-1.5">
+          {RENT_PRESETS.map((preset) => {
+            const active = filters.minRent === preset.min && filters.maxRent === preset.max;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    minRent: active ? null : preset.min,
+                    maxRent: active ? null : preset.max,
+                  })
+                }
+                className={cn(
+                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  active
+                    ? "border-primary bg-primary-subtle text-primary"
+                    : "border-border bg-background text-secondary-text hover:border-border-strong"
+                )}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Input
+            type="number"
+            min={0}
+            step={500}
+            label="Min (₹)"
+            placeholder="e.g. 4000"
+            value={filters.minRent ?? ""}
+            onChange={(e) =>
+              onChange({ ...filters, minRent: e.target.value ? Number(e.target.value) : null })
+            }
+          />
+          <Input
+            type="number"
+            min={0}
+            step={500}
+            label="Max (₹)"
+            placeholder="e.g. 9000"
+            value={filters.maxRent ?? ""}
+            onChange={(e) =>
+              onChange({ ...filters, maxRent: e.target.value ? Number(e.target.value) : null })
+            }
+          />
+        </div>
+      </section>
+
+      {/* Accommodation */}
+      <section className="space-y-2.5 border-t border-border pt-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Accommodation</h3>
+        <div className="flex flex-wrap gap-1.5">
+          {ACCOMMODATION_TYPES.map((type) => {
+            const active = filters.types.includes(type);
+            return (
+              <button
+                key={type}
+                type="button"
+                onClick={() => onChange({ ...filters, types: toggleItem(filters.types, type) })}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  active
+                    ? "border-primary bg-primary-subtle text-primary"
+                    : "border-border bg-background text-secondary-text hover:border-border-strong"
+                )}
+              >
+                {type}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Sharing */}
+      <section className="space-y-2.5 border-t border-border pt-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Sharing</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {SHARING_OPTIONS.map((opt) => {
+            const active = filters.sharing.includes(opt.value);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onChange({ ...filters, sharing: toggleItem(filters.sharing, opt.value) })}
+                className={cn(
+                  "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                  active
+                    ? "border-primary bg-primary-subtle text-primary"
+                    : "border-border bg-background text-secondary-text hover:border-border-strong"
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Gender */}
+      <section className="space-y-2.5 border-t border-border pt-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Gender</h3>
+        <div className="grid grid-cols-3 gap-2">
+          {GENDER_OPTIONS.map((g) => {
+            const active = filters.gender === g;
+            return (
+              <button
+                key={g}
+                type="button"
+                onClick={() => onChange({ ...filters, gender: active ? "" : g })}
+                className={cn(
+                  "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                  active
+                    ? "border-primary bg-primary-subtle text-primary"
+                    : "border-border bg-background text-secondary-text hover:border-border-strong"
+                )}
+              >
+                {g}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Facilities */}
+      <section className="space-y-2.5 border-t border-border pt-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Facilities</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {FILTER_FACILITIES.map((key) => {
+            const meta = FACILITIES.find((f) => f.key === key);
+            const active = filters.facilities.includes(key);
+            return (
+              <label
+                key={key}
+                className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-xs font-medium text-foreground hover:bg-surface cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={() =>
+                    onChange({ ...filters, facilities: toggleItem(filters.facilities, key) })
+                  }
+                  className="h-3.5 w-3.5 rounded accent-primary"
+                />
+                <span className="truncate">{meta?.shortLabel ?? key}</span>
+              </label>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Availability & Verification */}
+      <section className="space-y-3 border-t border-border pt-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+          Availability & Trust
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              onChange({
+                ...filters,
+                availabilityFilter: filters.availabilityFilter === "available" ? "" : "available",
+              })
+            }
+            className={cn(
+              "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+              filters.availabilityFilter === "available"
+                ? "border-primary bg-primary-subtle text-primary"
+                : "border-border bg-background text-secondary-text hover:border-border-strong"
+            )}
+          >
+            Available
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onChange({
+                ...filters,
+                availabilityFilter: filters.availabilityFilter === "limited" ? "" : "limited",
+              })
+            }
+            className={cn(
+              "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+              filters.availabilityFilter === "limited"
+                ? "border-primary bg-primary-subtle text-primary"
+                : "border-border bg-background text-secondary-text hover:border-border-strong"
+            )}
+          >
+            Limited availability
+          </button>
+        </div>
+
+        <label className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2.5 text-sm cursor-pointer">
+          <span className="font-medium text-foreground text-xs">Verified properties only</span>
+          <input
+            type="checkbox"
+            checked={filters.verifiedOnly}
+            onChange={(e) => onChange({ ...filters, verifiedOnly: e.target.checked })}
+            className="h-4 w-4 rounded accent-primary"
+          />
+        </label>
+      </section>
+
+      <Button variant="outline" size="md" className="w-full" onClick={onReset}>
+        Reset all filters
+      </Button>
+    </div>
+  );
+}

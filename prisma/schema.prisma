@@ -1,0 +1,401 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  student
+  owner
+  admin
+}
+
+enum AccountStatus {
+  active
+  pending
+  suspended
+}
+
+enum AccommodationType {
+  pg
+  hostel
+  private_room
+  shared_room
+}
+
+enum GenderPreference {
+  boys
+  girls
+  unisex
+}
+
+enum AvailabilityStatus {
+  available
+  limited
+  full
+}
+
+enum VerificationStatus {
+  verified
+  pending
+  changes_requested
+  rejected
+}
+
+enum ListingStatus {
+  active
+  paused
+  full
+  draft
+  suspended
+}
+
+enum EnquiryStatus {
+  sent
+  viewed
+  contacted
+  closed
+}
+
+enum ReportStatus {
+  open
+  investigating
+  resolved
+  dismissed
+}
+
+enum AnalyticsEventType {
+  PROPERTY_VIEW
+  PROPERTY_SAVE
+  ENQUIRY_SENT
+  PHONE_CLICK
+  WHATSAPP_CLICK
+  DIRECTIONS_CLICK
+  IMAGE_VIEW
+}
+
+enum NotificationKind {
+  availability_alert
+  enquiry
+  verification
+  review
+  system
+}
+
+model Location {
+  id          String     @id
+  name        String     @unique
+  slug        String     @unique
+  city        String     @default("Coimbatore")
+  pincode     String
+  placeId     String?    @map("place_id")
+  lat         Float      @default(0)
+  lng         Float      @default(0)
+  active      Boolean    @default(true)
+  landmarks   String[]
+  description String?
+  properties  Property[]
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([active, name])
+  @@map("locations")
+}
+
+model College {
+  id        String                   @id
+  name      String
+  shortName String                   @unique @map("short_name")
+  area      String
+  lat       Float
+  lng       Float
+  aliases   String[]
+  students  Student[]
+  nearby    PropertyCollegeDistance[]
+
+  @@index([area])
+  @@map("colleges")
+}
+
+model Owner {
+  id                  String        @id
+  name                String
+  email               String        @unique
+  maskedPhone         String        @map("masked_phone")
+  whatsappRef         String        @map("whatsapp_ref")
+  verified            Boolean       @default(false)
+  memberSince         DateTime      @map("member_since") @db.Timestamptz(3)
+  responseTimeLabel   String        @map("response_time_label")
+  responseRatePercent Int           @default(90) @map("response_rate_percent")
+  status              AccountStatus @default(active)
+  properties          Property[]
+  enquiries           Enquiry[]
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status])
+  @@map("owners")
+}
+
+model Student {
+  id                 String           @id
+  name               String
+  email              String           @unique
+  phone              String?
+  collegeId          String?          @map("college_id")
+  college            College?         @relation(fields: [collegeId], references: [id], onDelete: SetNull)
+  preferredArea      String?          @map("preferred_area")
+  gender             GenderPreference?
+  budgetMin          Int?             @map("budget_min")
+  budgetMax          Int?             @map("budget_max")
+  preferredSharing   Int?             @map("preferred_sharing")
+  requiredFacilities String[]         @map("required_facilities")
+  foodRequired       Boolean?         @map("food_required")
+  moveInMonth        String?          @map("move_in_month")
+  enquiriesCount     Int              @default(0) @map("enquiries_count")
+  status             AccountStatus    @default(active)
+  joinedAt           DateTime         @default(now()) @map("joined_at") @db.Timestamptz(3)
+  enquiries          Enquiry[]
+  savedProperties    SavedProperty[]
+
+  @@index([collegeId])
+  @@index([status])
+  @@map("students")
+}
+
+model Property {
+  id                    String                    @id
+  slug                  String                    @unique
+  name                  String
+  type                  AccommodationType
+  gender                GenderPreference
+  description           String
+  highlights            String[]
+  houseRules            String[]                  @map("house_rules")
+  noticePeriodDays      Int                       @default(30) @map("notice_period_days")
+  address               String
+  area                  String
+  city                  String                    @default("Coimbatore")
+  state                 String                    @default("Tamil Nadu")
+  pincode               String
+  placeId               String?                   @map("place_id")
+  lat                   Float
+  lng                   Float
+  locationId            String?                   @map("location_id")
+  location              Location?                 @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  facilities            String[]
+  totalBeds             Int                       @default(0) @map("total_beds")
+  availableBeds         Int                       @default(0) @map("available_beds")
+  availabilityStatus    AvailabilityStatus        @default(available) @map("availability_status")
+  availabilityUpdatedAt DateTime                  @default(now()) @map("availability_updated_at") @db.Timestamptz(3)
+  availabilityUpdatedBy String                    @default("owner") @map("availability_updated_by")
+  ownerId               String                    @map("owner_id")
+  owner                 Owner                     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  verificationStatus    VerificationStatus        @default(pending) @map("verification_status")
+  verificationNote      String?                   @map("verification_note")
+  listingStatus         ListingStatus             @default(active) @map("listing_status")
+  isNew                 Boolean                   @default(false) @map("is_new")
+  isFeatured            Boolean                   @default(false) @map("is_featured")
+  viewsCount            Int                       @default(0) @map("views_count")
+  savesCount            Int                       @default(0) @map("saves_count")
+  enquiriesCount        Int                       @default(0) @map("enquiries_count")
+  contactClicksCount    Int                       @default(0) @map("contact_clicks_count")
+  whatsappClicksCount   Int                       @default(0) @map("whatsapp_clicks_count")
+  phoneClicksCount      Int                       @default(0) @map("phone_clicks_count")
+  directionsClicksCount Int                       @default(0) @map("directions_clicks_count")
+  rating                Decimal?                  @db.Decimal(3, 1)
+  reviewsCount          Int                       @default(0) @map("reviews_count")
+  rooms                 Room[]
+  images                PropertyImage[]
+  nearbyColleges        PropertyCollegeDistance[]
+  reviews               Review[]
+  enquiries             Enquiry[]
+  reports               ListingReport[]
+  savedBy               SavedProperty[]
+  availabilityUpdates   AvailabilityUpdate[]
+  analyticsEvents       PropertyAnalyticsEvent[]
+  createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId])
+  @@index([locationId])
+  @@index([listingStatus, verificationStatus, area])
+  @@index([area, gender])
+  @@index([availabilityStatus, availabilityUpdatedAt])
+  @@map("properties")
+}
+
+model Room {
+  id               String   @id
+  propertyId       String   @map("property_id")
+  property         Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  label            String
+  sharing          Int
+  monthlyRent      Int      @map("monthly_rent")
+  deposit          Int
+  totalBeds        Int      @map("total_beds")
+  availableBeds    Int      @map("available_beds")
+  attachedBathroom Boolean  @default(false) @map("attached_bathroom")
+  ac               Boolean  @default(false)
+
+  @@index([propertyId])
+  @@index([sharing, monthlyRent])
+  @@map("rooms")
+}
+
+model PropertyImage {
+  id         String   @id
+  propertyId String   @map("property_id")
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  url        String
+  alt        String
+  category   String
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  sortOrder  Int      @default(0) @map("sort_order")
+
+  @@index([propertyId])
+  @@map("property_images")
+}
+
+model PropertyCollegeDistance {
+  id         String   @id
+  propertyId String   @map("property_id")
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  collegeId  String   @map("college_id")
+  college    College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  distanceKm Decimal  @map("distance_km") @db.Decimal(5, 2)
+
+  @@unique([propertyId, collegeId])
+  @@index([collegeId, distanceKm])
+  @@index([propertyId])
+  @@map("property_college_distances")
+}
+
+model Review {
+  id              String    @id
+  propertyId      String    @map("property_id")
+  property        Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  studentName     String    @map("student_name")
+  college         String
+  rating          Decimal   @db.Decimal(3, 1)
+  comment         String
+  roomContext     String?   @map("room_context")
+  stayedDuration  String    @map("stayed_duration")
+  ownerReply      String?   @map("owner_reply")
+  ownerRepliedAt  DateTime? @map("owner_replied_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([propertyId, createdAt])
+  @@map("reviews")
+}
+
+model Enquiry {
+  id                  String           @id
+  propertyId          String           @map("property_id")
+  property            Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyName        String           @map("property_name")
+  propertyArea        String           @map("property_area")
+  studentId           String           @map("student_id")
+  student             Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentName         String           @map("student_name")
+  studentEmail        String           @map("student_email")
+  ownerId             String           @map("owner_id")
+  owner               Owner            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  roomTypeLabel       String           @map("room_type_label")
+  preferredMoveInDate DateTime         @map("preferred_move_in_date") @db.Date
+  message             String
+  status              EnquiryStatus    @default(sent)
+  timeline            EnquiryTimeline[]
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([propertyId])
+  @@index([studentId])
+  @@index([ownerId, status])
+  @@map("enquiries")
+}
+
+model EnquiryTimeline {
+  id        String        @id @default(cuid())
+  enquiryId String        @map("enquiry_id")
+  enquiry   Enquiry       @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  status    EnquiryStatus
+  note      String
+  timestamp DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([enquiryId, timestamp])
+  @@map("enquiry_timeline")
+}
+
+model SavedProperty {
+  id         String   @id @default(cuid())
+  studentId  String   @map("student_id")
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  propertyId String   @map("property_id")
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([studentId, propertyId])
+  @@index([studentId])
+  @@index([propertyId])
+  @@map("saved_properties")
+}
+
+model AvailabilityUpdate {
+  id           String   @id @default(cuid())
+  propertyId   String   @map("property_id")
+  property     Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  previousBeds Int      @map("previous_beds")
+  newBeds      Int      @map("new_beds")
+  updatedBy    String   @map("updated_by")
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@index([propertyId, updatedAt])
+  @@map("availability_updates")
+}
+
+model PropertyAnalyticsEvent {
+  id         String             @id @default(cuid())
+  propertyId String             @map("property_id")
+  property   Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  type       AnalyticsEventType
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([propertyId, type, createdAt])
+  @@map("property_analytics_events")
+}
+
+model ListingReport {
+  id           String       @id
+  propertyId   String       @map("property_id")
+  property     Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyName String       @map("property_name")
+  area         String
+  reportedBy   String       @map("reported_by")
+  reason       String
+  details      String
+  status       ReportStatus @default(open)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([propertyId])
+  @@index([status, createdAt])
+  @@map("listing_reports")
+}
+
+model Notification {
+  id          String           @id
+  role        UserRole
+  kind        NotificationKind @default(system)
+  title       String
+  description String
+  href        String?
+  read        Boolean          @default(false)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([role, read, createdAt])
+  @@map("notifications")
+}

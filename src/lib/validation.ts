@@ -1,0 +1,168 @@
+import { z } from "zod";
+
+const safeUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (val) => (val.startsWith("/") && !val.startsWith("//")) || val.startsWith("https://"),
+    "Image URL must be a relative path or HTTPS URL."
+  );
+
+export const roomSchema = z
+  .object({
+    id: z.string().min(1).max(80).optional(),
+    label: z.string().trim().min(2).max(60),
+    sharing: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    monthlyRent: z.number().int().min(500).max(200000),
+    deposit: z.number().int().min(0).max(500000),
+    totalBeds: z.number().int().min(1).max(500),
+    availableBeds: z.number().int().min(0).max(500),
+    attachedBathroom: z.boolean(),
+    ac: z.boolean(),
+  })
+  .refine((r) => r.availableBeds <= r.totalBeds, {
+    message: "Available beds cannot exceed total beds.",
+    path: ["availableBeds"],
+  });
+
+export const facilityEnum = z.enum([
+  "food",
+  "wifi",
+  "parking",
+  "cctv",
+  "power_backup",
+  "attached_bathroom",
+  "washing_machine",
+  "ac",
+  "hot_water",
+  "study_area",
+]);
+
+export const propertyCreateSchema = z.object({
+  name: z.string().trim().min(3).max(120),
+  type: z.enum(["PG", "Hostel", "Private Room", "Shared Room"]),
+  gender: z.enum(["Boys", "Girls", "Unisex"]),
+  description: z.string().trim().min(20).max(2000),
+  highlights: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
+  houseRules: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
+  noticePeriodDays: z.number().int().min(0).max(180).optional(),
+  location: z.object({
+    address: z.string().trim().min(5).max(300),
+    area: z.string().trim().min(2).max(80),
+    city: z.string().trim().min(2).max(60).default("Coimbatore"),
+    state: z.string().trim().min(2).max(60).default("Tamil Nadu"),
+    pincode: z.string().regex(/^\d{6}$/, "Pincode must be a 6-digit number."),
+    placeId: z.string().max(120).optional(),
+    coordinates: z.object({
+      lat: z.number().min(10.7, "Property must be within Coimbatore service bounds.").max(11.35, "Property must be within Coimbatore service bounds."),
+      lng: z.number().min(76.65, "Property must be within Coimbatore service bounds.").max(77.3, "Property must be within Coimbatore service bounds."),
+    }),
+  }),
+  rooms: z.array(roomSchema).min(1).max(20),
+  facilities: z.array(facilityEnum).max(10).default([]),
+  images: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80).optional(),
+        url: safeUrlSchema,
+        alt: z.string().trim().min(2).max(160),
+        category: z.enum(["exterior", "room", "common", "bathroom"]),
+        isPrimary: z.boolean().optional(),
+      })
+    )
+    .max(20)
+    .default([]),
+  nearbyColleges: z
+    .array(
+      z.object({
+        collegeId: z.string().min(1).max(80),
+        distanceKm: z.number().min(0).max(100),
+      })
+    )
+    .max(10)
+    .optional(),
+});
+
+export const propertyPatchSchema = z.object({
+  availableBeds: z.number().int().min(0).max(500).optional(),
+  listingStatus: z.enum(["active", "paused", "full", "draft", "suspended"]).optional(),
+  verificationStatus: z.enum(["verified", "pending", "changes_requested", "rejected"]).optional(),
+  verificationNote: z.string().trim().max(500).optional(),
+  name: z.string().trim().min(3).max(120).optional(),
+  description: z.string().trim().min(20).max(2000).optional(),
+  type: z.enum(["PG", "Hostel", "Private Room", "Shared Room"]).optional(),
+  gender: z.enum(["Boys", "Girls", "Unisex"]).optional(),
+});
+
+export const enquiryCreateSchema = z.object({
+  propertyId: z.string().min(1).max(80),
+  roomTypeLabel: z.string().trim().min(2).max(80),
+  preferredMoveInDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format."),
+  message: z.string().trim().min(5).max(1000),
+});
+
+export const enquiryPatchSchema = z.object({
+  status: z.enum(["sent", "viewed", "contacted", "closed"]),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const reportCreateSchema = z.object({
+  propertyId: z.string().min(1).max(80),
+  reason: z.enum([
+    "Wrong rent",
+    "Property unavailable",
+    "Wrong location",
+    "Misleading photos",
+    "Incorrect information",
+    "Owner issue",
+    "Other",
+  ]),
+  details: z.string().trim().min(5).max(1000),
+});
+
+export const reportPatchSchema = z.object({
+  status: z.enum(["open", "investigating", "resolved", "dismissed"]),
+});
+
+export const locationCreateSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9-]+$/),
+  city: z.string().trim().min(2).max(60).default("Coimbatore"),
+  pincode: z.string().regex(/^\d{6}$/, "Pincode must be a 6-digit number."),
+  coordinates: z.object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+  }),
+  landmarks: z.array(z.string().trim().max(80)).max(15).default([]),
+  active: z.boolean().default(true),
+});
+
+export const locationPatchSchema = z.object({
+  active: z.boolean(),
+});
+
+export const reviewCreateSchema = z.object({
+  action: z.literal("create"),
+  propertyId: z.string().min(1).max(80),
+  rating: z.number().min(1).max(5),
+  comment: z.string().trim().min(10).max(1000),
+  roomContext: z.string().trim().max(80).optional(),
+});
+
+export const reviewReplySchema = z.object({
+  action: z.literal("reply"),
+  reviewId: z.string().min(1).max(80),
+  message: z.string().trim().min(2).max(600),
+});
+
+export const eventSchema = z.object({
+  propertyId: z.string().min(1).max(80),
+  // ENQUIRY_SENT is strictly recorded server-side inside POST /api/enquiries transaction
+  type: z.enum(["PROPERTY_VIEW", "PROPERTY_SAVE", "PHONE_CLICK", "WHATSAPP_CLICK", "DIRECTIONS_CLICK", "IMAGE_VIEW"]),
+});
+
+export const savedSchema = z.object({
+  propertyId: z.string().min(1).max(80),
+  saved: z.boolean(),
+});
