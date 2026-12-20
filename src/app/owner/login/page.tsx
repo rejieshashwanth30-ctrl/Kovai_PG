@@ -1,55 +1,144 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { BadgeCheck, BarChart3, BedDouble, ArrowLeft } from "lucide-react";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Modal } from "@/components/ui/modal";
 import { useMarketplace } from "@/context/marketplace-context";
-import { createClient as createSupabaseClient } from "@/utils/supabase/client";
-import { getRoleFromSupabaseUser } from "@/utils/supabase/auth-helpers";
+import {
+  createClient as createSupabaseClient,
+  isSupabaseConfigured,
+} from "@/utils/supabase/client";
+import {
+  mapAuthError,
+  mapAuthRedirectError,
+  sanitizePostAuthPath,
+} from "@/lib/auth-errors";
+import type { UserRole } from "@/types/domain";
 
-export default function OwnerLoginPage() {
-  const router = useRouter();
-  const { login } = useMarketplace();
+function OwnerLoginForm() {
+  const searchParams = useSearchParams();
+  const { showToast } = useMarketplace();
+  const redirectError = mapAuthRedirectError(searchParams.get("error"));
+  const nextParam = searchParams.get("next");
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
+  const [forgotMessage, setForgotMessage] = useState("");
+  const [forgotError, setForgotError] = useState("");
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.trim() || !email.includes("@") || password.length < 6) {
+    if (submitting) return;
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || password.length < 6) {
       setError("Enter a valid email and password (at least 6 characters).");
       return;
     }
+
+    if (!isSupabaseConfigured()) {
+      setError("Authentication service is temporarily unavailable. Please try again later.");
+      return;
+    }
+
     setError("");
     setSubmitting(true);
     try {
       const supabase = createSupabaseClient();
       const { data, error: authErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: cleanEmail,
         password,
       });
-      if (authErr || !data.user) {
-        setError(authErr?.message ?? "Invalid owner credentials.");
+      if (authErr || !data.user || !data.session) {
+        setError(mapAuthError(authErr, "Invalid email or password."));
         return;
       }
-      const verifiedRole = getRoleFromSupabaseUser(data.user);
-      if (verifiedRole !== "owner" && verifiedRole !== "admin") {
-        setError("This account does not have owner permissions.");
+
+      const meRes = await fetch("/api/auth/me", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!meRes.ok) {
+        setError("Signed in, but your browser session could not be established. Please allow cookies and try again.");
         return;
       }
-      login(verifiedRole, data.user.email ?? email.trim());
-      router.push("/owner/dashboard");
-    } catch {
-      setError("Unable to reach Supabase Auth. You can use Demo Owner Preview below.");
+
+      const me = (await meRes.json()) as {
+        user: { id: string; email: string; name: string; role: UserRole };
+      };
+      if (me.user.role !== "owner" && me.user.role !== "admin") {
+        setError("This account is registered as a Student. Use Student Login or sign in with an Owner account.");
+        return;
+      }
+
+      // Recover Neon Owner profile row if missing
+      await fetch("/api/auth/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({}),
+      }).catch(() => {});
+
+      const target = sanitizePostAuthPath(
+        nextParam && nextParam.startsWith("/owner") ? nextParam : "/owner/dashboard",
+        me.user.role
+      );
+      window.location.assign(target);
+    } catch (err) {
+      setError(mapAuthError(err, "Unable to connect. Please check your internet connection."));
     } finally {
       setSubmitting(false);
     }
   }
+
+  async function handleForgot(e: React.FormEvent) {
+    e.preventDefault();
+    if (forgotSubmitting) return;
+    setForgotError("");
+    setForgotMessage("");
+
+    const cleanEmail = forgotEmail.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setForgotError("Please enter a valid email address.");
+      return;
+    }
+
+    setForgotSubmitting(true);
+    try {
+      const supabase = createSupabaseClient();
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      });
+      if (resetErr) {
+        setForgotError(mapAuthError(resetErr, "Could not send reset link. Please try again."));
+        return;
+      }
+      setForgotMessage("If an account exists for that email, a password reset link has been sent.");
+      showToast({
+        title: "Password reset requested",
+        description: "Check your email for the reset link.",
+        variant: "success",
+      });
+    } catch (err) {
+      setForgotError(mapAuthError(err, "Unable to connect. Please check your internet connection."));
+    } finally {
+      setForgotSubmitting(false);
+    }
+  }
+
+  const displayedError = error || redirectError;
 
   return (
     <div className="min-h-screen bg-surface flex flex-col">
@@ -64,7 +153,6 @@ export default function OwnerLoginPage() {
 
       <div className="flex flex-1 items-center justify-center px-4 py-12">
         <div className="grid w-full max-w-4xl gap-10 lg:grid-cols-12 lg:items-center">
-          {/* Owner Onboarding Context */}
           <div className="lg:col-span-6 space-y-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">
               Owner Portal Access
@@ -91,7 +179,6 @@ export default function OwnerLoginPage() {
             </ul>
           </div>
 
-          {/* Login Form */}
           <div className="lg:col-span-6">
             <div className="rounded-2xl border border-border bg-background p-6 sm:p-8 shadow-[var(--shadow-subtle)] space-y-5">
               <div>
@@ -101,30 +188,50 @@ export default function OwnerLoginPage() {
                 </p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                 <Input
                   type="email"
                   label="Owner Email"
                   placeholder="owner@residency.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  inputMode="email"
+                  autoComplete="email"
                   required
                 />
-                <Input
-                  type="password"
+                <PasswordInput
+                  id="owner-login-password"
                   label="Password"
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
                   required
+                  labelTrailing={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotEmail(email);
+                        setForgotError("");
+                        setForgotMessage("");
+                        setForgotOpen(true);
+                      }}
+                      className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  }
                 />
-                {error && (
-                  <p role="alert" className="text-xs font-medium text-danger">
-                    {error}
+                {displayedError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger"
+                  >
+                    {displayedError}
                   </p>
                 )}
-                <Button type="submit" size="lg" className="w-full" loading={submitting}>
-                  Sign in as Owner
+                <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={submitting}>
+                  {submitting ? "Signing in..." : "Sign in as Owner"}
                 </Button>
               </form>
 
@@ -135,11 +242,63 @@ export default function OwnerLoginPage() {
                     Create Owner Account
                   </Link>
                 </p>
+                <p className="text-center text-xs text-muted-foreground">
+                  Looking for a PG?{" "}
+                  <Link href="/login" className="font-medium text-foreground hover:underline">
+                    Student Login
+                  </Link>
+                </p>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      <Modal
+        open={forgotOpen}
+        onClose={() => setForgotOpen(false)}
+        title="Reset password"
+        description="Enter your registered owner email to receive a password reset link."
+      >
+        <form onSubmit={handleForgot} className="space-y-4" noValidate>
+          <Input
+            type="email"
+            label="Email address"
+            required
+            placeholder="owner@example.com"
+            inputMode="email"
+            autoComplete="email"
+            value={forgotEmail}
+            onChange={(e) => setForgotEmail(e.target.value)}
+          />
+          {forgotError && (
+            <p role="alert" className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger">
+              {forgotError}
+            </p>
+          )}
+          {forgotMessage && (
+            <p className="rounded-lg border border-success-border bg-success-subtle px-3 py-2 text-xs font-medium text-success">
+              {forgotMessage}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" className="flex-1" onClick={() => setForgotOpen(false)}>
+              Close
+            </Button>
+            <Button type="submit" className="flex-1" loading={forgotSubmitting} disabled={forgotSubmitting}>
+              {forgotSubmitting ? "Sending..." : "Send reset link"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
+  );
+}
+
+export default function OwnerLoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-surface" />}>
+      <OwnerLoginForm />
+    </Suspense>
   );
 }

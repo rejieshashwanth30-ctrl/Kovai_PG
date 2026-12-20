@@ -13,8 +13,8 @@ import { formatINR, formatRelativeTime } from "@/lib/utils";
 import { computeListingHealth } from "@/lib/listing-health";
 
 export default function OwnerPropertiesPage() {
-  const { properties, owners, setListingStatus, updateAvailability } = useMarketplace();
-  const ownerId = owners[0].id;
+  const { properties, currentOwner, setListingStatus, updateAvailability } = useMarketplace();
+  const ownerId = currentOwner.id;
   const myProperties = properties.filter((p) => p.ownerId === ownerId);
 
   return (

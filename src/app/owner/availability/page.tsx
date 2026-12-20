@@ -9,8 +9,8 @@ import { useMarketplace } from "@/context/marketplace-context";
 import { formatRelativeTime, isAvailabilityStale } from "@/lib/utils";
 
 export default function OwnerAvailabilityPage() {
-  const { properties, owners, updateAvailability } = useMarketplace();
-  const ownerId = owners[0].id;
+  const { properties, currentOwner, updateAvailability } = useMarketplace();
+  const ownerId = currentOwner.id;
   const myProperties = properties.filter((p) => p.ownerId === ownerId);
   const [drafts, setDrafts] = useState<Record<string, number>>({});
 

@@ -12,9 +12,9 @@ import { useMarketplace } from "@/context/marketplace-context";
 import { buildPropertySeries, computePropertyEngagement } from "@/lib/listing-health";
 
 export default function OwnerAnalyticsPage() {
-  const { properties, owners } = useMarketplace();
+  const { properties, currentOwner } = useMarketplace();
   const [range, setRange] = useState<"7d" | "30d" | "90d" | "all">("30d");
-  const ownerId = owners[0].id;
+  const ownerId = currentOwner.id;
   const myProperties = properties.filter((p) => p.ownerId === ownerId);
 
   const totals = myProperties.reduce(

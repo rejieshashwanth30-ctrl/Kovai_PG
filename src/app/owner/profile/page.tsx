@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BadgeCheck } from "lucide-react";
 import { OwnerShell } from "@/components/owner/owner-shell";
 import { Button } from "@/components/ui/button";
@@ -9,11 +9,17 @@ import { Badge } from "@/components/ui/badge";
 import { useMarketplace } from "@/context/marketplace-context";
 
 export default function OwnerProfilePage() {
-  const { owners, updateOwnerProfile } = useMarketplace();
-  const owner = owners[0];
+  const { currentOwner, updateOwnerProfile } = useMarketplace();
+  const owner = currentOwner;
   const [name, setName] = useState(owner.name);
   const [email, setEmail] = useState(owner.email);
   const [responseTimeLabel, setResponseTimeLabel] = useState(owner.responseTimeLabel);
+
+  useEffect(() => {
+    setName(owner.name);
+    setEmail(owner.email);
+    setResponseTimeLabel(owner.responseTimeLabel);
+  }, [owner.id, owner.name, owner.email, owner.responseTimeLabel]);
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();

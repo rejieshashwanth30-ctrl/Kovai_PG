@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StudentShell } from "@/components/student/student-shell";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -20,6 +20,25 @@ export default function StudentPreferencesPage() {
   const [requiredFacilities, setRequiredFacilities] = useState<FacilityKey[]>(
     currentStudent.requiredFacilities ?? ["wifi", "food"]
   );
+
+  useEffect(() => {
+    setCollegeId(currentStudent.collegeId ?? "");
+    setPreferredArea(currentStudent.preferredArea ?? "");
+    setGender(currentStudent.gender ?? "Boys");
+    setBudgetMin(currentStudent.budgetMin ?? 5000);
+    setBudgetMax(currentStudent.budgetMax ?? 8500);
+    setPreferredSharing(currentStudent.preferredSharing ?? 2);
+    setRequiredFacilities(currentStudent.requiredFacilities ?? ["wifi", "food"]);
+  }, [
+    currentStudent.id,
+    currentStudent.collegeId,
+    currentStudent.preferredArea,
+    currentStudent.gender,
+    currentStudent.budgetMin,
+    currentStudent.budgetMax,
+    currentStudent.preferredSharing,
+    currentStudent.requiredFacilities,
+  ]);
 
   function toggleFacility(key: FacilityKey) {
     setRequiredFacilities((prev) =>

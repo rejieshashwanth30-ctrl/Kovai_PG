@@ -26,8 +26,8 @@ import {
 } from "@/lib/listing-health";
 
 export function OwnerDashboardView() {
-  const { properties, owners, enquiries } = useMarketplace();
-  const owner = owners[0];
+  const { properties, currentOwner, enquiries } = useMarketplace();
+  const owner = currentOwner;
   const myProperties = properties.filter((p) => p.ownerId === owner.id);
   const myEnquiries = enquiries.filter((e) => e.ownerId === owner.id);
 

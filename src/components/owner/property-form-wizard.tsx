@@ -50,8 +50,8 @@ const SAMPLE_PHOTOS = [
 
 export function PropertyFormWizard({ existingProperty }: { existingProperty?: Property }) {
   const router = useRouter();
-  const { locations, owners, addProperty, updateProperty } = useMarketplace();
-  const owner = owners[0];
+  const { locations, currentOwner, addProperty, updateProperty } = useMarketplace();
+  const owner = currentOwner;
 
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");

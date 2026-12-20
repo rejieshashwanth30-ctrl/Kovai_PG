@@ -125,9 +125,9 @@ export function Header() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => {
-                    logout();
-                    router.push("/");
+                  onClick={async () => {
+                    await logout();
+                    window.location.assign("/");
                   }}
                   aria-label="Log out"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
@@ -209,10 +209,10 @@ export function Header() {
                   variant="outline"
                   size="lg"
                   className="w-full"
-                  onClick={() => {
-                    logout();
+                  onClick={async () => {
                     setMobileOpen(false);
-                    router.push("/");
+                    await logout();
+                    window.location.assign("/");
                   }}
                 >
                   Log out ({session.name.split(" ")[0]})

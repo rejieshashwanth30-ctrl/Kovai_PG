@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StudentShell } from "@/components/student/student-shell";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -13,6 +13,13 @@ export default function StudentProfilePage() {
   const [email, setEmail] = useState(currentStudent.email);
   const [collegeId, setCollegeId] = useState(currentStudent.collegeId ?? "");
   const [moveInMonth, setMoveInMonth] = useState(currentStudent.moveInMonth ?? "January 2027");
+
+  useEffect(() => {
+    setName(currentStudent.name);
+    setEmail(currentStudent.email);
+    setCollegeId(currentStudent.collegeId ?? "");
+    setMoveInMonth(currentStudent.moveInMonth ?? "January 2027");
+  }, [currentStudent.id, currentStudent.name, currentStudent.email, currentStudent.collegeId, currentStudent.moveInMonth]);
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();

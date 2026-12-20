@@ -5,6 +5,15 @@ import { getRoleFromSupabaseUser } from "@/utils/supabase/auth-helpers";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+function redirectWithCookies(url: URL, source: NextResponse): NextResponse {
+  const redirect = NextResponse.redirect(url);
+  source.cookies.getAll().forEach((cookie) => {
+    redirect.cookies.set(cookie);
+  });
+  redirect.headers.set("Cache-Control", "private, no-store");
+  return redirect;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request: {
@@ -40,7 +49,8 @@ export async function updateSession(request: NextRequest) {
 
   // Protected private route boundaries enforced before rendering
   const isOwnerPublicAuth = pathname === "/owner/login" || pathname === "/owner/register";
-  const isOwnerPrivate = pathname === "/owner" || (pathname.startsWith("/owner/") && !isOwnerPublicAuth);
+  const isOwnerPrivate =
+    pathname === "/owner" || (pathname.startsWith("/owner/") && !isOwnerPublicAuth);
   const isAdminPrivate = pathname === "/admin" || pathname.startsWith("/admin/");
   const isStudentPrivate = pathname === "/student" || pathname.startsWith("/student/");
 
@@ -49,7 +59,7 @@ export async function updateSession(request: NextRequest) {
       const loginTarget = isOwnerPrivate ? "/owner/login" : "/login";
       const url = new URL(loginTarget, request.url);
       url.searchParams.set("next", pathname);
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url, supabaseResponse);
     }
 
     const role = getRoleFromSupabaseUser(user);
@@ -57,20 +67,23 @@ export async function updateSession(request: NextRequest) {
     if (isAdminPrivate && role !== "admin") {
       const url = new URL("/login", request.url);
       url.searchParams.set("error", "unauthorized");
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url, supabaseResponse);
     }
 
     if (isOwnerPrivate && role !== "owner" && role !== "admin") {
       const url = new URL("/owner/login", request.url);
       url.searchParams.set("error", "owner_required");
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url, supabaseResponse);
     }
 
     if (isStudentPrivate && role !== "student" && role !== "admin") {
       const url = new URL("/login", request.url);
       url.searchParams.set("error", "unauthorized");
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url, supabaseResponse);
     }
+
+    // Prevent browser back-button from serving cached private HTML after logout
+    supabaseResponse.headers.set("Cache-Control", "private, no-store, max-age=0");
   }
 
   return supabaseResponse;

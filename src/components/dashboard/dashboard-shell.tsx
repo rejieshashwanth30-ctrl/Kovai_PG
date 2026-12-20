@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Menu, X, LogOut, ArrowUpRight, Lock } from "lucide-react";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
 import { buttonStyles } from "@/components/ui/button";
@@ -32,7 +32,6 @@ export function DashboardShell({
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const { session, isHydrated, logout } = useMarketplace();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -49,8 +48,10 @@ export function DashboardShell({
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  // Enforce strict role separation on private portals (UI gate backed by server auth in production)
-  const isAuthorized = session.isAuthenticated && session.role === role;
+  // Enforce strict role separation on private portals (UI gate backed by server auth & proxy)
+  const isAuthorized =
+    session.isAuthenticated &&
+    (session.role === role || (role !== "admin" && session.role === "admin"));
 
   if (isHydrated && !isAuthorized) {
     const loginHref = role === "owner" ? "/owner/login" : "/login";
@@ -149,9 +150,9 @@ export function DashboardShell({
           </Link>
           <button
             type="button"
-            onClick={() => {
-              logout();
-              router.push("/");
+            onClick={async () => {
+              await logout();
+              window.location.assign("/");
             }}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-secondary-text hover:bg-muted hover:text-danger cursor-pointer"
           >

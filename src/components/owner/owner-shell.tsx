@@ -14,8 +14,8 @@ import { DashboardShell, type SidebarNavItem } from "@/components/dashboard/dash
 import { useMarketplace } from "@/context/marketplace-context";
 
 export function OwnerShell({ children }: { children: React.ReactNode }) {
-  const { owners, enquiries } = useMarketplace();
-  const currentOwnerId = owners[0]?.id ?? "own-01";
+  const { currentOwner, enquiries } = useMarketplace();
+  const currentOwnerId = currentOwner.id;
   const newEnquiries = enquiries.filter((e) => e.ownerId === currentOwnerId && e.status === "sent").length;
 
   const navItems: SidebarNavItem[] = [

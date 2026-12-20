@@ -48,6 +48,7 @@ interface MarketplaceContextValue {
   owners: Owner[];
   students: Student[];
   currentStudent: Student;
+  currentOwner: Owner;
   locations: LocationRecord[];
   enquiries: Enquiry[];
   reports: ListingReport[];
@@ -65,9 +66,9 @@ interface MarketplaceContextValue {
   showToast: (toast: Omit<ToastItem, "id">) => void;
   dismissToast: (id: string) => void;
 
-  // Auth (UI demo session — replace with Supabase Auth later)
-  login: (role: UserRole, email?: string, name?: string) => void;
-  logout: () => void;
+  // Auth (server-verified Supabase Auth session)
+  refreshSession: () => Promise<void>;
+  logout: () => Promise<void>;
 
   // Analytics tracking
   trackPropertyEvent: (propertyId: string, type: AnalyticsEventType) => void;
@@ -130,6 +131,20 @@ const DEFAULT_SESSION: AuthSession = {
   email: DEMO_CURRENT_STUDENT.email,
 };
 
+const EMPTY_OWNER_PROFILE: Owner = {
+  id: "",
+  name: "Property Owner",
+  email: "",
+  maskedPhone: "+91 ••••• ••000",
+  whatsappRef: "",
+  verified: false,
+  memberSince: new Date().toISOString().slice(0, 10),
+  responseTimeLabel: "New host",
+  responseRatePercent: 100,
+  propertiesCount: 0,
+  status: "active",
+};
+
 const MarketplaceContext = createContext<MarketplaceContextValue | null>(null);
 
 export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
@@ -142,6 +157,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     ...DEMO_CURRENT_STUDENT,
     status: "active",
   });
+  const [currentOwner, setCurrentOwner] = useState<Owner>(EMPTY_OWNER_PROFILE);
   const [locations, setLocations] = useState<LocationRecord[]>(DEMO_LOCATIONS);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [reports, setReports] = useState<ListingReport[]>([]);
@@ -154,6 +170,150 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [dbConnected, setDbConnected] = useState(false);
+
+  const clearPrivateState = useCallback(() => {
+    setSession(DEFAULT_SESSION);
+    setCurrentStudent({ ...DEMO_CURRENT_STUDENT, status: "active" });
+    setCurrentOwner(EMPTY_OWNER_PROFILE);
+    setSavedIds([]);
+    setEnquiries([]);
+    setReports([]);
+    setNotifications([]);
+  }, []);
+
+  const hydrateAuthenticatedUser = useCallback(
+    async (
+      supabase: ReturnType<typeof createSupabaseClient>,
+      isCancelled: () => boolean = () => false
+    ) => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (isCancelled()) return;
+
+        if (!user) {
+          clearPrivateState();
+          return;
+        }
+
+        const role = getRoleFromSupabaseUser(user);
+        const name =
+          (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim()) ||
+          user.email?.split("@")[0] ||
+          "User";
+        const email = user.email ?? "";
+
+        setSession({
+          isAuthenticated: true,
+          role,
+          userId: user.id,
+          name,
+          email,
+        });
+
+        // Load role-scoped private data only after verified server getUser()
+        if (role === "admin") {
+          const admRes = await fetch("/api/admin/overview", { cache: "no-store" });
+          if (admRes.ok && !isCancelled()) {
+            const adm = await admRes.json();
+            if (adm.properties) setProperties(adm.properties);
+            if (adm.owners) setOwners(adm.owners);
+            if (adm.students) setStudents(adm.students);
+            if (adm.locations) setLocations(adm.locations);
+            if (adm.enquiries) setEnquiries(adm.enquiries);
+            if (adm.reports) setReports(adm.reports);
+          }
+        } else if (role === "owner") {
+          const fallbackOwner: Owner = {
+            ...EMPTY_OWNER_PROFILE,
+            id: user.id,
+            name,
+            email,
+          };
+          const ownRes = await fetch("/api/owner/me", { cache: "no-store" });
+          if (ownRes.ok && !isCancelled()) {
+            const own = (await ownRes.json()) as {
+              owner?: Owner | null;
+              properties?: Property[];
+              enquiries?: Enquiry[];
+              notifications?: NotificationItem[];
+            };
+            if (own.owner) {
+              setCurrentOwner(own.owner);
+            } else {
+              // Recover Neon owner profile automatically if missing
+              const recRes = await fetch("/api/auth/profile", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({}),
+              }).catch(() => null);
+              if (recRes && recRes.ok && !isCancelled()) {
+                const rec = (await recRes.json()) as { owner?: Owner };
+                setCurrentOwner(rec.owner ?? fallbackOwner);
+              } else if (!isCancelled()) {
+                setCurrentOwner(fallbackOwner);
+              }
+            }
+            if (own.properties && own.properties.length > 0) {
+              setProperties((prev) => {
+                const byId = new Map(prev.map((p) => [p.id, p]));
+                for (const op of own.properties!) byId.set(op.id, op);
+                return Array.from(byId.values());
+              });
+            }
+            if (own.enquiries) setEnquiries(own.enquiries);
+            if (own.notifications) setNotifications(own.notifications);
+          } else if (!isCancelled()) {
+            setCurrentOwner(fallbackOwner);
+          }
+        } else {
+          const fallbackStudent: Student = {
+            id: user.id,
+            name,
+            email,
+            requiredFacilities: [],
+            enquiriesCount: 0,
+            joinedAt: new Date().toISOString().slice(0, 10),
+            status: "active",
+          };
+          const stuRes = await fetch("/api/student/me", { cache: "no-store" });
+          if (stuRes.ok && !isCancelled()) {
+            const stu = (await stuRes.json()) as {
+              student?: Student | null;
+              enquiries?: Enquiry[];
+              savedIds?: string[];
+              notifications?: NotificationItem[];
+            };
+            if (stu.student) {
+              setCurrentStudent(stu.student);
+            } else {
+              // Recover Neon student profile automatically if missing
+              const recRes = await fetch("/api/auth/profile", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({}),
+              }).catch(() => null);
+              if (recRes && recRes.ok && !isCancelled()) {
+                const rec = (await recRes.json()) as { student?: Student };
+                setCurrentStudent(rec.student ?? fallbackStudent);
+              } else if (!isCancelled()) {
+                setCurrentStudent(fallbackStudent);
+              }
+            }
+            if (stu.enquiries) setEnquiries(stu.enquiries);
+            if (stu.savedIds) setSavedIds(stu.savedIds);
+            if (stu.notifications) setNotifications(stu.notifications);
+          } else if (!isCancelled()) {
+            setCurrentStudent(fallbackStudent);
+          }
+        }
+      } catch {
+        if (!isCancelled()) clearPrivateState();
+      }
+    },
+    [clearPrivateState]
+  );
 
   // Restore non-sensitive recently-viewed IDs locally; verify auth strictly via Supabase Auth server check.
   useEffect(() => {
@@ -168,6 +328,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }
 
     let cancelled = false;
+    let lastUserId: string | null = null;
     let supabase: ReturnType<typeof createSupabaseClient> | null = null;
     if (isSupabaseConfigured()) {
       try {
@@ -201,83 +362,35 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       // 2. Server-verified Supabase Auth session (NEVER trust localStorage roles)
       if (!supabase) {
         if (!cancelled) {
-          setSession(DEFAULT_SESSION);
+          clearPrivateState();
           setIsHydrated(true);
         }
         return;
       }
 
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (cancelled) return;
-        if (user) {
-          const role = getRoleFromSupabaseUser(user);
-          const name =
-            (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim()) ||
-            user.email?.split("@")[0] ||
-            "User";
-          setSession({
-            isAuthenticated: true,
-            role,
-            userId: user.id,
-            name,
-            email: user.email ?? "",
-          });
-
-          // Load role-scoped private data only after verified auth
-          if (role === "admin") {
-            const admRes = await fetch("/api/admin/overview", { cache: "no-store" });
-            if (admRes.ok && !cancelled) {
-              const adm = await admRes.json();
-              if (adm.properties) setProperties(adm.properties);
-              if (adm.owners) setOwners(adm.owners);
-              if (adm.students) setStudents(adm.students);
-              if (adm.locations) setLocations(adm.locations);
-              if (adm.enquiries) setEnquiries(adm.enquiries);
-              if (adm.reports) setReports(adm.reports);
-            }
-          } else if (role === "owner") {
-            const ownRes = await fetch("/api/owner/me", { cache: "no-store" });
-            if (ownRes.ok && !cancelled) {
-              const own = await ownRes.json();
-              if (own.enquiries) setEnquiries(own.enquiries);
-              if (own.notifications) setNotifications(own.notifications);
-            }
-          } else {
-            const stuRes = await fetch("/api/student/me", { cache: "no-store" });
-            if (stuRes.ok && !cancelled) {
-              const stu = await stuRes.json();
-              if (stu.student) setCurrentStudent(stu.student);
-              if (stu.enquiries) setEnquiries(stu.enquiries);
-              if (stu.savedIds) setSavedIds(stu.savedIds);
-              if (stu.notifications) setNotifications(stu.notifications);
-            }
-          }
-        } else {
-          setSession(DEFAULT_SESSION);
-          setSavedIds([]);
-          setEnquiries([]);
-          setReports([]);
-          setNotifications([]);
-        }
-      } catch {
-        if (!cancelled) setSession(DEFAULT_SESSION);
-      } finally {
-        if (!cancelled) setIsHydrated(true);
-      }
+      await hydrateAuthenticatedUser(supabase, () => cancelled);
+      if (!cancelled) setIsHydrated(true);
     }
 
     hydrate();
 
-    const listener = supabase?.auth.onAuthStateChange((_event, nextSession) => {
-      if (!nextSession?.user) {
-        setSession(DEFAULT_SESSION);
-        setSavedIds([]);
-        setEnquiries([]);
-        setReports([]);
-        setNotifications([]);
+    const listener = supabase?.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "SIGNED_OUT" || !nextSession?.user) {
+        lastUserId = null;
+        clearPrivateState();
+        return;
+      }
+      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        // Avoid redundant re-hydration for identical user during mount, while syncing cross-tab sign-ins & profile edits
+        if (event === "SIGNED_IN" && lastUserId === nextSession.user.id) return;
+        lastUserId = nextSession.user.id;
+        if (supabase) {
+          void hydrateAuthenticatedUser(supabase, () => cancelled);
+        }
+        return;
+      }
+      if (event === "TOKEN_REFRESHED") {
+        lastUserId = nextSession.user.id;
       }
     });
 
@@ -285,7 +398,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       cancelled = true;
       listener?.data.subscription.unsubscribe();
     };
-  }, []);
+  }, [clearPrivateState, hydrateAuthenticatedUser]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -309,53 +422,31 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }, 3600);
   }, []);
 
-  const login = useCallback(
-    (role: UserRole, email?: string, name?: string) => {
-      if (role === "owner") {
-        const owner = owners[0];
-        setSession({
-          isAuthenticated: true,
-          role: "owner",
-          userId: owner.id,
-          name: name ?? owner.name,
-          email: email ?? owner.email,
-        });
-      } else if (role === "admin") {
-        setSession({
-          isAuthenticated: true,
-          role: "admin",
-          userId: "adm-01",
-          name: name ?? "Platform Admin",
-          email: email ?? "admin@kovaipg.in",
-        });
-      } else {
-        setSession({
-          isAuthenticated: true,
-          role: "student",
-          userId: currentStudent.id,
-          name: name ?? currentStudent.name,
-          email: email ?? currentStudent.email,
-        });
-      }
-      showToast({
-        title: "Signed in successfully",
-        description: `Active role: ${role.toUpperCase()} (demo session).`,
-        variant: "success",
-      });
-    },
-    [owners, currentStudent, showToast]
-  );
-
-  const logout = useCallback(() => {
+  const refreshSession = useCallback(async () => {
+    if (!isSupabaseConfigured()) {
+      clearPrivateState();
+      return;
+    }
     try {
       const supabase = createSupabaseClient();
-      supabase.auth.signOut().catch(() => {});
+      await hydrateAuthenticatedUser(supabase);
     } catch {
-      // Ignore missing client env in static preview
+      clearPrivateState();
     }
-    setSession(DEFAULT_SESSION);
+  }, [clearPrivateState, hydrateAuthenticatedUser]);
+
+  const logout = useCallback(async () => {
+    if (isSupabaseConfigured()) {
+      try {
+        const supabase = createSupabaseClient();
+        await supabase.auth.signOut();
+      } catch {
+        // Still clear local UI state even if network signOut fails
+      }
+    }
+    clearPrivateState();
     showToast({ title: "Logged out", description: "You have been signed out.", variant: "default" });
-  }, [showToast]);
+  }, [clearPrivateState, showToast]);
 
   const trackPropertyEvent = useCallback((propertyId: string, type: AnalyticsEventType) => {
     const now = new Date().toISOString();
@@ -407,7 +498,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         fetch("/api/saved", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ studentId: currentStudent.id, propertyId, saved: !exists }),
+          body: JSON.stringify({ propertyId, saved: !exists }),
         }).catch(() => {});
         if (exists) {
           showToast({
@@ -518,9 +609,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: newEnquiry.id,
           propertyId: property.id,
-          studentId: currentStudent.id,
           roomTypeLabel: payload.roomTypeLabel,
           preferredMoveInDate: payload.preferredMoveInDate,
           message: payload.message,
@@ -832,6 +921,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const updateOwnerProfile = useCallback(
     (ownerId: string, updates: Partial<Owner>) => {
       setOwners((prev) => prev.map((o) => (o.id === ownerId ? { ...o, ...updates } : o)));
+      setCurrentOwner((prev) => (prev.id === ownerId ? { ...prev, ...updates } : prev));
       showToast({ title: "Owner profile updated", variant: "success" });
     },
     [showToast]
@@ -942,6 +1032,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         owners,
         students,
         currentStudent,
+        currentOwner,
         locations,
         enquiries,
         reports,
@@ -956,7 +1047,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         dbConnected,
         showToast,
         dismissToast,
-        login,
+        refreshSession,
         logout,
         trackPropertyEvent,
         toggleSaved,

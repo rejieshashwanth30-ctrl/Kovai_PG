@@ -12,9 +12,9 @@ import { formatRelativeTime, formatShortDate } from "@/lib/utils";
 import type { EnquiryStatus } from "@/types/domain";
 
 export default function OwnerEnquiriesPage() {
-  const { owners, enquiries, updateEnquiryStatus, showToast } = useMarketplace();
+  const { currentOwner, enquiries, updateEnquiryStatus, showToast } = useMarketplace();
   const [filter, setFilter] = useState<"all" | EnquiryStatus>("all");
-  const ownerId = owners[0].id;
+  const ownerId = currentOwner.id;
   const all = enquiries.filter((e) => e.ownerId === ownerId);
   const list = filter === "all" ? all : all.filter((e) => e.status === filter);
 

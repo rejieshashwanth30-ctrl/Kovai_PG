@@ -1,67 +1,175 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
-import { useMarketplace } from "@/context/marketplace-context";
-import { createClient as createSupabaseClient } from "@/utils/supabase/client";
+import { PasswordInput } from "@/components/ui/password-input";
+import {
+  createClient as createSupabaseClient,
+  isSupabaseConfigured,
+} from "@/utils/supabase/client";
+import { mapAuthError } from "@/lib/auth-errors";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
-  const router = useRouter();
-  const { login, updateStudentProfile } = useMarketplace();
   const [accountType, setAccountType] = useState<"student" | "owner">("student");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [collegeId, setCollegeId] = useState("col-psg-tech");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [ownerProvisioningEnabled, setOwnerProvisioningEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/config", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((cfg: { ownerProvisioningEnabled?: boolean } | null) => {
+        if (active && cfg) setOwnerProvisioningEnabled(Boolean(cfg.ownerProvisioningEnabled));
+      })
+      .catch(() => {
+        if (active) setOwnerProvisioningEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !email.includes("@") || password.length < 6) {
-      setError("Please fill all fields. Password must be at least 6 characters.");
+    if (submitting) return;
+
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (cleanName.length < 2) {
+      setError("Please enter your full name.");
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Please choose a password of at least 8 characters.");
+      return;
+    }
+
+    if (!isSupabaseConfigured()) {
+      setError("Authentication service is temporarily unavailable. Please try again later.");
+      return;
+    }
+
     setError("");
     setSubmitting(true);
+
     try {
       const supabase = createSupabaseClient();
-      const { data, error: signUpErr } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { full_name: name.trim(), college_id: collegeId || null },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-            accountType === "owner" ? "/owner/properties/new" : "/student/dashboard"
-          )}`,
-        },
-      });
-      if (signUpErr) {
-        setError(signUpErr.message);
+
+      if (accountType === "owner") {
+        // Server-side owner creation sets trusted app_metadata.role = "owner"
+        const res = await fetch("/api/auth/register-owner", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: cleanName,
+            email: cleanEmail,
+            phone: phone.trim() || null,
+            password,
+          }),
+        });
+        const payload = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          setError(payload.error ?? "Could not create your owner account. Please try again.");
+          return;
+        }
+
+        // Sign in immediately so SSR session cookie carries app_metadata.role = "owner"
+        const { data: loginData, error: loginErr } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (loginErr || !loginData.user || !loginData.session) {
+          setError(mapAuthError(loginErr, "Account created, but automatic sign-in failed. Please log in."));
+          return;
+        }
+
+        const meRes = await fetch("/api/auth/me", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!meRes.ok) {
+          setError("Account created, but session could not be established. Please allow cookies and sign in.");
+          return;
+        }
+
+        window.location.assign("/owner/dashboard");
         return;
       }
-      if (accountType === "student") {
-        updateStudentProfile({ name: name.trim(), email: email.trim(), collegeId });
+
+      // Student signup — Confirm Email is OFF, so session is returned immediately
+      const { data, error: signUpErr } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: {
+            full_name: cleanName,
+            college_id: collegeId || null,
+          },
+        },
+      });
+
+      if (signUpErr) {
+        setError(mapAuthError(signUpErr, "Could not create your account. Please try again."));
+        return;
       }
-      if (data.session) {
-        login(accountType, email.trim(), name.trim());
-        router.push(accountType === "owner" ? "/owner/properties/new" : "/student/dashboard");
-      } else {
-        setError("");
-        router.push("/login");
+
+      if (!data.user || !data.session) {
+        setError(
+          "Your account could not be signed in automatically. Please check if this email is already registered or try logging in."
+        );
+        return;
       }
-    } catch {
-      setError("Unable to reach Supabase Auth right now.");
+
+      // Ensure SSR cookie is visible server-side
+      const meRes = await fetch("/api/auth/me", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!meRes.ok) {
+        setError("Account created, but session could not be established. Please log in.");
+        return;
+      }
+
+      // Create Neon PostgreSQL Student profile row keyed by Supabase user.id
+      const profileRes = await fetch("/api/auth/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          name: cleanName,
+          collegeId: collegeId || null,
+        }),
+      });
+      if (!profileRes.ok && profileRes.status >= 500) {
+        // Non-fatal: dashboard hydrate() will safely retry profile creation on load
+        console.warn("Student profile sync deferred to next load.");
+      }
+
+      window.location.assign("/student/dashboard");
+    } catch (err) {
+      setError(mapAuthError(err, "Unable to connect. Please check your internet connection."));
     } finally {
       setSubmitting(false);
     }
   }
+
+  const ownerBlocked = accountType === "owner" && ownerProvisioningEnabled === false;
 
   return (
     <div className="min-h-screen flex flex-col justify-center bg-surface px-4 py-12">
@@ -84,7 +192,10 @@ export default function RegisterPage() {
               <button
                 key={t}
                 type="button"
-                onClick={() => setAccountType(t)}
+                onClick={() => {
+                  setAccountType(t);
+                  setError("");
+                }}
                 className={cn(
                   "rounded-md py-2 text-xs font-semibold transition-colors cursor-pointer",
                   accountType === t ? "bg-background text-foreground shadow-sm" : "text-secondary-text"
@@ -95,12 +206,26 @@ export default function RegisterPage() {
             ))}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {ownerBlocked && (
+            <p
+              role="alert"
+              className="rounded-lg border border-warning-border bg-warning-subtle px-3 py-2.5 text-xs text-warning"
+            >
+              Owner self-registration is temporarily unavailable while owner account provisioning is being enabled. Student signup is open right now, and existing provisioned owners can sign in via{" "}
+              <Link href="/owner/login" className="underline font-semibold">
+                Owner Login
+              </Link>
+              .
+            </p>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <Input
               label="Full name"
               placeholder={accountType === "owner" ? "e.g. Ramesh Kumar" : "e.g. Arjun Krishnan"}
               value={name}
               onChange={(e) => setName(e.target.value)}
+              autoComplete="name"
               required
             />
             <Input
@@ -109,9 +234,21 @@ export default function RegisterPage() {
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              inputMode="email"
+              autoComplete="email"
               required
             />
-            {accountType === "student" && (
+            {accountType === "owner" ? (
+              <Input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                label="Phone (kept masked publicly)"
+                placeholder="+91 98400 00000"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            ) : (
               <Select
                 label="College (optional)"
                 value={collegeId}
@@ -125,23 +262,36 @@ export default function RegisterPage() {
                 ))}
               </Select>
             )}
-            <Input
-              type="password"
+            <PasswordInput
               label="Password"
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
               required
             />
 
             {error && (
-              <p role="alert" className="text-xs font-medium text-danger">
+              <p
+                role="alert"
+                className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger"
+              >
                 {error}
               </p>
             )}
 
-            <Button type="submit" size="lg" className="w-full" loading={submitting}>
-              {accountType === "owner" ? "Create Owner Account" : "Create Account"}
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              loading={submitting}
+              disabled={submitting || ownerBlocked}
+            >
+              {submitting
+                ? "Creating account..."
+                : accountType === "owner"
+                  ? "Create Owner Account"
+                  : "Create Account"}
             </Button>
           </form>
 
@@ -154,7 +304,10 @@ export default function RegisterPage() {
 
         <p className="text-center text-sm text-secondary-text">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-primary hover:underline">
+          <Link
+            href={accountType === "owner" ? "/owner/login" : "/login"}
+            className="font-semibold text-primary hover:underline"
+          >
             Login
           </Link>
         </p>
