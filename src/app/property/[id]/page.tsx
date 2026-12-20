@@ -2,27 +2,50 @@ import type { Metadata } from "next";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { PropertyDetailClient } from "@/components/property/property-detail-client";
-import { DEMO_PROPERTIES, getStartingRent } from "@/data/demo-properties";
+import { getDb } from "@/lib/db";
 import { formatINR } from "@/lib/utils";
 
 type Params = Promise<{ id: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const property = DEMO_PROPERTIES.find((p) => p.id === id);
 
-  if (!property) {
+  try {
+    const prisma = await getDb();
+    const property = await prisma.property.findUnique({
+      where: { id },
+      select: {
+        name: true,
+        type: true,
+        gender: true,
+        area: true,
+        availableBeds: true,
+        listingStatus: true,
+        rooms: { select: { monthlyRent: true } },
+      },
+    });
+
+    if (!property || property.listingStatus === "draft" || property.listingStatus === "suspended") {
+      return {
+        title: "Property Details",
+        description: "View PG, hostel, and shared room details on Kovai PG.",
+      };
+    }
+
+    const rent =
+      property.rooms.length > 0 ? Math.min(...property.rooms.map((r) => r.monthlyRent)) : 0;
+    return {
+      title: `${property.name} — ${property.area}, Coimbatore`,
+      description: `Student accommodation in ${property.area}, Coimbatore${
+        rent > 0 ? ` starting at ${formatINR(rent)}/month` : ""
+      }. ${property.availableBeds} beds available.`,
+    };
+  } catch {
     return {
       title: "Property Details",
       description: "View PG, hostel, and shared room details on Kovai PG.",
     };
   }
-
-  const rent = getStartingRent(property);
-  return {
-    title: `${property.name} — ${property.location.area}, Coimbatore`,
-    description: `${property.type} for ${property.gender} in ${property.location.area}, Coimbatore starting at ${formatINR(rent)}/month. ${property.availability.availableBeds} beds available.`,
-  };
 }
 
 export default async function PropertyDetailPage({ params }: { params: Params }) {

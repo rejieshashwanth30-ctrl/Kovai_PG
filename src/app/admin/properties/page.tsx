@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMarketplace } from "@/context/marketplace-context";
-import { getStartingRent } from "@/data/demo-properties";
+import { getStartingRent } from "@/lib/property-utils";
 import { formatINR, formatRelativeTime } from "@/lib/utils";
 
 export default function AdminPropertiesPage() {

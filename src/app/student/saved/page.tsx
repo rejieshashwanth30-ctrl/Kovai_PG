@@ -7,7 +7,7 @@ import { PropertyCard } from "@/components/property/property-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
 import { formatINR } from "@/lib/utils";
-import { getStartingRent } from "@/data/demo-properties";
+import { getStartingRent } from "@/lib/property-utils";
 
 export default function StudentSavedPage() {
   const { properties, savedIds, notifications } = useMarketplace();

@@ -48,7 +48,7 @@ export default function AdminReportsPage() {
                     }
                     className="capitalize self-start"
                   >
-                    {rep.status}
+                    {rep.status === "investigating" ? "Under Review" : rep.status}
                   </Badge>
                 </div>
 
@@ -59,27 +59,27 @@ export default function AdminReportsPage() {
 
                 <div className="flex flex-wrap gap-2">
                   {rep.status === "open" && (
-                    <Button variant="outline" size="sm" onClick={() => updateReportStatus(rep.id, "investigating")}>
-                      Investigate
+                    <Button variant="outline" size="sm" onClick={() => void updateReportStatus(rep.id, "investigating")}>
+                      Mark Under Review
                     </Button>
                   )}
                   {rep.status !== "resolved" && (
-                    <Button size="sm" onClick={() => updateReportStatus(rep.id, "resolved")}>
+                    <Button size="sm" onClick={() => void updateReportStatus(rep.id, "resolved")}>
                       Resolve
                     </Button>
                   )}
                   <Button
                     variant="danger"
                     size="sm"
-                    onClick={() => {
-                      setListingStatus(rep.propertyId, "suspended");
-                      updateReportStatus(rep.id, "resolved");
+                    onClick={async () => {
+                      await setListingStatus(rep.propertyId, "suspended");
+                      await updateReportStatus(rep.id, "resolved");
                     }}
                   >
                     Suspend Listing
                   </Button>
                   {rep.status !== "dismissed" && (
-                    <Button variant="ghost" size="sm" onClick={() => updateReportStatus(rep.id, "dismissed")}>
+                    <Button variant="ghost" size="sm" onClick={() => void updateReportStatus(rep.id, "dismissed")}>
                       Dismiss
                     </Button>
                   )}

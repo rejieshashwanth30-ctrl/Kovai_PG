@@ -71,11 +71,13 @@ enum ReportStatus {
 enum AnalyticsEventType {
   PROPERTY_VIEW
   PROPERTY_SAVE
+  PROPERTY_UNSAVE
   ENQUIRY_SENT
   PHONE_CLICK
   WHATSAPP_CLICK
   DIRECTIONS_CLICK
   IMAGE_VIEW
+  MAP_VIEW
 }
 
 enum NotificationKind {
@@ -155,10 +157,15 @@ model Student {
   preferredSharing   Int?             @map("preferred_sharing")
   requiredFacilities String[]         @map("required_facilities")
   foodRequired       Boolean?         @map("food_required")
+  foodPreference     String?          @map("food_preference")
+  acPreference       String?          @map("ac_preference")
+  wifiPreference     String?          @map("wifi_preference")
+  maxDistanceKm      Int?             @map("max_distance_km")
   moveInMonth        String?          @map("move_in_month")
   enquiriesCount     Int              @default(0) @map("enquiries_count")
   status             AccountStatus    @default(active)
   joinedAt           DateTime         @default(now()) @map("joined_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   enquiries          Enquiry[]
   savedProperties    SavedProperty[]
 
@@ -177,6 +184,14 @@ model Property {
   highlights            String[]
   houseRules            String[]                  @map("house_rules")
   noticePeriodDays      Int                       @default(30) @map("notice_period_days")
+  foodCharge            Int?                      @map("food_charge")
+  foodIncluded          Boolean                   @default(false) @map("food_included")
+  electricityCharge     Int?                      @map("electricity_charge")
+  electricityIncluded   Boolean                   @default(false) @map("electricity_included")
+  maintenanceCharge     Int?                      @map("maintenance_charge")
+  maintenanceIncluded   Boolean                   @default(false) @map("maintenance_included")
+  otherMonthlyCharge    Int?                      @map("other_monthly_charge")
+  otherChargeLabel      String?                   @map("other_charge_label")
   address               String
   area                  String
   city                  String                    @default("Coimbatore")
@@ -218,6 +233,7 @@ model Property {
   savedBy               SavedProperty[]
   availabilityUpdates   AvailabilityUpdate[]
   analyticsEvents       PropertyAnalyticsEvent[]
+  verifications         PropertyVerification[]
   createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -306,6 +322,10 @@ model Enquiry {
   ownerId             String           @map("owner_id")
   owner               Owner            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   roomTypeLabel       String           @map("room_type_label")
+  budget              Int?
+  occupants           Int?
+  foodPreference      String?          @map("food_preference")
+  acPreference        String?          @map("ac_preference")
   preferredMoveInDate DateTime         @map("preferred_move_in_date") @db.Date
   message             String
   status              EnquiryStatus    @default(sent)
@@ -375,15 +395,33 @@ model ListingReport {
   property     Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   propertyName String       @map("property_name")
   area         String
+  reporterId   String?      @map("reporter_id")
   reportedBy   String       @map("reported_by")
   reason       String
   details      String
   status       ReportStatus @default(open)
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([propertyId])
+  @@index([reporterId])
   @@index([status, createdAt])
   @@map("listing_reports")
+}
+
+model PropertyVerification {
+  id         String             @id
+  propertyId String             @map("property_id")
+  property   Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  adminId    String             @map("admin_id")
+  status     VerificationStatus
+  notes      String?
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([propertyId, createdAt])
+  @@index([status])
+  @@map("property_verifications")
 }
 
 model Notification {

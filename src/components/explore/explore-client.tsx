@@ -42,7 +42,17 @@ const PropertyMap = dynamic(() => import("@/components/search/property-map"), {
 export function ExploreClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { properties, locations, showToast } = useMarketplace();
+  const {
+    properties,
+    locations,
+    marketplaceLoading,
+    marketplaceError,
+    retryMarketplace,
+    trackPropertyEvent,
+    showToast,
+  } = useMarketplace();
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locationMessage, setLocationMessage] = useState<string>("");
 
   const [filters, setFilters] = useState<SearchFilters>(() => {
     const q = searchParams.get("q") ?? "";
@@ -75,7 +85,6 @@ export function ExploreClient() {
   const [showMapDesktop, setShowMapDesktop] = useState(true);
   const [activePropertyId, setActivePropertyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [hasError, setHasError] = useState(false);
 
   // Sync URL params when navigating between chips/header links
   useEffect(() => {
@@ -95,12 +104,13 @@ export function ExploreClient() {
 
   function applyFilters(next: SearchFilters) {
     setLoading(true);
-    setHasError(false);
     setFilters(next);
-    window.setTimeout(() => setLoading(false), 160);
+    window.setTimeout(() => setLoading(false), 120);
   }
 
   function handleReset() {
+    setUserCoords(null);
+    setLocationMessage("");
     applyFilters(DEFAULT_FILTERS);
     router.replace("/explore", { scroll: false });
   }
@@ -142,37 +152,50 @@ export function ExploreClient() {
   }
 
   function handleUseCurrentLocation() {
-    if (!navigator.geolocation) {
+    setLocationMessage("");
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationMessage("Location access is unavailable. Search for a location manually instead.");
       showToast({
-        title: "Location unavailable",
-        description: "Showing listings centered around Peelamedu, Coimbatore.",
+        title: "We couldn't access your location.",
+        description: "Search for an area manually instead.",
         variant: "warning",
       });
-      applyFilters({ ...filters, area: "Peelamedu", collegeId: "", maxDistanceKm: 5 });
       return;
     }
+
     navigator.geolocation.getCurrentPosition(
-      () => {
+      (pos) => {
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserCoords(coords);
+        setLocationMessage("");
+        applyFilters({ ...filters, area: "", collegeId: "", sortBy: "distance" });
         showToast({
           title: "Location detected",
-          description: "Showing closest PGs within 5 km in Coimbatore.",
+          description: "Showing PGs sorted by distance from your current location.",
           variant: "success",
         });
-        applyFilters({ ...filters, sortBy: "distance", maxDistanceKm: 5 });
       },
-      () => {
+      (geoErr) => {
+        const message =
+          geoErr.code === geoErr.PERMISSION_DENIED
+            ? "Location access is unavailable. Search for a location manually instead."
+            : geoErr.code === geoErr.TIMEOUT
+              ? "Location request timed out. Search for an area manually instead."
+              : "We couldn't access your location. Search for an area manually instead.";
+        setLocationMessage(message);
         showToast({
-          title: "Permission denied",
-          description: "Select a locality or college instead.",
+          title: "We couldn't access your location.",
+          description: "Search for an area manually instead.",
           variant: "warning",
         });
-      }
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 }
     );
   }
 
   const results = useMemo(
-    () => filterAndSortProperties(properties, filters, DEMO_COLLEGES, locations),
-    [properties, filters, locations]
+    () => filterAndSortProperties(properties, filters, DEMO_COLLEGES, locations, userCoords),
+    [properties, filters, locations, userCoords]
   );
 
   const activeCount = countActiveFilters(filters);
@@ -355,7 +378,10 @@ export function ExploreClient() {
               </button>
               <button
                 type="button"
-                onClick={() => setMobileView("map")}
+                onClick={() => {
+                  setMobileView("map");
+                  if (results[0]) trackPropertyEvent(results[0].property.id, "MAP_VIEW");
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer",
                   mobileView === "map" ? "bg-background text-foreground shadow-sm" : "text-secondary-text"
@@ -440,9 +466,15 @@ export function ExploreClient() {
             )}
           </div>
 
-          {hasError ? (
-            <ErrorState onRetry={() => applyFilters(filters)} />
-          ) : loading ? (
+          {locationMessage && (
+            <div role="status" className="mb-4 rounded-xl border border-warning-border bg-warning-subtle px-4 py-3 text-xs text-warning">
+              {locationMessage}
+            </div>
+          )}
+
+          {marketplaceError ? (
+            <ErrorState description={marketplaceError} onRetry={() => void retryMarketplace()} />
+          ) : marketplaceLoading || loading ? (
             <div
               className={cn(
                 "grid gap-4 sm:grid-cols-2",
@@ -456,10 +488,10 @@ export function ExploreClient() {
           ) : results.length === 0 ? (
             <EmptyState
               icon={<SearchX className="h-6 w-6" />}
-              title="No PGs found matching these filters"
-              description="Try widening your rent range, increasing the distance radius, or clearing a facility filter."
-              actionLabel="Reset all filters"
-              onAction={handleReset}
+              title="No PGs found"
+              description="Try changing your location, budget or filters."
+              actionLabel={activeCount > 0 || userCoords ? "Reset all filters" : undefined}
+              onAction={activeCount > 0 || userCoords ? handleReset : undefined}
             />
           ) : (
             <div
@@ -493,6 +525,8 @@ export function ExploreClient() {
                 activePropertyId={activePropertyId}
                 onSelectProperty={(id) => setActivePropertyId(id)}
                 focusCoords={focusCoords}
+                userCoords={userCoords}
+                onRequestCurrentLocation={handleUseCurrentLocation}
                 heightClass="h-full"
               />
             </div>
@@ -507,6 +541,8 @@ export function ExploreClient() {
               activePropertyId={activePropertyId}
               onSelectProperty={(id) => setActivePropertyId(id)}
               focusCoords={focusCoords}
+              userCoords={userCoords}
+              onRequestCurrentLocation={handleUseCurrentLocation}
               heightClass="h-full"
             />
           </div>

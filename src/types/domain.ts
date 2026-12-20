@@ -26,11 +26,16 @@ export type ReportStatus = "open" | "investigating" | "resolved" | "dismissed";
 export type AnalyticsEventType =
   | "PROPERTY_VIEW"
   | "PROPERTY_SAVE"
+  | "PROPERTY_UNSAVE"
   | "ENQUIRY_SENT"
   | "PHONE_CLICK"
   | "WHATSAPP_CLICK"
   | "DIRECTIONS_CLICK"
-  | "IMAGE_VIEW";
+  | "IMAGE_VIEW"
+  | "MAP_VIEW";
+
+export type PreferenceStrength = "required" | "preferred" | "not_required";
+export type FoodPreference = "required" | "not_required" | "flexible";
 
 export interface PropertyAnalyticsEvent {
   id: string;
@@ -166,6 +171,14 @@ export interface Property {
   highlights: string[];
   houseRules: string[];
   noticePeriodDays: number;
+  foodCharge?: number | null;
+  foodIncluded?: boolean;
+  electricityCharge?: number | null;
+  electricityIncluded?: boolean;
+  maintenanceCharge?: number | null;
+  maintenanceIncluded?: boolean;
+  otherMonthlyCharge?: number | null;
+  otherChargeLabel?: string | null;
   location: PropertyLocation;
   nearbyColleges: NearbyCollegeDistance[];
   rooms: Room[];
@@ -189,8 +202,19 @@ export interface Property {
   reviewsCount: number;
   reviews: Review[];
   createdAt: string;
+  updatedAt?: string;
   /** Internal flag so mock data can be cleanly swapped with Prisma queries */
   dataSource: "demo" | "database";
+}
+
+export interface PropertyVerificationRecord {
+  id: string;
+  propertyId: string;
+  adminId: string;
+  status: VerificationStatus;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Student {
@@ -206,6 +230,10 @@ export interface Student {
   preferredSharing?: SharingType;
   requiredFacilities?: FacilityKey[];
   foodRequired?: boolean;
+  foodPreference?: FoodPreference;
+  acPreference?: PreferenceStrength;
+  wifiPreference?: PreferenceStrength;
+  maxDistanceKm?: number | null;
   moveInMonth?: string;
   joinedAt: string;
   enquiriesCount: number;
@@ -222,6 +250,10 @@ export interface Enquiry {
   studentEmail: string;
   ownerId: string;
   roomTypeLabel: string;
+  budget?: number | null;
+  occupants?: number | null;
+  foodPreference?: FoodPreference | null;
+  acPreference?: PreferenceStrength | null;
   preferredMoveInDate: string;
   message: string;
   status: EnquiryStatus;
@@ -250,11 +282,13 @@ export interface ListingReport {
   propertyId: string;
   propertyName: string;
   area: string;
+  reporterId?: string | null;
   reportedBy: string;
   reason: string;
   details: string;
   status: ReportStatus;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface SearchFilters {

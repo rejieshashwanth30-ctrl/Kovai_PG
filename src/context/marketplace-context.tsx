@@ -3,25 +3,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type {
   AnalyticsEventType,
-  AvailabilityUpdate,
   Enquiry,
   EnquiryStatus,
+  FoodPreference,
   ListingReport,
   ListingStatus,
   LocationRecord,
   NotificationItem,
   Owner,
+  PreferenceStrength,
   Property,
-  PropertyAnalyticsEvent,
   ReportStatus,
-  Review,
   Student,
   UserRole,
   VerificationStatus,
 } from "@/types/domain";
-import { DEMO_PROPERTIES } from "@/data/demo-properties";
-import { DEMO_CURRENT_STUDENT, DEMO_OWNERS, DEMO_STUDENTS } from "@/data/demo-users";
-import { DEMO_LOCATIONS } from "@/data/locations";
 import {
   createClient as createSupabaseClient,
   isSupabaseConfigured,
@@ -35,12 +31,28 @@ export interface ToastItem {
   variant: "default" | "success" | "warning" | "danger";
 }
 
+export interface ApiResult {
+  ok: boolean;
+  error?: string;
+}
+
 interface AuthSession {
   isAuthenticated: boolean;
   role: UserRole;
   userId: string;
   name: string;
   email: string;
+}
+
+export interface EnquiryPayload {
+  propertyId: string;
+  roomTypeLabel: string;
+  budget: number;
+  preferredMoveInDate: string;
+  occupants?: number | null;
+  foodPreference?: FoodPreference | null;
+  acPreference?: PreferenceStrength | null;
+  message: string;
 }
 
 interface MarketplaceContextValue {
@@ -55,46 +67,44 @@ interface MarketplaceContextValue {
   notifications: NotificationItem[];
   savedIds: string[];
   recentlyViewedIds: string[];
-  availabilityLogs: AvailabilityUpdate[];
-  analyticsEvents: PropertyAnalyticsEvent[];
   session: AuthSession;
   toasts: ToastItem[];
   isHydrated: boolean;
+  marketplaceLoading: boolean;
+  marketplaceError: string | null;
   dbConnected: boolean;
 
   // Toast helpers
   showToast: (toast: Omit<ToastItem, "id">) => void;
   dismissToast: (id: string) => void;
 
+  // Marketplace refresh
+  retryMarketplace: () => Promise<void>;
+
   // Auth (server-verified Supabase Auth session)
   refreshSession: () => Promise<void>;
   logout: () => Promise<void>;
 
   // Analytics tracking
-  trackPropertyEvent: (propertyId: string, type: AnalyticsEventType) => void;
+  trackPropertyEvent: (propertyId: string, type: Exclude<AnalyticsEventType, "ENQUIRY_SENT" | "PROPERTY_SAVE" | "PROPERTY_UNSAVE">) => void;
 
-  // Student interactions
-  toggleSaved: (propertyId: string) => void;
+  // Student interactions (strictly backed by Neon PostgreSQL)
+  toggleSaved: (propertyId: string) => Promise<ApiResult>;
   markViewed: (propertyId: string) => void;
-  updateStudentProfile: (updates: Partial<Student>) => void;
-  sendEnquiry: (payload: {
-    propertyId: string;
-    roomTypeLabel: string;
-    preferredMoveInDate: string;
-    message: string;
-  }) => Enquiry | null;
+  updateStudentProfile: (updates: Partial<Student>) => Promise<ApiResult>;
+  sendEnquiry: (payload: EnquiryPayload) => Promise<{ ok: boolean; enquiry?: Enquiry; error?: string }>;
   submitReview: (payload: {
     propertyId: string;
     rating: number;
     comment: string;
     roomContext?: string;
-  }) => void;
-  replyToReview: (propertyId: string, reviewId: string, message: string) => void;
+  }) => Promise<ApiResult>;
+  replyToReview: (propertyId: string, reviewId: string, message: string) => Promise<ApiResult>;
   submitReport: (payload: {
     propertyId: string;
     reason: string;
     details: string;
-  }) => void;
+  }) => Promise<ApiResult>;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: (role: UserRole) => void;
 
@@ -104,41 +114,51 @@ interface MarketplaceContextValue {
       Property,
       "id" | "slug" | "createdAt" | "viewsCount" | "enquiriesCount" | "rating" | "reviewsCount" | "reviews" | "dataSource"
     >
-  ) => Property;
-  updateProperty: (id: string, updates: Partial<Property>) => void;
-  updateAvailability: (id: string, availableBeds: number) => void;
-  setListingStatus: (id: string, status: ListingStatus) => void;
-  updateEnquiryStatus: (id: string, status: EnquiryStatus, note?: string) => void;
+  ) => Promise<{ ok: boolean; property?: Property; error?: string }>;
+  updateProperty: (id: string, updates: Partial<Property>) => Promise<ApiResult>;
+  updateAvailability: (id: string, availableBeds: number) => Promise<ApiResult>;
+  setListingStatus: (id: string, status: ListingStatus) => Promise<ApiResult>;
+  updateEnquiryStatus: (id: string, status: EnquiryStatus, note?: string) => Promise<ApiResult>;
   updateOwnerProfile: (ownerId: string, updates: Partial<Owner>) => void;
 
   // Admin management
-  verifyProperty: (id: string, status: VerificationStatus, note?: string) => void;
-  deleteProperty: (id: string) => void;
+  verifyProperty: (id: string, status: VerificationStatus, note?: string) => Promise<ApiResult>;
+  deleteProperty: (id: string) => Promise<ApiResult>;
   setOwnerStatus: (ownerId: string, status: Owner["status"]) => void;
   setStudentStatus: (studentId: string, status: "active" | "suspended") => void;
-  updateReportStatus: (id: string, status: ReportStatus) => void;
-  addLocation: (loc: Omit<LocationRecord, "id">) => void;
-  toggleLocationActive: (id: string) => void;
+  updateReportStatus: (id: string, status: ReportStatus) => Promise<ApiResult>;
+  addLocation: (loc: Omit<LocationRecord, "id">) => Promise<ApiResult>;
+  toggleLocationActive: (id: string) => Promise<ApiResult>;
 }
 
-const STORAGE_KEY = "kovai_pg_demo_state_v2";
+const RECENT_VIEWED_KEY = "kovai_pg_recently_viewed_v1";
 
-const DEFAULT_SESSION: AuthSession = {
+const EMPTY_SESSION: AuthSession = {
   isAuthenticated: false,
   role: "student",
-  userId: DEMO_CURRENT_STUDENT.id,
-  name: DEMO_CURRENT_STUDENT.name,
-  email: DEMO_CURRENT_STUDENT.email,
+  userId: "",
+  name: "",
+  email: "",
 };
 
-const EMPTY_OWNER_PROFILE: Owner = {
+const EMPTY_STUDENT: Student = {
+  id: "",
+  name: "",
+  email: "",
+  requiredFacilities: [],
+  joinedAt: "",
+  enquiriesCount: 0,
+  status: "active",
+};
+
+const EMPTY_OWNER: Owner = {
   id: "",
   name: "Property Owner",
   email: "",
   maskedPhone: "+91 ••••• ••000",
   whatsappRef: "",
   verified: false,
-  memberSince: new Date().toISOString().slice(0, 10),
+  memberSince: "",
   responseTimeLabel: "New host",
   responseRatePercent: 100,
   propertiesCount: 0,
@@ -148,37 +168,86 @@ const EMPTY_OWNER_PROFILE: Owner = {
 const MarketplaceContext = createContext<MarketplaceContextValue | null>(null);
 
 export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
-  const [properties, setProperties] = useState<Property[]>(DEMO_PROPERTIES);
-  const [owners, setOwners] = useState<Owner[]>(DEMO_OWNERS);
-  const [students, setStudents] = useState<Student[]>(
-    DEMO_STUDENTS.map((s) => ({ ...s, status: s.status ?? "active" }))
-  );
-  const [currentStudent, setCurrentStudent] = useState<Student>({
-    ...DEMO_CURRENT_STUDENT,
-    status: "active",
-  });
-  const [currentOwner, setCurrentOwner] = useState<Owner>(EMPTY_OWNER_PROFILE);
-  const [locations, setLocations] = useState<LocationRecord[]>(DEMO_LOCATIONS);
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [owners, setOwners] = useState<Owner[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [currentStudent, setCurrentStudent] = useState<Student>(EMPTY_STUDENT);
+  const [currentOwner, setCurrentOwner] = useState<Owner>(EMPTY_OWNER);
+  const [locations, setLocations] = useState<LocationRecord[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [reports, setReports] = useState<ListingReport[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([]);
-  const [availabilityLogs, setAvailabilityLogs] = useState<AvailabilityUpdate[]>([]);
-  const [analyticsEvents, setAnalyticsEvents] = useState<PropertyAnalyticsEvent[]>([]);
-  const [session, setSession] = useState<AuthSession>(DEFAULT_SESSION);
+  const [session, setSession] = useState<AuthSession>(EMPTY_SESSION);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [marketplaceLoading, setMarketplaceLoading] = useState(true);
+  const [marketplaceError, setMarketplaceError] = useState<string | null>(null);
   const [dbConnected, setDbConnected] = useState(false);
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const showToast = useCallback((toast: Omit<ToastItem, "id">) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
+  }, []);
+
   const clearPrivateState = useCallback(() => {
-    setSession(DEFAULT_SESSION);
-    setCurrentStudent({ ...DEMO_CURRENT_STUDENT, status: "active" });
-    setCurrentOwner(EMPTY_OWNER_PROFILE);
+    setSession(EMPTY_SESSION);
+    setCurrentStudent(EMPTY_STUDENT);
+    setCurrentOwner(EMPTY_OWNER);
     setSavedIds([]);
     setEnquiries([]);
     setReports([]);
     setNotifications([]);
+  }, []);
+
+  const loadPublicMarketplace = useCallback(async (isCancelled: () => boolean = () => false) => {
+    if (!isCancelled()) {
+      setMarketplaceLoading(true);
+      setMarketplaceError(null);
+    }
+    try {
+      const res = await fetch("/api/marketplace", { cache: "no-store" });
+      if (!res.ok) {
+        if (!isCancelled()) {
+          setProperties([]);
+          setOwners([]);
+          setLocations([]);
+          setDbConnected(false);
+          setMarketplaceError("Unable to load listings right now. Please try again.");
+        }
+        return;
+      }
+      const data = (await res.json()) as {
+        properties?: Property[];
+        owners?: Owner[];
+        locations?: LocationRecord[];
+      };
+      if (!isCancelled()) {
+        setProperties(data.properties ?? []);
+        setOwners(data.owners ?? []);
+        setLocations(data.locations ?? []);
+        setDbConnected(true);
+        setMarketplaceError(null);
+      }
+    } catch {
+      if (!isCancelled()) {
+        setProperties([]);
+        setOwners([]);
+        setLocations([]);
+        setDbConnected(false);
+        setMarketplaceError("Unable to connect right now. Please check your connection and try again.");
+      }
+    } finally {
+      if (!isCancelled()) setMarketplaceLoading(false);
+    }
   }, []);
 
   const hydrateAuthenticatedUser = useCallback(
@@ -204,15 +273,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           "User";
         const email = user.email ?? "";
 
-        setSession({
-          isAuthenticated: true,
-          role,
-          userId: user.id,
-          name,
-          email,
-        });
+        setSession({ isAuthenticated: true, role, userId: user.id, name, email });
 
-        // Load role-scoped private data only after verified server getUser()
         if (role === "admin") {
           const admRes = await fetch("/api/admin/overview", { cache: "no-store" });
           if (admRes.ok && !isCancelled()) {
@@ -225,12 +287,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             if (adm.reports) setReports(adm.reports);
           }
         } else if (role === "owner") {
-          const fallbackOwner: Owner = {
-            ...EMPTY_OWNER_PROFILE,
-            id: user.id,
-            name,
-            email,
-          };
+          const fallbackOwner: Owner = { ...EMPTY_OWNER, id: user.id, name, email };
           const ownRes = await fetch("/api/owner/me", { cache: "no-store" });
           if (ownRes.ok && !isCancelled()) {
             const own = (await ownRes.json()) as {
@@ -242,7 +299,6 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             if (own.owner) {
               setCurrentOwner(own.owner);
             } else {
-              // Recover Neon owner profile automatically if missing
               const recRes = await fetch("/api/auth/profile", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -262,20 +318,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
                 return Array.from(byId.values());
               });
             }
-            if (own.enquiries) setEnquiries(own.enquiries);
-            if (own.notifications) setNotifications(own.notifications);
+            setEnquiries(own.enquiries ?? []);
+            setNotifications(own.notifications ?? []);
           } else if (!isCancelled()) {
             setCurrentOwner(fallbackOwner);
           }
         } else {
           const fallbackStudent: Student = {
+            ...EMPTY_STUDENT,
             id: user.id,
             name,
             email,
-            requiredFacilities: [],
-            enquiriesCount: 0,
             joinedAt: new Date().toISOString().slice(0, 10),
-            status: "active",
           };
           const stuRes = await fetch("/api/student/me", { cache: "no-store" });
           if (stuRes.ok && !isCancelled()) {
@@ -288,7 +342,6 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             if (stu.student) {
               setCurrentStudent(stu.student);
             } else {
-              // Recover Neon student profile automatically if missing
               const recRes = await fetch("/api/auth/profile", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -301,9 +354,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
                 setCurrentStudent(fallbackStudent);
               }
             }
-            if (stu.enquiries) setEnquiries(stu.enquiries);
-            if (stu.savedIds) setSavedIds(stu.savedIds);
-            if (stu.notifications) setNotifications(stu.notifications);
+            setEnquiries(stu.enquiries ?? []);
+            setSavedIds(stu.savedIds ?? []);
+            setNotifications(stu.notifications ?? []);
           } else if (!isCancelled()) {
             setCurrentStudent(fallbackStudent);
           }
@@ -315,13 +368,15 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     [clearPrivateState]
   );
 
-  // Restore non-sensitive recently-viewed IDs locally; verify auth strictly via Supabase Auth server check.
   useEffect(() => {
+    // Only non-sensitive browsing history IDs are kept in localStorage (NEVER auth, roles, or saved PGs)
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const raw = window.localStorage.getItem(RECENT_VIEWED_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<{ recentlyViewedIds: string[] }>;
-        if (parsed.recentlyViewedIds) setRecentlyViewedIds(parsed.recentlyViewedIds);
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          setRecentlyViewedIds(parsed.filter((x): x is string => typeof x === "string").slice(0, 12));
+        }
       }
     } catch {
       // Ignore corrupt localStorage payloads
@@ -339,27 +394,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }
 
     async function hydrate() {
-      // 1. Public marketplace data (no PII)
-      try {
-        const res = await fetch("/api/marketplace", { cache: "no-store" });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            properties?: Property[];
-            owners?: Owner[];
-            locations?: LocationRecord[];
-          };
-          if (!cancelled) {
-            if (data.properties && data.properties.length > 0) setProperties(data.properties);
-            if (data.owners && data.owners.length > 0) setOwners(data.owners);
-            if (data.locations && data.locations.length > 0) setLocations(data.locations);
-            setDbConnected(true);
-          }
-        }
-      } catch {
-        if (!cancelled) setDbConnected(false);
-      }
-
-      // 2. Server-verified Supabase Auth session (NEVER trust localStorage roles)
+      await loadPublicMarketplace(() => cancelled);
       if (!supabase) {
         if (!cancelled) {
           clearPrivateState();
@@ -367,12 +402,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         }
         return;
       }
-
       await hydrateAuthenticatedUser(supabase, () => cancelled);
       if (!cancelled) setIsHydrated(true);
     }
 
-    hydrate();
+    void hydrate();
 
     const listener = supabase?.auth.onAuthStateChange((event, nextSession) => {
       if (event === "SIGNED_OUT" || !nextSession?.user) {
@@ -381,12 +415,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         return;
       }
       if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-        // Avoid redundant re-hydration for identical user during mount, while syncing cross-tab sign-ins & profile edits
         if (event === "SIGNED_IN" && lastUserId === nextSession.user.id) return;
         lastUserId = nextSession.user.id;
-        if (supabase) {
-          void hydrateAuthenticatedUser(supabase, () => cancelled);
-        }
+        if (supabase) void hydrateAuthenticatedUser(supabase, () => cancelled);
         return;
       }
       if (event === "TOKEN_REFRESHED") {
@@ -398,29 +429,20 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       cancelled = true;
       listener?.data.subscription.unsubscribe();
     };
-  }, [clearPrivateState, hydrateAuthenticatedUser]);
+  }, [clearPrivateState, hydrateAuthenticatedUser, loadPublicMarketplace]);
 
   useEffect(() => {
     if (!isHydrated) return;
     try {
-      // Only store non-sensitive browsing convenience list locally (NEVER auth/role/PII)
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ recentlyViewedIds }));
+      window.localStorage.setItem(RECENT_VIEWED_KEY, JSON.stringify(recentlyViewedIds));
     } catch {
       // Ignore storage quota issues
     }
   }, [isHydrated, recentlyViewedIds]);
 
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const showToast = useCallback((toast: Omit<ToastItem, "id">) => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
-  }, []);
+  const retryMarketplace = useCallback(async () => {
+    await loadPublicMarketplace();
+  }, [loadPublicMarketplace]);
 
   const refreshSession = useCallback(async () => {
     if (!isSupabaseConfigured()) {
@@ -448,76 +470,105 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     showToast({ title: "Logged out", description: "You have been signed out.", variant: "default" });
   }, [clearPrivateState, showToast]);
 
-  const trackPropertyEvent = useCallback((propertyId: string, type: AnalyticsEventType) => {
-    const now = new Date().toISOString();
-    setAnalyticsEvents((prev) => [
-      { id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, propertyId, type, timestamp: now },
-      ...prev.slice(0, 199),
-    ]);
-
-    setProperties((prev) =>
-      prev.map((p) => {
-        if (p.id !== propertyId) return p;
-        switch (type) {
-          case "PROPERTY_VIEW":
-            return { ...p, viewsCount: p.viewsCount + 1 };
-          case "PROPERTY_SAVE":
-            return { ...p, savesCount: (p.savesCount ?? 0) + 1 };
-          case "WHATSAPP_CLICK":
-            return {
-              ...p,
-              whatsappClicksCount: (p.whatsappClicksCount ?? 0) + 1,
-              contactClicksCount: (p.contactClicksCount ?? 0) + 1,
-            };
-          case "PHONE_CLICK":
-            return {
-              ...p,
-              phoneClicksCount: (p.phoneClicksCount ?? 0) + 1,
-              contactClicksCount: (p.contactClicksCount ?? 0) + 1,
-            };
-          case "DIRECTIONS_CLICK":
-            return { ...p, directionsClicksCount: (p.directionsClicksCount ?? 0) + 1 };
-          default:
-            return p;
-        }
+  const trackPropertyEvent = useCallback(
+    (
+      propertyId: string,
+      type: Exclude<AnalyticsEventType, "ENQUIRY_SENT" | "PROPERTY_SAVE" | "PROPERTY_UNSAVE">
+    ) => {
+      fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ propertyId, type }),
       })
-    );
-
-    fetch("/api/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ propertyId, type }),
-    }).catch(() => {});
-  }, []);
+        .then((res) => {
+          if (!res.ok) return;
+          setProperties((prev) =>
+            prev.map((p) => {
+              if (p.id !== propertyId) return p;
+              if (type === "PROPERTY_VIEW") return { ...p, viewsCount: p.viewsCount + 1 };
+              if (type === "WHATSAPP_CLICK") {
+                return {
+                  ...p,
+                  whatsappClicksCount: (p.whatsappClicksCount ?? 0) + 1,
+                  contactClicksCount: (p.contactClicksCount ?? 0) + 1,
+                };
+              }
+              if (type === "PHONE_CLICK") {
+                return {
+                  ...p,
+                  phoneClicksCount: (p.phoneClicksCount ?? 0) + 1,
+                  contactClicksCount: (p.contactClicksCount ?? 0) + 1,
+                };
+              }
+              if (type === "DIRECTIONS_CLICK") {
+                return { ...p, directionsClicksCount: (p.directionsClicksCount ?? 0) + 1 };
+              }
+              return p;
+            })
+          );
+        })
+        .catch(() => {});
+    },
+    []
+  );
 
   const toggleSaved = useCallback(
-    (propertyId: string) => {
-      setSavedIds((prev) => {
-        const exists = prev.includes(propertyId);
-        const prop = properties.find((p) => p.id === propertyId);
-        fetch("/api/saved", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ propertyId, saved: !exists }),
-        }).catch(() => {});
-        if (exists) {
-          showToast({
-            title: "Removed from Saved PGs",
-            description: prop ? `${prop.name} removed.` : undefined,
-            variant: "default",
-          });
-          return prev.filter((id) => id !== propertyId);
-        }
-        trackPropertyEvent(propertyId, "PROPERTY_SAVE");
+    async (propertyId: string): Promise<ApiResult> => {
+      if (!session.isAuthenticated) {
         showToast({
-          title: "Saved property",
-          description: prop ? `${prop.name} added to your shortlist.` : undefined,
-          variant: "success",
+          title: "Sign in to save PGs",
+          description: "Create a free student account to build your shortlist.",
+          variant: "warning",
         });
-        return [propertyId, ...prev];
-      });
+        return { ok: false, error: "Authentication required." };
+      }
+
+      const wasSaved = savedIds.includes(propertyId);
+      const prop = properties.find((p) => p.id === propertyId);
+
+      // Optimistic toggle with rollback if server rejects
+      setSavedIds((prev) => (wasSaved ? prev.filter((id) => id !== propertyId) : [propertyId, ...prev]));
+
+      try {
+        const res = wasSaved
+          ? await fetch(`/api/student/saved/${encodeURIComponent(propertyId)}`, { method: "DELETE" })
+          : await fetch("/api/student/saved", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ propertyId }),
+            });
+
+        if (!res.ok) {
+          setSavedIds((prev) => (wasSaved ? [propertyId, ...prev] : prev.filter((id) => id !== propertyId)));
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          showToast({
+            title: "Could not update saved PGs",
+            description: data.error ?? "Please try again.",
+            variant: "danger",
+          });
+          return { ok: false, error: data.error ?? "Failed to update saved PGs." };
+        }
+
+        setProperties((prev) =>
+          prev.map((p) =>
+            p.id === propertyId
+              ? { ...p, savesCount: Math.max(0, (p.savesCount ?? 0) + (wasSaved ? -1 : 1)) }
+              : p
+          )
+        );
+        showToast({
+          title: wasSaved ? "Removed from Saved PGs" : "Saved property",
+          description: prop ? `${prop.name} ${wasSaved ? "removed." : "added to your shortlist."}` : undefined,
+          variant: wasSaved ? "default" : "success",
+        });
+        return { ok: true };
+      } catch {
+        setSavedIds((prev) => (wasSaved ? [propertyId, ...prev] : prev.filter((id) => id !== propertyId)));
+        showToast({ title: "Network error", description: "Please try again.", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
-    [properties, showToast, trackPropertyEvent]
+    [session.isAuthenticated, savedIds, properties, showToast]
   );
 
   const markViewed = useCallback(
@@ -537,187 +588,180 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   );
 
   const updateStudentProfile = useCallback(
-    (updates: Partial<Student>) => {
-      setCurrentStudent((prev) => ({ ...prev, ...updates }));
-      setStudents((prev) =>
-        prev.map((s) => (s.id === currentStudent.id ? { ...s, ...updates } : s))
-      );
-      showToast({ title: "Saved", description: "Your profile and preferences have been updated.", variant: "success" });
+    async (updates: Partial<Student>): Promise<ApiResult> => {
+      if (!session.isAuthenticated) {
+        showToast({ title: "Sign in required", description: "Please log in to save preferences.", variant: "warning" });
+        return { ok: false, error: "Authentication required." };
+      }
+      try {
+        const res = await fetch("/api/student/preferences", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: updates.name,
+            phone: updates.phone,
+            collegeId: updates.collegeId,
+            preferredArea: updates.preferredArea,
+            gender: updates.gender,
+            budgetMin: updates.budgetMin,
+            budgetMax: updates.budgetMax,
+            preferredSharing: updates.preferredSharing,
+            foodPreference: updates.foodPreference,
+            acPreference: updates.acPreference,
+            wifiPreference: updates.wifiPreference,
+            maxDistanceKm: updates.maxDistanceKm,
+            requiredFacilities: updates.requiredFacilities,
+            moveInMonth: updates.moveInMonth,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { student?: Student; error?: string };
+        if (!res.ok || !data.student) {
+          showToast({
+            title: "Could not save preferences",
+            description: data.error ?? "Please try again.",
+            variant: "danger",
+          });
+          return { ok: false, error: data.error ?? "Save failed." };
+        }
+        setCurrentStudent(data.student);
+        showToast({ title: "Saved", description: "Your profile and preferences have been updated.", variant: "success" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", description: "Could not save preferences.", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
-    [currentStudent.id, showToast]
+    [session.isAuthenticated, showToast]
   );
 
   const sendEnquiry = useCallback(
-    (payload: {
-      propertyId: string;
-      roomTypeLabel: string;
-      preferredMoveInDate: string;
-      message: string;
-    }): Enquiry | null => {
-      const property = properties.find((p) => p.id === payload.propertyId);
-      if (!property) return null;
-      const now = new Date().toISOString();
-      const owner = owners.find((o) => o.id === property.ownerId);
-      const newEnquiry: Enquiry = {
-        id: `enq-${Date.now()}`,
-        propertyId: property.id,
-        propertyName: property.name,
-        propertyArea: property.location.area,
-        studentId: currentStudent.id,
-        studentName: currentStudent.name,
-        studentEmail: currentStudent.email,
-        ownerId: property.ownerId,
-        roomTypeLabel: payload.roomTypeLabel,
-        preferredMoveInDate: payload.preferredMoveInDate,
-        message: payload.message,
-        status: "sent",
-        createdAt: now,
-        updatedAt: now,
-        timeline: [
-          {
-            status: "sent",
-            timestamp: now,
-            note: `Enquiry sent to ${owner?.name ?? "property owner"}`,
-          },
-        ],
-      };
-
-      setEnquiries((prev) => [newEnquiry, ...prev]);
-      setProperties((prev) =>
-        prev.map((p) => (p.id === property.id ? { ...p, enquiriesCount: p.enquiriesCount + 1 } : p))
-      );
-      trackPropertyEvent(property.id, "ENQUIRY_SENT");
-      setNotifications((prev) => [
-        {
-          id: `notif-${Date.now()}`,
-          role: "owner",
-          kind: "enquiry",
-          title: "New student enquiry received",
-          description: `${currentStudent.name} enquired about ${payload.roomTypeLabel} at ${property.name}.`,
-          href: "/owner/enquiries",
-          createdAt: now,
-          read: false,
-        },
-        ...prev,
-      ]);
-      showToast({
-        title: "Your enquiry has been sent.",
-        description: "The property owner can now view and respond to your enquiry.",
-        variant: "success",
-      });
-      fetch("/api/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          propertyId: property.id,
-          roomTypeLabel: payload.roomTypeLabel,
-          preferredMoveInDate: payload.preferredMoveInDate,
-          message: payload.message,
-        }),
-      }).catch(() => {});
-      return newEnquiry;
+    async (payload: EnquiryPayload): Promise<{ ok: boolean; enquiry?: Enquiry; error?: string }> => {
+      if (!session.isAuthenticated) {
+        return { ok: false, error: "Please log in to send an enquiry." };
+      }
+      try {
+        const res = await fetch("/api/enquiries", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => ({}))) as Enquiry & { error?: string };
+        if (!res.ok) {
+          const msg = data.error ?? "Couldn't send your enquiry. Please try again.";
+          showToast({ title: "Enquiry not sent", description: msg, variant: "danger" });
+          return { ok: false, error: msg };
+        }
+        setEnquiries((prev) => [data, ...prev]);
+        setProperties((prev) =>
+          prev.map((p) => (p.id === payload.propertyId ? { ...p, enquiriesCount: p.enquiriesCount + 1 } : p))
+        );
+        showToast({
+          title: "Enquiry sent successfully.",
+          description: "The owner can now contact you.",
+          variant: "success",
+        });
+        return { ok: true, enquiry: data };
+      } catch {
+        const msg = "Couldn't send your enquiry. Please try again.";
+        showToast({ title: "Network error", description: msg, variant: "danger" });
+        return { ok: false, error: msg };
+      }
     },
-    [properties, owners, currentStudent, showToast, trackPropertyEvent]
+    [session.isAuthenticated, showToast]
   );
 
   const submitReview = useCallback(
-    (payload: { propertyId: string; rating: number; comment: string; roomContext?: string }) => {
-      const now = new Date().toISOString().slice(0, 10);
-      const newReview: Review = {
-        id: `rev-${Date.now()}`,
-        propertyId: payload.propertyId,
-        studentName: currentStudent.name,
-        college: currentStudent.collegeId ? "Verified student" : "Student",
-        rating: payload.rating,
-        comment: payload.comment.trim(),
-        roomContext: payload.roomContext,
-        stayedDuration: "Verified enquiry",
-        createdAt: now,
-      };
-      setProperties((prev) =>
-        prev.map((p) => {
-          if (p.id !== payload.propertyId) return p;
-          const nextReviews = [newReview, ...p.reviews];
-          const avg = nextReviews.reduce((sum, r) => sum + r.rating, 0) / nextReviews.length;
-          return {
-            ...p,
-            reviews: nextReviews,
-            reviewsCount: nextReviews.length,
-            rating: Math.round(avg * 10) / 10,
-          };
-        })
-      );
-      showToast({ title: "Review posted", description: "Thank you for helping fellow students.", variant: "success" });
-      fetch("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "create",
-          id: newReview.id,
-          propertyId: payload.propertyId,
-          studentName: newReview.studentName,
-          college: newReview.college,
-          rating: payload.rating,
-          comment: payload.comment.trim(),
-          roomContext: payload.roomContext,
-        }),
-      }).catch(() => {});
+    async (payload: { propertyId: string; rating: number; comment: string; roomContext?: string }): Promise<ApiResult> => {
+      if (!session.isAuthenticated) {
+        showToast({ title: "Sign in required", variant: "warning" });
+        return { ok: false, error: "Authentication required." };
+      }
+      try {
+        const res = await fetch("/api/reviews", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "create", ...payload }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          showToast({ title: "Review not posted", description: data.error ?? "Please try again.", variant: "danger" });
+          return { ok: false, error: data.error };
+        }
+        await loadPublicMarketplace();
+        showToast({ title: "Review posted", description: "Thank you for helping fellow students.", variant: "success" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
-    [currentStudent, showToast]
+    [session.isAuthenticated, loadPublicMarketplace, showToast]
   );
 
   const replyToReview = useCallback(
-    (propertyId: string, reviewId: string, message: string) => {
-      const now = new Date().toISOString().slice(0, 10);
-      setProperties((prev) =>
-        prev.map((p) => {
-          if (p.id !== propertyId) return p;
-          return {
-            ...p,
-            reviews: p.reviews.map((r) =>
-              r.id === reviewId ? { ...r, ownerReply: { message: message.trim(), repliedAt: now } } : r
-            ),
-          };
-        })
-      );
-      showToast({ title: "Owner reply posted", variant: "success" });
-      fetch("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reply", reviewId, message: message.trim() }),
-      }).catch(() => {});
+    async (propertyId: string, reviewId: string, message: string): Promise<ApiResult> => {
+      try {
+        const res = await fetch("/api/reviews", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reply", reviewId, message: message.trim() }),
+        });
+        if (!res.ok) {
+          showToast({ title: "Could not post reply", variant: "danger" });
+          return { ok: false, error: "Reply failed." };
+        }
+        const now = new Date().toISOString().slice(0, 10);
+        setProperties((prev) =>
+          prev.map((p) =>
+            p.id !== propertyId
+              ? p
+              : {
+                  ...p,
+                  reviews: p.reviews.map((r) =>
+                    r.id === reviewId ? { ...r, ownerReply: { message: message.trim(), repliedAt: now } } : r
+                  ),
+                }
+          )
+        );
+        showToast({ title: "Owner reply posted", variant: "success" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
 
   const submitReport = useCallback(
-    (payload: { propertyId: string; reason: string; details: string }) => {
-      const prop = properties.find((p) => p.id === payload.propertyId);
-      if (!prop) return;
-      const newReport: ListingReport = {
-        id: `rep-${Date.now()}`,
-        propertyId: prop.id,
-        propertyName: prop.name,
-        area: prop.location.area,
-        reportedBy: session.isAuthenticated ? session.name : "Student user",
-        reason: payload.reason,
-        details: payload.details.trim() || "Flagged via property details page.",
-        status: "open",
-        createdAt: new Date().toISOString(),
-      };
-      setReports((prev) => [newReport, ...prev]);
-      showToast({
-        title: "Listing reported",
-        description: "Our admin team has received your report and will review it shortly.",
-        variant: "success",
-      });
-      fetch("/api/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newReport),
-      }).catch(() => {});
+    async (payload: { propertyId: string; reason: string; details: string }): Promise<ApiResult> => {
+      if (!session.isAuthenticated) {
+        return { ok: false, error: "Please log in to report a listing." };
+      }
+      try {
+        const res = await fetch("/api/reports", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => ({}))) as ListingReport & { error?: string };
+        if (!res.ok) {
+          const msg = data.error ?? "Could not submit report. Please try again.";
+          showToast({ title: "Report failed", description: msg, variant: "danger" });
+          return { ok: false, error: msg };
+        }
+        setReports((prev) => [data, ...prev]);
+        showToast({
+          title: "Thanks. Your report has been submitted for review.",
+          variant: "success",
+        });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", description: "Please try again.", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
-    [properties, session, showToast]
+    [session.isAuthenticated, showToast]
   );
 
   const markNotificationRead = useCallback((id: string) => {
@@ -733,189 +777,153 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   );
 
   const addProperty: MarketplaceContextValue["addProperty"] = useCallback(
-    (payload) => {
-      const slug = `${payload.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36).slice(-4)}`;
-      const newProperty: Property = {
-        ...payload,
-        id: `prop-${Date.now().toString(36)}`,
-        slug,
-        createdAt: new Date().toISOString(),
-        viewsCount: 0,
-        savesCount: 0,
-        enquiriesCount: 0,
-        contactClicksCount: 0,
-        whatsappClicksCount: 0,
-        phoneClicksCount: 0,
-        directionsClicksCount: 0,
-        rating: null,
-        reviewsCount: 0,
-        reviews: [],
-        verificationStatus: "pending",
-        dataSource: "demo",
-      };
-      setProperties((prev) => [newProperty, ...prev]);
-      showToast({
-        title: "Submitted for verification",
-        description: `${newProperty.name} is now in the admin verification queue.`,
-        variant: "success",
-      });
-      fetch("/api/properties", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newProperty),
-      }).catch(() => {});
-      return newProperty;
+    async (payload) => {
+      try {
+        const res = await fetch("/api/properties", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => ({}))) as Property & { error?: string };
+        if (!res.ok) {
+          showToast({ title: "Could not publish property", description: data.error, variant: "danger" });
+          return { ok: false, error: data.error ?? "Failed to save property." };
+        }
+        setProperties((prev) => [data, ...prev]);
+        showToast({
+          title: "Submitted for verification",
+          description: `${data.name} is now in the admin verification queue.`,
+          variant: "success",
+        });
+        return { ok: true, property: data };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
 
   const updateProperty = useCallback(
-    (id: string, updates: Partial<Property>) => {
-      setProperties((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
-      showToast({ title: "Property updated", description: "Changes saved successfully.", variant: "success" });
+    async (id: string, updates: Partial<Property>): Promise<ApiResult> => {
+      try {
+        const res = await fetch(`/api/properties/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: updates.name,
+            description: updates.description,
+            type: updates.type,
+            gender: updates.gender,
+            facilities: updates.facilities,
+            foodCharge: updates.foodCharge,
+            foodIncluded: updates.foodIncluded,
+            electricityCharge: updates.electricityCharge,
+            electricityIncluded: updates.electricityIncluded,
+            maintenanceCharge: updates.maintenanceCharge,
+            maintenanceIncluded: updates.maintenanceIncluded,
+            otherMonthlyCharge: updates.otherMonthlyCharge,
+            otherChargeLabel: updates.otherChargeLabel,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as Property & { error?: string };
+        if (!res.ok) {
+          showToast({ title: "Update failed", description: data.error, variant: "danger" });
+          return { ok: false, error: data.error };
+        }
+        setProperties((prev) => prev.map((p) => (p.id === id ? data : p)));
+        showToast({ title: "Property updated", description: "Changes saved successfully.", variant: "success" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
 
   const updateAvailability = useCallback(
-    (id: string, availableBeds: number) => {
+    async (id: string, availableBeds: number): Promise<ApiResult> => {
       const clamped = Math.max(0, availableBeds);
-      const now = new Date().toISOString();
-      const target = properties.find((p) => p.id === id);
-      const wasFull = target?.availability.status === "full" || target?.availability.availableBeds === 0;
-
-      if (target) {
-        setAvailabilityLogs((prev) => [
-          {
-            id: `avail-${Date.now()}`,
-            propertyId: id,
-            previousBeds: target.availability.availableBeds,
-            newBeds: clamped,
-            updatedAt: now,
-            updatedBy: "owner",
-          },
-          ...prev.slice(0, 99),
-        ]);
+      try {
+        const res = await fetch(`/api/properties/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ availableBeds: clamped }),
+        });
+        const data = (await res.json().catch(() => ({}))) as Property & { error?: string };
+        if (!res.ok) {
+          showToast({ title: "Update failed", description: data.error, variant: "danger" });
+          return { ok: false, error: data.error };
+        }
+        setProperties((prev) => prev.map((p) => (p.id === id ? data : p)));
+        showToast({
+          title: "Availability updated",
+          description:
+            data.availability.availableBeds === 0
+              ? "Marked as full."
+              : `Updated just now (${data.availability.availableBeds} beds available).`,
+          variant: "success",
+        });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
       }
-
-      setProperties((prev) =>
-        prev.map((p) => {
-          if (p.id !== id) return p;
-          const total = Math.max(p.availability.totalBeds, clamped);
-          const status = clamped === 0 ? "full" : clamped <= 2 ? "limited" : "available";
-          return {
-            ...p,
-            availability: {
-              ...p.availability,
-              totalBeds: total,
-              availableBeds: clamped,
-              status,
-              lastUpdatedAt: now,
-              updatedBy: "owner",
-            },
-            listingStatus: clamped === 0 ? "full" : p.listingStatus === "full" ? "active" : p.listingStatus,
-          };
-        })
-      );
-
-      if (target && wasFull && clamped > 0 && savedIds.includes(id)) {
-        setNotifications((prev) => [
-          {
-            id: `notif-avail-${Date.now()}`,
-            role: "student",
-            kind: "availability_alert",
-            title: "A PG you saved is now available.",
-            description: `${target.name} in ${target.location.area} now has ${clamped} open ${clamped === 1 ? "bed" : "beds"}.`,
-            href: `/property/${id}`,
-            createdAt: now,
-            read: false,
-          },
-          ...prev,
-        ]);
-      }
-
-      showToast({
-        title: "Availability updated",
-        description:
-          clamped === 0
-            ? "Marked as full."
-            : `Last updated just now (${clamped} ${clamped === 1 ? "bed" : "beds"} available).`,
-        variant: "success",
-      });
-      fetch(`/api/properties/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ availableBeds: clamped }),
-      }).catch(() => {});
     },
-    [properties, savedIds, showToast]
+    [showToast]
   );
 
   const setListingStatus = useCallback(
-    (id: string, status: ListingStatus) => {
-      setProperties((prev) => prev.map((p) => (p.id === id ? { ...p, listingStatus: status } : p)));
-      showToast({
-        title: `Listing marked ${status}`,
-        description:
-          status === "paused" || status === "suspended"
-            ? "Hidden from public search results."
-            : undefined,
-        variant: status === "suspended" ? "warning" : "default",
-      });
-      fetch(`/api/properties/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ listingStatus: status }),
-      }).catch(() => {});
+    async (id: string, status: ListingStatus): Promise<ApiResult> => {
+      try {
+        const res = await fetch(`/api/properties/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ listingStatus: status }),
+        });
+        const data = (await res.json().catch(() => ({}))) as Property & { error?: string };
+        if (!res.ok) {
+          showToast({ title: "Could not update status", description: data.error, variant: "danger" });
+          return { ok: false, error: data.error };
+        }
+        setProperties((prev) => prev.map((p) => (p.id === id ? data : p)));
+        showToast({
+          title: `Listing marked ${status}`,
+          description: status === "paused" || status === "suspended" ? "Hidden from public search results." : undefined,
+          variant: status === "suspended" ? "warning" : "default",
+        });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
 
   const updateEnquiryStatus = useCallback(
-    (id: string, status: EnquiryStatus, note?: string) => {
-      const now = new Date().toISOString();
-      const target = enquiries.find((e) => e.id === id);
-      setEnquiries((prev) =>
-        prev.map((e) => {
-          if (e.id !== id) return e;
-          return {
-            ...e,
-            status,
-            updatedAt: now,
-            timeline: [
-              ...e.timeline,
-              {
-                status,
-                timestamp: now,
-                note: note ?? `Status updated to ${status}`,
-              },
-            ],
-          };
-        })
-      );
-      if (target && status === "contacted") {
-        setNotifications((prev) => [
-          {
-            id: `notif-enq-${Date.now()}`,
-            role: "student",
-            kind: "enquiry",
-            title: "Property owner contacted you",
-            description: `Your enquiry for ${target.propertyName} was marked contacted.`,
-            href: "/student/enquiries",
-            createdAt: now,
-            read: false,
-          },
-          ...prev,
-        ]);
+    async (id: string, status: EnquiryStatus, note?: string): Promise<ApiResult> => {
+      try {
+        const res = await fetch(`/api/enquiries/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status, note }),
+        });
+        const data = (await res.json().catch(() => ({}))) as Enquiry & { error?: string };
+        if (!res.ok) {
+          showToast({ title: "Update failed", description: data.error, variant: "danger" });
+          return { ok: false, error: data.error };
+        }
+        setEnquiries((prev) => prev.map((e) => (e.id === id ? data : e)));
+        showToast({ title: `Enquiry marked ${status}`, variant: "success" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
       }
-      showToast({ title: `Enquiry marked ${status}`, variant: "success" });
-      fetch(`/api/enquiries/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, note }),
-      }).catch(() => {});
     },
-    [enquiries, showToast]
+    [showToast]
   );
 
   const updateOwnerProfile = useCallback(
@@ -928,35 +936,52 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   );
 
   const verifyProperty = useCallback(
-    (id: string, status: VerificationStatus, note?: string) => {
-      setProperties((prev) =>
-        prev.map((p) =>
-          p.id === id ? { ...p, verificationStatus: status, verificationNote: note } : p
-        )
-      );
-      const label =
-        status === "verified"
-          ? "Property verified"
-          : status === "changes_requested"
-            ? "Changes required"
-            : status === "rejected"
-              ? "Property rejected"
-              : "Moved to pending";
-      showToast({ title: label, description: note, variant: status === "verified" ? "success" : "warning" });
-      fetch(`/api/properties/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ verificationStatus: status, verificationNote: note }),
-      }).catch(() => {});
+    async (id: string, status: VerificationStatus, note?: string): Promise<ApiResult> => {
+      try {
+        const res = await fetch("/api/properties/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ propertyId: id, status, notes: note }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { property?: Property; error?: string };
+        if (!res.ok || !data.property) {
+          showToast({ title: "Verification failed", description: data.error, variant: "danger" });
+          return { ok: false, error: data.error };
+        }
+        setProperties((prev) => prev.map((p) => (p.id === id ? data.property! : p)));
+        const label =
+          status === "verified"
+            ? "Property verified"
+            : status === "changes_requested"
+              ? "Changes required"
+              : status === "rejected"
+                ? "Property rejected"
+                : "Moved to pending";
+        showToast({ title: label, description: note, variant: status === "verified" ? "success" : "warning" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
 
   const deleteProperty = useCallback(
-    (id: string) => {
-      setProperties((prev) => prev.filter((p) => p.id !== id));
-      showToast({ title: "Listing removed", variant: "danger" });
-      fetch(`/api/properties/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+    async (id: string): Promise<ApiResult> => {
+      try {
+        const res = await fetch(`/api/properties/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (!res.ok) {
+          showToast({ title: "Delete failed", variant: "danger" });
+          return { ok: false, error: "Failed to delete property." };
+        }
+        setProperties((prev) => prev.filter((p) => p.id !== id));
+        showToast({ title: "Listing removed", variant: "danger" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
@@ -978,51 +1003,76 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   );
 
   const updateReportStatus = useCallback(
-    (id: string, status: ReportStatus) => {
-      setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
-      showToast({ title: `Report marked ${status}`, variant: "success" });
-      fetch(`/api/reports/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      }).catch(() => {});
+    async (id: string, status: ReportStatus): Promise<ApiResult> => {
+      try {
+        const res = await fetch(`/api/reports/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        const data = (await res.json().catch(() => ({}))) as ListingReport & { error?: string };
+        if (!res.ok) {
+          showToast({ title: "Could not update report", description: data.error, variant: "danger" });
+          return { ok: false, error: data.error };
+        }
+        setReports((prev) => prev.map((r) => (r.id === id ? data : r)));
+        showToast({ title: `Report updated`, variant: "success" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
 
   const addLocation = useCallback(
-    (loc: Omit<LocationRecord, "id">) => {
-      const newLoc: LocationRecord = {
-        ...loc,
-        id: `loc-${Date.now().toString(36)}`,
-      };
-      setLocations((prev) => [...prev, newLoc]);
-      showToast({ title: "Location added", description: `${loc.name} is now available in search.`, variant: "success" });
-      fetch("/api/locations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newLoc),
-      }).catch(() => {});
+    async (loc: Omit<LocationRecord, "id">): Promise<ApiResult> => {
+      try {
+        const res = await fetch("/api/locations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(loc),
+        });
+        const data = (await res.json().catch(() => ({}))) as LocationRecord & { error?: string };
+        if (!res.ok) {
+          showToast({ title: "Could not add location", description: data.error, variant: "danger" });
+          return { ok: false, error: data.error };
+        }
+        setLocations((prev) => [...prev, data]);
+        showToast({ title: "Location added", description: `${data.name} is now available in search.`, variant: "success" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
 
   const toggleLocationActive = useCallback(
-    (id: string) => {
-      setLocations((prev) =>
-        prev.map((l) => {
-          if (l.id !== id) return l;
-          fetch(`/api/locations/${encodeURIComponent(id)}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ active: !l.active }),
-          }).catch(() => {});
-          return { ...l, active: !l.active };
-        })
-      );
-      showToast({ title: "Location status updated", variant: "default" });
+    async (id: string): Promise<ApiResult> => {
+      const target = locations.find((l) => l.id === id);
+      if (!target) return { ok: false, error: "Location not found." };
+      try {
+        const res = await fetch(`/api/locations/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ active: !target.active }),
+        });
+        if (!res.ok) {
+          showToast({ title: "Update failed", variant: "danger" });
+          return { ok: false, error: "Failed to toggle location." };
+        }
+        setLocations((prev) => prev.map((l) => (l.id === id ? { ...l, active: !l.active } : l)));
+        showToast({ title: "Location status updated", variant: "default" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
-    [showToast]
+    [locations, showToast]
   );
 
   return (
@@ -1039,14 +1089,15 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         notifications,
         savedIds,
         recentlyViewedIds,
-        availabilityLogs,
-        analyticsEvents,
         session,
         toasts,
         isHydrated,
+        marketplaceLoading,
+        marketplaceError,
         dbConnected,
         showToast,
         dismissToast,
+        retryMarketplace,
         refreshSession,
         logout,
         trackPropertyEvent,

@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { formatINR, formatRelativeTime } from "@/lib/utils";
-import { getStartingRent } from "@/data/demo-properties";
+import { rankRecommendedProperties } from "@/lib/property-utils";
 import { getGreetingByTime } from "@/lib/listing-health";
 
 export function StudentDashboardView() {
@@ -17,16 +17,7 @@ export function StudentDashboardView() {
     useMarketplace();
 
   const preferredCollege = DEMO_COLLEGES.find((c) => c.id === currentStudent.collegeId);
-  const active = properties.filter((p) => p.listingStatus === "active");
-
-  const recommended = active
-    .filter((p) => p.verificationStatus === "verified")
-    .filter((p) => {
-      if (currentStudent.gender && p.gender !== "Unisex" && p.gender !== currentStudent.gender) return false;
-      if (currentStudent.budgetMax && getStartingRent(p) > currentStudent.budgetMax + 1500) return false;
-      return true;
-    })
-    .slice(0, 3);
+  const recommended = rankRecommendedProperties(properties, currentStudent, DEMO_COLLEGES).slice(0, 3);
 
   const savedProperties = properties.filter((p) => savedIds.includes(p.id));
   const recentViewed = recentlyViewedIds
@@ -110,21 +101,40 @@ export function StudentDashboardView() {
           </Link>
         </section>
 
-        {/* Recommended near your college */}
+        {/* Recommended for you — deterministic rule-based ranking */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-foreground">
-              Recommended near your college
-            </h2>
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">Recommended for you</h2>
+              <p className="text-xs text-muted-foreground">
+                Matched by budget, room availability, distance, food, Wi-Fi, and AC preferences.
+              </p>
+            </div>
             <Link href="/explore" className="text-xs font-semibold text-primary hover:underline">
               See all
             </Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {recommended.map((p) => (
-              <PropertyCard key={p.id} property={p} compact />
-            ))}
-          </div>
+          {recommended.length === 0 ? (
+            <EmptyState
+              icon={<GraduationCap className="h-5 w-5" />}
+              title="No strong matches yet."
+              description="Try expanding your budget or distance preference."
+              actionLabel="Edit preferences"
+              actionHref="/student/preferences"
+            />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {recommended.map(({ property, distanceKm, referenceLabel }) => (
+                <PropertyCard
+                  key={property.id}
+                  property={property}
+                  distanceKm={distanceKm}
+                  referenceLabel={referenceLabel}
+                  compact
+                />
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Saved PGs */}

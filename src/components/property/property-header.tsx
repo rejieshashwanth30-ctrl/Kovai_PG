@@ -53,7 +53,7 @@ export function PropertyHeader({ property }: { property: Property }) {
             {property.verificationStatus === "verified" ? (
               <Badge variant="success" className="gap-1">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Verified Property
+                Kovai PG Verified
               </Badge>
             ) : (
               <Badge variant="warning">Pending Verification</Badge>

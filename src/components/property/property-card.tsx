@@ -13,7 +13,7 @@ import {
   Navigation,
 } from "lucide-react";
 import type { Property } from "@/types/domain";
-import { getStartingRent } from "@/data/demo-properties";
+import { getStartingRent } from "@/lib/property-utils";
 import { FACILITY_MAP } from "@/data/facilities";
 import { useMarketplace } from "@/context/marketplace-context";
 import { Badge } from "@/components/ui/badge";
@@ -107,7 +107,7 @@ export function PropertyCard({
           {property.verificationStatus === "verified" && (
             <Badge variant="solid-dark" className="gap-1">
               <BadgeCheck className="h-3 w-3 text-emerald-300" aria-hidden="true" />
-              VERIFIED
+              Kovai PG Verified
             </Badge>
           )}
           {property.isNew && <Badge variant="primary" className="bg-background/95 border-transparent">NEW</Badge>}
@@ -122,12 +122,13 @@ export function PropertyCard({
           onClick={handleToggleSave}
           aria-label={isSaved ? `Remove ${property.name} from saved` : `Save ${property.name}`}
           aria-pressed={isSaved}
-          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-background/92 text-foreground shadow-sm transition hover:bg-background cursor-pointer"
+          className="absolute right-2.5 top-2.5 inline-flex h-8 items-center gap-1 rounded-full bg-background/95 px-2.5 text-xs font-semibold text-foreground shadow-sm transition hover:bg-background cursor-pointer"
         >
           <Heart
-            className={cn("h-4 w-4 transition-colors", isSaved ? "fill-danger text-danger" : "text-slate-700")}
+            className={cn("h-3.5 w-3.5 transition-colors", isSaved ? "fill-danger text-danger" : "text-slate-700")}
             aria-hidden="true"
           />
+          <span className="hidden sm:inline">{isSaved ? "Saved" : "Save"}</span>
         </button>
 
         {/* Carousel controls */}
@@ -226,11 +227,16 @@ export function PropertyCard({
           {topFacilities.join(" · ")}
         </p>
 
-        {/* Stale warning if outdated */}
-        {stale && (
+        {/* Freshness & stale warning */}
+        {stale ? (
           <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-warning">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-            Availability may be outdated ({formatRelativeTime(property.availability.lastUpdatedAt)})
+            Availability may have changed · Updated {formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt)}
+          </p>
+        ) : (
+          <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Updated {formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt)}
           </p>
         )}
 

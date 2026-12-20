@@ -47,6 +47,14 @@ export const propertyCreateSchema = z.object({
   highlights: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
   houseRules: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
   noticePeriodDays: z.number().int().min(0).max(180).optional(),
+  foodCharge: z.number().int().min(0).max(50000).nullable().optional(),
+  foodIncluded: z.boolean().optional(),
+  electricityCharge: z.number().int().min(0).max(50000).nullable().optional(),
+  electricityIncluded: z.boolean().optional(),
+  maintenanceCharge: z.number().int().min(0).max(50000).nullable().optional(),
+  maintenanceIncluded: z.boolean().optional(),
+  otherMonthlyCharge: z.number().int().min(0).max(50000).nullable().optional(),
+  otherChargeLabel: z.string().trim().max(80).nullable().optional(),
   location: z.object({
     address: z.string().trim().min(5).max(300),
     area: z.string().trim().min(2).max(80),
@@ -93,14 +101,60 @@ export const propertyPatchSchema = z.object({
   description: z.string().trim().min(20).max(2000).optional(),
   type: z.enum(["PG", "Hostel", "Private Room", "Shared Room"]).optional(),
   gender: z.enum(["Boys", "Girls", "Unisex"]).optional(),
+  foodCharge: z.number().int().min(0).max(50000).nullable().optional(),
+  foodIncluded: z.boolean().optional(),
+  electricityCharge: z.number().int().min(0).max(50000).nullable().optional(),
+  electricityIncluded: z.boolean().optional(),
+  maintenanceCharge: z.number().int().min(0).max(50000).nullable().optional(),
+  maintenanceIncluded: z.boolean().optional(),
+  otherMonthlyCharge: z.number().int().min(0).max(50000).nullable().optional(),
+  otherChargeLabel: z.string().trim().max(80).nullable().optional(),
+  facilities: z.array(facilityEnum).max(10).optional(),
+});
+
+export const propertyVerifySchema = z.object({
+  propertyId: z.string().min(1).max(80),
+  status: z.enum(["verified", "pending", "changes_requested", "rejected"]),
+  notes: z.string().trim().max(500).optional(),
 });
 
 export const enquiryCreateSchema = z.object({
   propertyId: z.string().min(1).max(80),
   roomTypeLabel: z.string().trim().min(2).max(80),
+  budget: z.number().int().min(500).max(200000),
   preferredMoveInDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format."),
-  message: z.string().trim().min(5).max(1000),
+  occupants: z.number().int().min(1).max(10).nullable().optional(),
+  foodPreference: z.enum(["required", "not_required", "flexible"]).nullable().optional(),
+  acPreference: z.enum(["required", "preferred", "not_required"]).nullable().optional(),
+  message: z.string().trim().max(1000).optional().default(""),
 });
+
+export const studentPreferencesSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    phone: z.string().trim().max(30).nullable().optional(),
+    collegeId: z.string().trim().max(80).nullable().optional(),
+    preferredArea: z.string().trim().max(80).nullable().optional(),
+    gender: z.enum(["Boys", "Girls", "Unisex"]).nullable().optional(),
+    budgetMin: z.number().int().min(0).max(200000).nullable().optional(),
+    budgetMax: z.number().int().min(0).max(200000).nullable().optional(),
+    preferredSharing: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).nullable().optional(),
+    foodPreference: z.enum(["required", "not_required", "flexible"]).nullable().optional(),
+    acPreference: z.enum(["required", "preferred", "not_required"]).nullable().optional(),
+    wifiPreference: z.enum(["required", "preferred", "not_required"]).nullable().optional(),
+    maxDistanceKm: z.number().int().min(1).max(50).nullable().optional(),
+    requiredFacilities: z.array(facilityEnum).max(10).optional(),
+    moveInMonth: z.string().trim().max(60).nullable().optional(),
+  })
+  .refine(
+    (v) =>
+      v.budgetMin === undefined ||
+      v.budgetMin === null ||
+      v.budgetMax === undefined ||
+      v.budgetMax === null ||
+      v.budgetMin <= v.budgetMax,
+    { message: "Minimum budget cannot exceed maximum budget.", path: ["budgetMax"] }
+  );
 
 export const enquiryPatchSchema = z.object({
   status: z.enum(["sent", "viewed", "contacted", "closed"]),
@@ -110,15 +164,21 @@ export const enquiryPatchSchema = z.object({
 export const reportCreateSchema = z.object({
   propertyId: z.string().min(1).max(80),
   reason: z.enum([
+    "Wrong price",
     "Wrong rent",
-    "Property unavailable",
     "Wrong location",
+    "Property already occupied",
+    "Property unavailable",
+    "Fake listing",
+    "Suspicious owner",
+    "Misleading information",
     "Misleading photos",
     "Incorrect information",
+    "Inappropriate content",
     "Owner issue",
     "Other",
   ]),
-  details: z.string().trim().min(5).max(1000),
+  details: z.string().trim().max(1000).optional().default(""),
 });
 
 export const reportPatchSchema = z.object({
@@ -158,8 +218,8 @@ export const reviewReplySchema = z.object({
 
 export const eventSchema = z.object({
   propertyId: z.string().min(1).max(80),
-  // ENQUIRY_SENT is strictly recorded server-side inside POST /api/enquiries transaction
-  type: z.enum(["PROPERTY_VIEW", "PROPERTY_SAVE", "PHONE_CLICK", "WHATSAPP_CLICK", "DIRECTIONS_CLICK", "IMAGE_VIEW"]),
+  // ENQUIRY_SENT, PROPERTY_SAVE, PROPERTY_UNSAVE are strictly recorded server-side inside transactions
+  type: z.enum(["PROPERTY_VIEW", "PHONE_CLICK", "WHATSAPP_CLICK", "DIRECTIONS_CLICK", "IMAGE_VIEW", "MAP_VIEW"]),
 });
 
 export const savedSchema = z.object({

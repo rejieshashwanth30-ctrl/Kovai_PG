@@ -49,14 +49,14 @@ export function PropertyAvailability({ availability }: { availability: Availabil
 
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Updated {formatRelativeTime(availability.lastUpdatedAt)}</span>
+        <span>Last updated: {formatRelativeTime(availability.lastUpdatedAt)}</span>
       </div>
 
       {stale && (
         <div className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2.5 text-xs text-warning">
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <p className="font-semibold">Availability may be outdated</p>
+            <p className="font-semibold">Availability may have changed</p>
             <p className="mt-0.5 text-amber-800">
               Last updated {formatRelativeTime(availability.lastUpdatedAt)}. Please confirm directly with the owner before visiting.
             </p>

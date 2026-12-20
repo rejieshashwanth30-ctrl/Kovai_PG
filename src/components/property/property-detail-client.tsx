@@ -27,7 +27,8 @@ import { Modal } from "@/components/ui/modal";
 import { Select, Textarea } from "@/components/ui/input";
 import { buildWhatsAppEnquiryUrl, formatINR, formatShortDate } from "@/lib/utils";
 import { formatDistance } from "@/lib/distance";
-import { getStartingRent } from "@/data/demo-properties";
+import { calculateMonthlyCost, getStartingRent } from "@/lib/property-utils";
+import { formatRelativeTime, isAvailabilityStale } from "@/lib/utils";
 
 export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
   const {
@@ -48,8 +49,11 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
 
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState("Wrong rent");
+  const [reportReason, setReportReason] = useState("Wrong price");
   const [reportDetails, setReportDetails] = useState("");
+  const [reportError, setReportError] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [selectedCostRoomId, setSelectedCostRoomId] = useState<string>("");
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewRoom, setReviewRoom] = useState("");
@@ -87,6 +91,11 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
     (min, r) => (r.monthlyRent < min.monthlyRent ? r : min),
     property.rooms[0]
   );
+  const costRoom =
+    property.rooms.find((r) => r.id === selectedCostRoomId) ?? primaryRoom;
+  const monthlyCost = calculateMonthlyCost(property, costRoom);
+  const lastUpdatedTs = property.updatedAt ?? property.availability.lastUpdatedAt;
+  const staleListing = isAvailabilityStale(property.availability.lastUpdatedAt);
 
   const similarProperties = properties
     .filter((p) => p.id !== property.id && p.listingStatus === "active")
@@ -100,29 +109,41 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
     area: property.location.area,
   });
 
-  function handleReportSubmit(e: React.FormEvent) {
+  async function handleReportSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!property) return;
-    submitReport({
-      propertyId: property.id,
-      reason: reportReason,
-      details: reportDetails,
-    });
-    setReportOpen(false);
-    setReportDetails("");
+    if (!property || reportSubmitting) return;
+    setReportError("");
+    setReportSubmitting(true);
+    try {
+      const res = await submitReport({
+        propertyId: property.id,
+        reason: reportReason,
+        details: reportDetails,
+      });
+      if (res.ok) {
+        setReportOpen(false);
+        setReportDetails("");
+      } else {
+        setReportError(res.error ?? "Could not submit report. Please try again.");
+      }
+    } finally {
+      setReportSubmitting(false);
+    }
   }
 
-  function handleReviewSubmit(e: React.FormEvent) {
+  async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!property || !reviewComment.trim()) return;
-    submitReview({
+    const res = await submitReview({
       propertyId: property.id,
       rating: reviewRating,
       comment: reviewComment,
       roomContext: reviewRoom || undefined,
     });
-    setReviewComment("");
-    setReviewRoom("");
+    if (res.ok) {
+      setReviewComment("");
+      setReviewRoom("");
+    }
   }
 
   return (
@@ -187,7 +208,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
 
           {/* Rooms & Pricing */}
           <section className="space-y-4">
-            <h2 className="text-lg font-semibold text-foreground">Room Options & Rent</h2>
+            <h2 className="text-lg font-semibold text-foreground">Room Options &amp; Rent</h2>
             <div className="overflow-x-auto rounded-xl border border-border bg-card">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
@@ -237,8 +258,83 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               </table>
             </div>
             <p className="text-xs text-muted-foreground">
-              Notice period: {property.noticePeriodDays} days prior notice before vacating.
+              Notice period: {property.noticePeriodDays} days prior notice before vacating · Last updated: {formatRelativeTime(lastUpdatedTs)}
+              {staleListing ? " · ⚠ Availability may have changed" : ""}
             </p>
+          </section>
+
+          {/* Real Monthly Cost Breakdown */}
+          <section aria-labelledby="monthly-cost-heading" className="rounded-xl border border-border bg-card p-5 space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 id="monthly-cost-heading" className="text-lg font-semibold text-foreground">
+                  Monthly Cost
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Transparent recurring estimate — missing charges are never invented.
+                </p>
+              </div>
+              {property.rooms.length > 1 && (
+                <select
+                  aria-label="Select room for cost estimate"
+                  value={costRoom?.id ?? ""}
+                  onChange={(e) => setSelectedCostRoomId(e.target.value)}
+                  className="h-9 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground cursor-pointer"
+                >
+                  {property.rooms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label} ({formatINR(r.monthlyRent)})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="divide-y divide-border text-sm">
+              {monthlyCost.items.map((item) => (
+                <div key={item.key} className="flex items-center justify-between py-2.5">
+                  <span className="text-secondary-text">{item.label}</span>
+                  <span
+                    className={
+                      item.status === "amount"
+                        ? "font-medium text-foreground tabular-nums"
+                        : item.status === "included"
+                          ? "text-xs font-semibold text-success"
+                          : "text-xs text-muted-foreground"
+                    }
+                  >
+                    {item.status === "amount" && item.amount !== null
+                      ? formatINR(item.amount)
+                      : item.status === "included"
+                        ? "Included"
+                        : "Not specified"}
+                  </span>
+                </div>
+              ))}
+              <div className="flex items-center justify-between pt-3 font-semibold text-foreground">
+                <span>Estimated monthly</span>
+                <span className="text-base tabular-nums">
+                  {formatINR(monthlyCost.estimatedMonthlyTotal)}
+                  {monthlyCost.hasUnspecifiedCharges ? "+" : ""}
+                </span>
+              </div>
+            </div>
+
+            {monthlyCost.hasUnspecifiedCharges && (
+              <p className="text-xs text-muted-foreground">
+                Some charges are marked &ldquo;Not specified&rdquo; by the owner. Confirm food, electricity, and maintenance before moving in.
+              </p>
+            )}
+
+            <div className="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+              <div>
+                <p className="font-medium text-foreground">Security Deposit</p>
+                <p className="text-[11px] text-muted-foreground">One-time refundable deposit (not included in monthly cost)</p>
+              </div>
+              <span className="font-semibold text-foreground tabular-nums">
+                {formatINR(monthlyCost.securityDeposit)}
+              </span>
+            </div>
           </section>
 
           {/* Facilities */}
@@ -506,39 +602,67 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
       {/* Report Modal */}
       <Modal
         open={reportOpen}
-        onClose={() => setReportOpen(false)}
+        onClose={() => {
+          setReportOpen(false);
+          setReportError("");
+        }}
         title="Report this listing"
         description={`Help us keep Kovai PG accurate for ${property.name}.`}
       >
-        <form onSubmit={handleReportSubmit} className="space-y-4">
-          <Select
-            label="Reason"
-            value={reportReason}
-            onChange={(e) => setReportReason(e.target.value)}
-          >
-            <option>Wrong rent</option>
-            <option>Property unavailable</option>
-            <option>Wrong location</option>
-            <option>Misleading photos</option>
-            <option>Incorrect information</option>
-            <option>Owner issue</option>
-            <option>Other</option>
-          </Select>
-          <Textarea
-            label="Additional details"
-            placeholder="Share what looked inaccurate when you contacted or visited..."
-            value={reportDetails}
-            onChange={(e) => setReportDetails(e.target.value)}
-          />
-          <div className="flex gap-2">
-            <Button variant="outline" className="flex-1" onClick={() => setReportOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="danger" className="flex-1">
-              Submit Report
-            </Button>
+        {!session.isAuthenticated ? (
+          <div className="space-y-4 py-2 text-center">
+            <p className="text-sm text-secondary-text">
+              Please sign in to report inaccurate or suspicious listings so our moderation team can follow up.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setReportOpen(false)}>
+                Cancel
+              </Button>
+              <Link
+                href={`/login?next=${encodeURIComponent(`/property/${property.id}`)}`}
+                className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+              >
+                Sign in
+              </Link>
+            </div>
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handleReportSubmit} className="space-y-4">
+            <Select
+              label="Reason"
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+            >
+              <option>Wrong price</option>
+              <option>Wrong location</option>
+              <option>Property already occupied</option>
+              <option>Fake listing</option>
+              <option>Suspicious owner</option>
+              <option>Misleading information</option>
+              <option>Inappropriate content</option>
+              <option>Other</option>
+            </Select>
+            <Textarea
+              label="Additional details (optional)"
+              placeholder="Share what looked inaccurate when you contacted or visited..."
+              value={reportDetails}
+              onChange={(e) => setReportDetails(e.target.value)}
+            />
+            {reportError && (
+              <p role="alert" className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger">
+                {reportError}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setReportOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="danger" className="flex-1" loading={reportSubmitting} disabled={reportSubmitting}>
+                {reportSubmitting ? "Submitting..." : "Submit Report"}
+              </Button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

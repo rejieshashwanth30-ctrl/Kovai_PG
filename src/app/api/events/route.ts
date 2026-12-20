@@ -3,6 +3,26 @@ import { getDb } from "@/lib/db";
 import { eventSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
 
+// Short-term per-IP+property view deduplication so rapid refreshes don't inflate analytics
+const recentViews = new Map<string, number>();
+const VIEW_DEDUPE_MS = 10 * 60_000;
+
+function shouldCountView(request: Request, propertyId: string): boolean {
+  const forwarded = request.headers.get("x-forwarded-for");
+  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
+  const key = `${ip}:${propertyId}`;
+  const now = Date.now();
+  if (recentViews.size > 5000) {
+    for (const [k, exp] of recentViews.entries()) {
+      if (exp <= now) recentViews.delete(k);
+    }
+  }
+  const expiresAt = recentViews.get(key);
+  if (expiresAt && expiresAt > now) return false;
+  recentViews.set(key, now + VIEW_DEDUPE_MS);
+  return true;
+}
+
 export async function POST(request: Request) {
   const limited = checkRateLimit(request, "events:create", 60, 60_000);
   if (limited) return limited;
@@ -15,6 +35,10 @@ export async function POST(request: Request) {
     }
 
     const { propertyId, type } = parsed.data;
+    if (type === "PROPERTY_VIEW" && !shouldCountView(request, propertyId)) {
+      return NextResponse.json({ ok: true, deduped: true });
+    }
+
     const prisma = await getDb();
     const exists = await prisma.property.findUnique({ where: { id: propertyId }, select: { id: true } });
     if (!exists) {
@@ -25,7 +49,6 @@ export async function POST(request: Request) {
 
     const inc: Record<string, { increment: number }> = {};
     if (type === "PROPERTY_VIEW") inc.viewsCount = { increment: 1 };
-    if (type === "PROPERTY_SAVE") inc.savesCount = { increment: 1 };
     if (type === "WHATSAPP_CLICK") {
       inc.whatsappClicksCount = { increment: 1 };
       inc.contactClicksCount = { increment: 1 };
@@ -42,7 +65,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("POST /api/events failed:", err);
-    return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
+    console.error("POST /api/events failed:", err instanceof Error ? err.name : "ERROR");
+    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }
 }

@@ -8,7 +8,7 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useMarketplace } from "@/context/marketplace-context";
-import { getPrimaryImage, getStartingRent } from "@/data/demo-properties";
+import { getPrimaryImage, getStartingRent } from "@/lib/property-utils";
 import { formatINR, formatRelativeTime } from "@/lib/utils";
 import { computeListingHealth } from "@/lib/listing-health";
 

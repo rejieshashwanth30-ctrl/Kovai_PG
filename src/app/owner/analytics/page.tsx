@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Sparkles, TrendingUp, BarChart3, ShieldCheck } from "lucide-react";
 import { OwnerShell } from "@/components/owner/owner-shell";
@@ -8,35 +8,64 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { Tabs } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { useMarketplace } from "@/context/marketplace-context";
-import { buildPropertySeries, computePropertyEngagement } from "@/lib/listing-health";
+import { EmptyState } from "@/components/ui/empty-state";
+import type { TimeSeriesPoint } from "@/lib/listing-health";
+
+interface OwnerAnalyticsResponse {
+  range: string;
+  totals: {
+    listings: number;
+    views: number;
+    saves: number;
+    enquiries: number;
+    contactClicks: number;
+  };
+  rangeEvents: {
+    views: number;
+    saves: number;
+    enquiries: number;
+    contactClicks: number;
+  };
+  series: TimeSeriesPoint[];
+  properties: Array<{
+    id: string;
+    name: string;
+    area: string;
+    viewsCount: number;
+    savesCount: number;
+    enquiriesCount: number;
+    contactClicksCount: number;
+  }>;
+}
 
 export default function OwnerAnalyticsPage() {
-  const { properties, currentOwner } = useMarketplace();
   const [range, setRange] = useState<"7d" | "30d" | "90d" | "all">("30d");
-  const ownerId = currentOwner.id;
-  const myProperties = properties.filter((p) => p.ownerId === ownerId);
+  const [data, setData] = useState<OwnerAnalyticsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const totals = myProperties.reduce(
-    (acc, p) => {
-      const e = computePropertyEngagement(p);
-      return {
-        views: acc.views + e.views,
-        saves: acc.saves + e.saves,
-        enquiries: acc.enquiries + e.enquiries,
-        contacts: acc.contacts + e.contactClicks,
-      };
-    },
-    { views: 0, saves: 0, enquiries: 0, contacts: 0 }
-  );
-
-  // Aggregate deterministic time series across owner properties
-  const combinedSeries = myProperties.length > 0 && totals.views > 0
-    ? buildPropertySeries(
-        { ...myProperties[0], viewsCount: totals.views, enquiriesCount: totals.enquiries },
-        range
-      )
-    : [];
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    fetch(`/api/owner/analytics?range=${encodeURIComponent(range)}`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Failed");
+        return (await res.json()) as OwnerAnalyticsResponse;
+      })
+      .then((json) => {
+        if (!cancelled) setData(json);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Unable to load analytics right now.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range]);
 
   return (
     <OwnerShell>
@@ -46,7 +75,7 @@ export default function OwnerAnalyticsPage() {
             Property Analytics
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Track views, saves, enquiries, and contact actions across all your listings.
+            Real views, saves, enquiries, and contact clicks aggregated server-side from your listings.
           </p>
         </header>
 
@@ -54,34 +83,49 @@ export default function OwnerAnalyticsPage() {
           value={range}
           onChange={setRange}
           options={[
-            { value: "7d", label: "7 days" },
-            { value: "30d", label: "30 days" },
+            { value: "7d", label: "Last 7 days" },
+            { value: "30d", label: "Last 30 days" },
             { value: "90d", label: "90 days" },
             { value: "all", label: "All time" },
           ]}
         />
 
-        <section className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Total Views" value={totals.views.toLocaleString("en-IN")} tone="primary" />
-          <StatCard label="Total Saves" value={totals.saves.toLocaleString("en-IN")} />
-          <StatCard label="Total Enquiries" value={totals.enquiries} tone="success" />
-          <StatCard label="Contact Actions" value={totals.contacts} />
+        {error && (
+          <p role="alert" className="rounded-lg border border-danger-border bg-danger-subtle px-4 py-3 text-sm text-danger">
+            {error}
+          </p>
+        )}
+
+        <section className="grid gap-4 grid-cols-2 lg:grid-cols-5">
+          <StatCard label="Total Listings" value={loading ? "—" : (data?.totals.listings ?? 0)} />
+          <StatCard label="Total Views" value={loading ? "—" : (data?.totals.views ?? 0).toLocaleString("en-IN")} tone="primary" />
+          <StatCard label="Total Saves" value={loading ? "—" : (data?.totals.saves ?? 0).toLocaleString("en-IN")} />
+          <StatCard label="Total Enquiries" value={loading ? "—" : (data?.totals.enquiries ?? 0)} tone="success" />
+          <StatCard label="Contact Clicks" value={loading ? "—" : (data?.totals.contactClicks ?? 0)} />
         </section>
 
         <section className="grid gap-5 lg:grid-cols-2">
-          <TrendChart title="Views over time" data={combinedSeries} metric="views" color="#2442AD" />
-          <TrendChart title="Enquiries over time" data={combinedSeries} metric="enquiries" color="#15803D" />
+          <TrendChart title="Views trend" subtitle={`Events recorded (${range})`} data={data?.series ?? []} metric="views" color="#2442AD" />
+          <TrendChart title="Enquiries trend" subtitle={`Events recorded (${range})`} data={data?.series ?? []} metric="enquiries" color="#15803D" />
         </section>
 
-        {/* Per-property links */}
         <section className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="border-b border-border px-5 py-4">
             <h2 className="text-base font-semibold text-foreground">Performance by Property</h2>
           </div>
-          <div className="divide-y divide-border">
-            {myProperties.map((p) => {
-              const e = computePropertyEngagement(p);
-              return (
+          {!loading && (data?.properties.length ?? 0) === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                icon={<BarChart3 className="h-6 w-6" />}
+                title="No properties yet"
+                description="Add a property to begin tracking real views, saves, enquiries, and contact clicks."
+                actionLabel="Add Property"
+                actionHref="/owner/properties/new"
+              />
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {(data?.properties ?? []).map((p) => (
                 <Link
                   key={p.id}
                   href={`/owner/properties/${p.id}`}
@@ -89,30 +133,28 @@ export default function OwnerAnalyticsPage() {
                 >
                   <div>
                     <p className="text-sm font-semibold text-foreground">{p.name}</p>
-                    <p className="text-xs text-muted-foreground">{p.location.area}</p>
+                    <p className="text-xs text-muted-foreground">{p.area}</p>
                   </div>
                   <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs tabular-nums text-secondary-text">
-                    <span><strong className="text-foreground">{e.views}</strong> views</span>
-                    <span><strong className="text-foreground">{e.saves}</strong> saves</span>
-                    <span><strong className="text-foreground">{e.enquiries}</strong> enquiries</span>
-                    <span className="text-primary font-semibold">Funnel →</span>
+                    <span><strong className="text-foreground">{p.viewsCount}</strong> views</span>
+                    <span><strong className="text-foreground">{p.savesCount}</strong> saves</span>
+                    <span><strong className="text-foreground">{p.enquiriesCount}</strong> enquiries</span>
+                    <span><strong className="text-foreground">{p.contactClicksCount}</strong> contact clicks</span>
+                    <span className="text-primary font-semibold">Details →</span>
                   </div>
                 </Link>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
-        {/* Future Owner Monetization Ready (No fake payments) */}
         <section className="space-y-3">
           <h2 className="text-base font-semibold text-foreground">Owner Growth Options (Future Ready)</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               { icon: Sparkles, title: "Featured Listing", badge: "Coming soon", desc: "Priority placement on relevant area & college searches." },
               { icon: TrendingUp, title: "Premium Listing", badge: "Coming soon", desc: "Extended comparison insights and highlight placement." },
-              { icon: BarChart3, title: "Lead Analytics", badge: "Preview", desc: "Detailed conversion breakdowns from views to enquiries." },
-              { icon: ShieldCheck, title: "Verified Owner", badge: "Active", desc: "Public trust badge after admin confirmation of identity." },
-              { icon: BadgeCheck, title: "Promotion Boost", badge: "Coming soon", desc: "Temporary boost window during college admission peaks." },
+              { icon: ShieldCheck, title: "Kovai PG Verified", badge: "Active", desc: "Public trust badge after admin review." },
             ].map((item) => {
               const Icon = item.icon;
               return (

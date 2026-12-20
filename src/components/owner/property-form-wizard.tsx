@@ -55,6 +55,33 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
 
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // Optional transparent monthly cost breakdown (blank = Not specified)
+  const [foodCharge, setFoodCharge] = useState(
+    existingProperty?.foodCharge !== null && existingProperty?.foodCharge !== undefined
+      ? String(existingProperty.foodCharge)
+      : ""
+  );
+  const [foodIncluded, setFoodIncluded] = useState(Boolean(existingProperty?.foodIncluded));
+  const [electricityCharge, setElectricityCharge] = useState(
+    existingProperty?.electricityCharge !== null && existingProperty?.electricityCharge !== undefined
+      ? String(existingProperty.electricityCharge)
+      : ""
+  );
+  const [electricityIncluded, setElectricityIncluded] = useState(Boolean(existingProperty?.electricityIncluded));
+  const [maintenanceCharge, setMaintenanceCharge] = useState(
+    existingProperty?.maintenanceCharge !== null && existingProperty?.maintenanceCharge !== undefined
+      ? String(existingProperty.maintenanceCharge)
+      : ""
+  );
+  const [maintenanceIncluded, setMaintenanceIncluded] = useState(Boolean(existingProperty?.maintenanceIncluded));
+  const [otherMonthlyCharge, setOtherMonthlyCharge] = useState(
+    existingProperty?.otherMonthlyCharge !== null && existingProperty?.otherMonthlyCharge !== undefined
+      ? String(existingProperty.otherMonthlyCharge)
+      : ""
+  );
+  const [otherChargeLabel, setOtherChargeLabel] = useState(existingProperty?.otherChargeLabel ?? "");
 
   // Step 1
   const [name, setName] = useState(existingProperty?.name ?? "");
@@ -182,7 +209,8 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   }
 
-  function handlePublish() {
+  async function handlePublish() {
+    if (saving) return;
     if (!name.trim()) {
       setStep(0);
       setError("Enter a property name before publishing.");
@@ -203,6 +231,14 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     const availableBeds = rooms.reduce((sum, r) => sum + r.availableBeds, 0);
     const availabilityStatus = availableBeds === 0 ? "full" : availableBeds <= 2 ? "limited" : "available";
 
+    const parseCharge = (raw: string, included: boolean) => {
+      if (included) return 0;
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      const n = Number(trimmed);
+      return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+    };
+
     const payload = {
       name: name.trim(),
       type,
@@ -211,6 +247,14 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       highlights: existingProperty?.highlights ?? ["Direct owner listing with zero brokerage"],
       houseRules: existingProperty?.houseRules ?? ["30 days prior notice before vacating"],
       noticePeriodDays: existingProperty?.noticePeriodDays ?? 30,
+      foodCharge: parseCharge(foodCharge, foodIncluded),
+      foodIncluded,
+      electricityCharge: parseCharge(electricityCharge, electricityIncluded),
+      electricityIncluded,
+      maintenanceCharge: parseCharge(maintenanceCharge, maintenanceIncluded),
+      maintenanceIncluded,
+      otherMonthlyCharge: otherMonthlyCharge.trim() ? parseCharge(otherMonthlyCharge, false) : null,
+      otherChargeLabel: otherChargeLabel.trim() || null,
       location: {
         address: address.trim(),
         area,
@@ -236,12 +280,19 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       isNew: !existingProperty,
     };
 
-    if (existingProperty) {
-      updateProperty(existingProperty.id, payload);
-      router.push("/owner/properties");
-    } else {
-      addProperty(payload);
-      router.push("/owner/properties");
+    setSaving(true);
+    setError("");
+    try {
+      const res = existingProperty
+        ? await updateProperty(existingProperty.id, payload)
+        : await addProperty(payload);
+      if (res.ok) {
+        router.push("/owner/properties");
+      } else {
+        setError(res.error ?? "Could not save property. Please check your entries.");
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -439,9 +490,10 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
           </div>
         )}
 
-        {/* Step 4: Facilities */}
+        {/* Step 4: Facilities & Monthly Charges */}
         {step === 3 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {FACILITIES.map((f) => {
               const checked = facilities.includes(f.key);
               return (
@@ -462,6 +514,47 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
                 </label>
               );
             })}
+            </div>
+
+            <div className="border-t border-border pt-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">Additional Monthly Charges (Optional)</h3>
+                <p className="text-xs text-muted-foreground">Leave blank to show &ldquo;Not specified&rdquo; publicly. Never enter estimated placeholders.</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-border p-3 space-y-2">
+                  <label className="flex items-center gap-2 text-xs font-medium">
+                    <input type="checkbox" checked={foodIncluded} onChange={(e) => setFoodIncluded(e.target.checked)} className="accent-primary" />
+                    Food included in rent
+                  </label>
+                  {!foodIncluded && (
+                    <Input type="number" min={0} inputMode="numeric" label="Food charge (₹/mo)" placeholder="Not specified" value={foodCharge} onChange={(e) => setFoodCharge(e.target.value)} />
+                  )}
+                </div>
+                <div className="rounded-lg border border-border p-3 space-y-2">
+                  <label className="flex items-center gap-2 text-xs font-medium">
+                    <input type="checkbox" checked={electricityIncluded} onChange={(e) => setElectricityIncluded(e.target.checked)} className="accent-primary" />
+                    Electricity included in rent
+                  </label>
+                  {!electricityIncluded && (
+                    <Input type="number" min={0} inputMode="numeric" label="Electricity (₹/mo)" placeholder="Not specified" value={electricityCharge} onChange={(e) => setElectricityCharge(e.target.value)} />
+                  )}
+                </div>
+                <div className="rounded-lg border border-border p-3 space-y-2">
+                  <label className="flex items-center gap-2 text-xs font-medium">
+                    <input type="checkbox" checked={maintenanceIncluded} onChange={(e) => setMaintenanceIncluded(e.target.checked)} className="accent-primary" />
+                    Maintenance included in rent
+                  </label>
+                  {!maintenanceIncluded && (
+                    <Input type="number" min={0} inputMode="numeric" label="Maintenance (₹/mo)" placeholder="Not specified" value={maintenanceCharge} onChange={(e) => setMaintenanceCharge(e.target.value)} />
+                  )}
+                </div>
+                <div className="rounded-lg border border-border p-3 space-y-2">
+                  <Input label="Other charge label" placeholder="e.g. Water / Wi-Fi" value={otherChargeLabel} onChange={(e) => setOtherChargeLabel(e.target.value)} />
+                  <Input type="number" min={0} inputMode="numeric" label="Amount (₹/mo)" placeholder="Not specified" value={otherMonthlyCharge} onChange={(e) => setOtherMonthlyCharge(e.target.value)} />
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -557,8 +650,8 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
               Continue <ChevronRight className="h-4 w-4" />
             </Button>
           ) : (
-            <Button onClick={handlePublish}>
-              {existingProperty ? "Save Changes" : "Submit for Verification"}
+            <Button onClick={() => void handlePublish()} loading={saving} disabled={saving}>
+              {saving ? "Saving..." : existingProperty ? "Save Changes" : "Submit for Verification"}
             </Button>
           )}
         </div>

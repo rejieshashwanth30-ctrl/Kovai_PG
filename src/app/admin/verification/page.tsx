@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BadgeCheck, MapPin, ShieldCheck, AlertTriangle, XCircle } from "lucide-react";
+import { formatRelativeTime } from "@/lib/utils";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,25 @@ import { useMarketplace } from "@/context/marketplace-context";
 export default function AdminVerificationPage() {
   const { properties, owners, verifyProperty } = useMarketplace();
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [history, setHistory] = useState<
+    Array<{ id: string; propertyName: string; area: string; status: string; notes: string | null; createdAt: string }>
+  >([]);
+
+  async function loadHistory() {
+    try {
+      const res = await fetch("/api/properties/verify", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setHistory(json.verifications ?? []);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  useEffect(() => {
+    void loadHistory();
+  }, []);
 
   const queue = properties.filter((p) => p.verificationStatus !== "verified");
 
@@ -86,33 +106,38 @@ export default function AdminVerificationPage() {
                     <Button
                       variant="success"
                       size="sm"
-                      onClick={() => verifyProperty(p.id, "verified", note || "Approved by Kovai PG verification team.")}
+                      onClick={async () => {
+                        await verifyProperty(p.id, "verified", note || "Approved by Kovai PG verification team.");
+                        await loadHistory();
+                      }}
                     >
                       <BadgeCheck className="h-4 w-4" /> Verify
                     </Button>
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        verifyProperty(
+                      onClick={async () => {
+                        await verifyProperty(
                           p.id,
                           "changes_requested",
                           note || "Please upload clearer room and exterior photos matching your address."
-                        )
-                      }
+                        );
+                        await loadHistory();
+                      }}
                     >
                       <AlertTriangle className="h-4 w-4 text-warning" /> Request Changes
                     </Button>
                     <Button
                       variant="danger"
                       size="sm"
-                      onClick={() =>
-                        verifyProperty(
+                      onClick={async () => {
+                        await verifyProperty(
                           p.id,
                           "rejected",
                           note || "Listing did not meet verification requirements."
-                        )
-                      }
+                        );
+                        await loadHistory();
+                      }}
                     >
                       <XCircle className="h-4 w-4" /> Reject
                     </Button>
@@ -122,6 +147,42 @@ export default function AdminVerificationPage() {
             })}
           </div>
         )}
+
+        {/* Recent Verification Audit Log */}
+        <section className="space-y-3 border-t border-border pt-6">
+          <h2 className="text-base font-semibold text-foreground">Verification Audit Log</h2>
+          {history.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No verification decisions recorded yet.</p>
+          ) : (
+            <div className="divide-y divide-border rounded-xl border border-border bg-card">
+              {history.slice(0, 15).map((entry) => (
+                <div key={entry.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between px-4 py-3 text-sm">
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {entry.propertyName} <span className="text-xs font-normal text-muted-foreground">· {entry.area}</span>
+                    </p>
+                    {entry.notes && <p className="text-xs text-secondary-text">{entry.notes}</p>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant={
+                        entry.status === "verified"
+                          ? "success"
+                          : entry.status === "rejected"
+                            ? "danger"
+                            : "warning"
+                      }
+                      className="capitalize"
+                    >
+                      {entry.status.replace("_", " ")}
+                    </Badge>
+                    <span className="text-[11px] text-muted-foreground">{formatRelativeTime(entry.createdAt)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </AdminShell>
   );

@@ -41,17 +41,30 @@ export async function POST(request: Request) {
       "Student";
     const studentEmail = auth.ctx.user.email ?? `${studentId}@kovaipg.invalid`;
 
-    const student = await prisma.student.upsert({
-      where: { id: studentId },
-      update: {},
-      create: {
-        id: studentId,
-        name: studentName,
-        email: studentEmail,
-        requiredFacilities: [],
-        status: "active",
-      },
-    });
+    const existingStudent = await prisma.student.findUnique({ where: { id: studentId } });
+    if (!existingStudent) {
+      const emailConflict = await prisma.student.findUnique({ where: { email: studentEmail }, select: { id: true } });
+      if (emailConflict) {
+        return NextResponse.json({ error: "Profile conflict. Please contact support." }, { status: 409 });
+      }
+    }
+
+    const student =
+      existingStudent ??
+      (await prisma.student.create({
+        data: {
+          id: studentId,
+          name: studentName,
+          email: studentEmail,
+          requiredFacilities: [],
+          status: "active",
+        },
+      }));
+
+    // Ensure owner exists (derived strictly from DB property record, never from client)
+    const fallbackMessage =
+      body.message.trim() ||
+      `Hi, I am interested in the ${body.roomTypeLabel} room at ${property.name} (budget ${body.budget}/month). Is it currently available?`;
 
     // Prevent duplicate spam enquiry for the exact same property + room within 10 minutes
     const recentDup = await prisma.enquiry.findFirst({
@@ -81,8 +94,12 @@ export async function POST(request: Request) {
           studentEmail: student.email,
           ownerId: property.ownerId,
           roomTypeLabel: body.roomTypeLabel,
+          budget: body.budget,
+          occupants: body.occupants ?? 1,
+          foodPreference: body.foodPreference ?? null,
+          acPreference: body.acPreference ?? null,
           preferredMoveInDate: new Date(body.preferredMoveInDate),
-          message: body.message,
+          message: fallbackMessage,
           status: "sent",
           timeline: {
             create: {

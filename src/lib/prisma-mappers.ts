@@ -87,6 +87,14 @@ export function mapPropertyFromDb(p: DbPropertyWithRelations): Property {
     highlights: p.highlights,
     houseRules: p.houseRules,
     noticePeriodDays: p.noticePeriodDays,
+    foodCharge: p.foodCharge ?? null,
+    foodIncluded: p.foodIncluded,
+    electricityCharge: p.electricityCharge ?? null,
+    electricityIncluded: p.electricityIncluded,
+    maintenanceCharge: p.maintenanceCharge ?? null,
+    maintenanceIncluded: p.maintenanceIncluded,
+    otherMonthlyCharge: p.otherMonthlyCharge ?? null,
+    otherChargeLabel: p.otherChargeLabel ?? null,
     location: {
       address: p.address,
       area: p.area,
@@ -165,6 +173,7 @@ export function mapPropertyFromDb(p: DbPropertyWithRelations): Property {
             : undefined,
       })),
     createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
     dataSource: "database",
   };
 }
@@ -237,6 +246,10 @@ export function mapStudentFromDb(s: {
   preferredSharing: number | null;
   requiredFacilities: string[];
   foodRequired: boolean | null;
+  foodPreference: string | null;
+  acPreference: string | null;
+  wifiPreference: string | null;
+  maxDistanceKm: number | null;
   moveInMonth: string | null;
   enquiriesCount: number;
   status: "active" | "pending" | "suspended";
@@ -255,6 +268,19 @@ export function mapStudentFromDb(s: {
     preferredSharing: s.preferredSharing ? (s.preferredSharing as 1 | 2 | 3 | 4) : undefined,
     requiredFacilities: s.requiredFacilities as Student["requiredFacilities"],
     foodRequired: s.foodRequired ?? undefined,
+    foodPreference:
+      s.foodPreference === "required" || s.foodPreference === "not_required" || s.foodPreference === "flexible"
+        ? s.foodPreference
+        : undefined,
+    acPreference:
+      s.acPreference === "required" || s.acPreference === "preferred" || s.acPreference === "not_required"
+        ? s.acPreference
+        : undefined,
+    wifiPreference:
+      s.wifiPreference === "required" || s.wifiPreference === "preferred" || s.wifiPreference === "not_required"
+        ? s.wifiPreference
+        : undefined,
+    maxDistanceKm: s.maxDistanceKm ?? null,
     moveInMonth: s.moveInMonth ?? undefined,
     joinedAt: s.joinedAt.toISOString().slice(0, 10),
     enquiriesCount: s.enquiriesCount,
@@ -275,6 +301,16 @@ export function mapEnquiryFromDb(
     studentEmail: e.studentEmail,
     ownerId: e.ownerId,
     roomTypeLabel: e.roomTypeLabel,
+    budget: e.budget ?? null,
+    occupants: e.occupants ?? null,
+    foodPreference:
+      e.foodPreference === "required" || e.foodPreference === "not_required" || e.foodPreference === "flexible"
+        ? e.foodPreference
+        : null,
+    acPreference:
+      e.acPreference === "required" || e.acPreference === "preferred" || e.acPreference === "not_required"
+        ? e.acPreference
+        : null,
     preferredMoveInDate: e.preferredMoveInDate.toISOString().slice(0, 10),
     message: e.message,
     status: e.status,
@@ -295,22 +331,26 @@ export function mapReportFromDb(r: {
   propertyId: string;
   propertyName: string;
   area: string;
+  reporterId: string | null;
   reportedBy: string;
   reason: string;
   details: string;
   status: ListingReport["status"];
   createdAt: Date;
+  updatedAt: Date;
 }): ListingReport {
   return {
     id: r.id,
     propertyId: r.propertyId,
     propertyName: r.propertyName,
     area: r.area,
+    reporterId: r.reporterId ?? null,
     reportedBy: r.reportedBy,
     reason: r.reason,
     details: r.details,
     status: r.status,
     createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
   };
 }
 

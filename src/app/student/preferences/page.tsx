@@ -7,38 +7,54 @@ import { Input, Select } from "@/components/ui/input";
 import { useMarketplace } from "@/context/marketplace-context";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { FACILITIES } from "@/data/facilities";
-import type { FacilityKey, GenderPreference, SharingType } from "@/types/domain";
+import type {
+  FacilityKey,
+  FoodPreference,
+  GenderPreference,
+  PreferenceStrength,
+  SharingType,
+} from "@/types/domain";
 
 export default function StudentPreferencesPage() {
   const { currentStudent, locations, updateStudentProfile } = useMarketplace();
   const [collegeId, setCollegeId] = useState(currentStudent.collegeId ?? "");
   const [preferredArea, setPreferredArea] = useState(currentStudent.preferredArea ?? "");
-  const [gender, setGender] = useState<GenderPreference>(currentStudent.gender ?? "Boys");
-  const [budgetMin, setBudgetMin] = useState(currentStudent.budgetMin ?? 5000);
-  const [budgetMax, setBudgetMax] = useState(currentStudent.budgetMax ?? 8500);
-  const [preferredSharing, setPreferredSharing] = useState<SharingType>(currentStudent.preferredSharing ?? 2);
-  const [requiredFacilities, setRequiredFacilities] = useState<FacilityKey[]>(
-    currentStudent.requiredFacilities ?? ["wifi", "food"]
+  const [gender, setGender] = useState<GenderPreference | "">(currentStudent.gender ?? "");
+  const [budgetMin, setBudgetMin] = useState(currentStudent.budgetMin ? String(currentStudent.budgetMin) : "");
+  const [budgetMax, setBudgetMax] = useState(currentStudent.budgetMax ? String(currentStudent.budgetMax) : "");
+  const [preferredSharing, setPreferredSharing] = useState<string>(
+    currentStudent.preferredSharing ? String(currentStudent.preferredSharing) : ""
   );
+  const [foodPreference, setFoodPreference] = useState<FoodPreference>(
+    currentStudent.foodPreference ?? "flexible"
+  );
+  const [acPreference, setAcPreference] = useState<PreferenceStrength>(
+    currentStudent.acPreference ?? "not_required"
+  );
+  const [wifiPreference, setWifiPreference] = useState<PreferenceStrength>(
+    currentStudent.wifiPreference ?? "required"
+  );
+  const [maxDistanceKm, setMaxDistanceKm] = useState<string>(
+    currentStudent.maxDistanceKm ? String(currentStudent.maxDistanceKm) : ""
+  );
+  const [requiredFacilities, setRequiredFacilities] = useState<FacilityKey[]>(
+    currentStudent.requiredFacilities ?? []
+  );
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setCollegeId(currentStudent.collegeId ?? "");
     setPreferredArea(currentStudent.preferredArea ?? "");
-    setGender(currentStudent.gender ?? "Boys");
-    setBudgetMin(currentStudent.budgetMin ?? 5000);
-    setBudgetMax(currentStudent.budgetMax ?? 8500);
-    setPreferredSharing(currentStudent.preferredSharing ?? 2);
-    setRequiredFacilities(currentStudent.requiredFacilities ?? ["wifi", "food"]);
-  }, [
-    currentStudent.id,
-    currentStudent.collegeId,
-    currentStudent.preferredArea,
-    currentStudent.gender,
-    currentStudent.budgetMin,
-    currentStudent.budgetMax,
-    currentStudent.preferredSharing,
-    currentStudent.requiredFacilities,
-  ]);
+    setGender(currentStudent.gender ?? "");
+    setBudgetMin(currentStudent.budgetMin ? String(currentStudent.budgetMin) : "");
+    setBudgetMax(currentStudent.budgetMax ? String(currentStudent.budgetMax) : "");
+    setPreferredSharing(currentStudent.preferredSharing ? String(currentStudent.preferredSharing) : "");
+    setFoodPreference(currentStudent.foodPreference ?? "flexible");
+    setAcPreference(currentStudent.acPreference ?? "not_required");
+    setWifiPreference(currentStudent.wifiPreference ?? "required");
+    setMaxDistanceKm(currentStudent.maxDistanceKm ? String(currentStudent.maxDistanceKm) : "");
+    setRequiredFacilities(currentStudent.requiredFacilities ?? []);
+  }, [currentStudent]);
 
   function toggleFacility(key: FacilityKey) {
     setRequiredFacilities((prev) =>
@@ -46,91 +62,153 @@ export default function StudentPreferencesPage() {
     );
   }
 
-  function handleSave(e: React.FormEvent) {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    updateStudentProfile({
-      collegeId,
-      preferredArea,
-      gender,
-      budgetMin,
-      budgetMax,
-      preferredSharing,
-      requiredFacilities,
-    });
+    if (saving) return;
+    setSaving(true);
+    try {
+      await updateStudentProfile({
+        collegeId: collegeId || undefined,
+        preferredArea: preferredArea || undefined,
+        gender: gender || undefined,
+        budgetMin: budgetMin ? Number(budgetMin) : undefined,
+        budgetMax: budgetMax ? Number(budgetMax) : undefined,
+        preferredSharing: preferredSharing ? (Number(preferredSharing) as SharingType) : undefined,
+        foodPreference,
+        acPreference,
+        wifiPreference,
+        maxDistanceKm: maxDistanceKm ? Number(maxDistanceKm) : null,
+        requiredFacilities,
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <StudentShell>
       <div className="max-w-2xl space-y-6">
         <header className="border-b border-border pb-5">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Accommodation Preferences
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your Preferences</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            We use your college and budget to highlight distances and tailor recommendations.
+            Saved in your Kovai PG profile to rank matching PGs deterministically across budget, room availability, distance, food, Wi-Fi, and AC.
           </p>
         </header>
 
         <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-6 space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="Preferred college" value={collegeId} onChange={(e) => setCollegeId(e.target.value)}>
-              <option value="">Any college</option>
+            <Select label="My College" value={collegeId} onChange={(e) => setCollegeId(e.target.value)}>
+              <option value="">Select college</option>
               {DEMO_COLLEGES.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.shortName} — {c.area}
                 </option>
               ))}
             </Select>
-            <Select label="Preferred locality" value={preferredArea} onChange={(e) => setPreferredArea(e.target.value)}>
+            <Select label="Preferred Area" value={preferredArea} onChange={(e) => setPreferredArea(e.target.value)}>
               <option value="">Any Coimbatore area</option>
-              {locations.filter((l) => l.active).map((loc) => (
-                <option key={loc.id} value={loc.name}>{loc.name}</option>
+              {locations.filter((l) => l.active).map((l) => (
+                <option key={l.id} value={l.name}>
+                  {l.name}
+                </option>
               ))}
+            </Select>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={500}
+              label="Minimum budget (₹/mo)"
+              placeholder="e.g. 5000"
+              value={budgetMin}
+              onChange={(e) => setBudgetMin(e.target.value)}
+            />
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={500}
+              label="Maximum budget (₹/mo)"
+              placeholder="e.g. 8000"
+              value={budgetMax}
+              onChange={(e) => setBudgetMax(e.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Select
+              label="Room preference"
+              value={preferredSharing}
+              onChange={(e) => setPreferredSharing(e.target.value)}
+            >
+              <option value="">Any sharing</option>
+              <option value="1">Single</option>
+              <option value="2">Double Sharing</option>
+              <option value="3">Triple Sharing</option>
+              <option value="4">4+ Sharing</option>
+            </Select>
+            <Select
+              label="Gender"
+              value={gender}
+              onChange={(e) => setGender(e.target.value as GenderPreference | "")}
+            >
+              <option value="">Any</option>
+              <option value="Boys">Boys</option>
+              <option value="Girls">Girls</option>
+              <option value="Unisex">Unisex</option>
+            </Select>
+            <Select
+              label="Preferred distance"
+              value={maxDistanceKm}
+              onChange={(e) => setMaxDistanceKm(e.target.value)}
+            >
+              <option value="">Any distance</option>
+              <option value="1">Within 1 km</option>
+              <option value="3">Within 3 km</option>
+              <option value="5">Within 5 km</option>
             </Select>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <Select
-              label="Gender"
-              value={gender}
-              onChange={(e) => setGender(e.target.value as GenderPreference)}
+              label="Food"
+              value={foodPreference}
+              onChange={(e) => setFoodPreference(e.target.value as FoodPreference)}
             >
-              <option value="Boys">Boys</option>
-              <option value="Girls">Girls</option>
-              <option value="Unisex">Unisex</option>
+              <option value="required">Required</option>
+              <option value="not_required">Not Required</option>
+              <option value="flexible">Flexible</option>
             </Select>
-            <Input
-              type="number"
-              label="Min budget (₹)"
-              value={budgetMin}
-              onChange={(e) => setBudgetMin(Number(e.target.value))}
-            />
-            <Input
-              type="number"
-              label="Max budget (₹)"
-              value={budgetMax}
-              onChange={(e) => setBudgetMax(Number(e.target.value))}
-            />
+            <Select
+              label="AC"
+              value={acPreference}
+              onChange={(e) => setAcPreference(e.target.value as PreferenceStrength)}
+            >
+              <option value="required">Required</option>
+              <option value="preferred">Preferred</option>
+              <option value="not_required">Not Required</option>
+            </Select>
+            <Select
+              label="Wi-Fi"
+              value={wifiPreference}
+              onChange={(e) => setWifiPreference(e.target.value as PreferenceStrength)}
+            >
+              <option value="required">Required</option>
+              <option value="preferred">Preferred</option>
+              <option value="not_required">Not Required</option>
+            </Select>
           </div>
 
-          <Select
-            label="Preferred sharing"
-            value={preferredSharing}
-            onChange={(e) => setPreferredSharing(Number(e.target.value) as SharingType)}
-          >
-            <option value={1}>Single Occupancy</option>
-            <option value={2}>2 Sharing</option>
-            <option value={3}>3 Sharing</option>
-            <option value={4}>4+ Sharing</option>
-          </Select>
-
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">Must-have facilities</p>
+          <div className="space-y-2.5">
+            <p className="text-sm font-medium text-foreground">Additional must-have facilities</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {FACILITIES.map((f) => (
                 <label
                   key={f.key}
-                  className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium cursor-pointer hover:bg-surface"
+                  className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-surface cursor-pointer"
                 >
                   <input
                     type="checkbox"
@@ -144,7 +222,9 @@ export default function StudentPreferencesPage() {
             </div>
           </div>
 
-          <Button type="submit">Save preferences</Button>
+          <Button type="submit" size="md" loading={saving} disabled={saving}>
+            {saving ? "Saving..." : "Save preferences"}
+          </Button>
         </form>
       </div>
     </StudentShell>

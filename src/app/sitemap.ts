@@ -1,9 +1,11 @@
 import type { MetadataRoute } from "next";
-import { DEMO_PROPERTIES } from "@/data/demo-properties";
+import { getDb } from "@/lib/db";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://kovaipg.in";
-  const staticRoutes = [
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://kovaipg.vercel.app";
+  const staticRoutes: MetadataRoute.Sitemap = [
     "",
     "/explore",
     "/how-it-works",
@@ -13,21 +15,27 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/help",
     "/terms",
     "/privacy",
-  ].map(
-    (path) => ({
-      url: `${base}${path}`,
-      lastModified: new Date("2026-12-19"),
-      changeFrequency: "weekly" as const,
-      priority: path === "" ? 1 : path === "/explore" ? 0.9 : 0.5,
-    })
-  );
-
-  const propertyRoutes = DEMO_PROPERTIES.map((p) => ({
-    url: `${base}/property/${p.id}`,
-    lastModified: new Date(p.availability.lastUpdatedAt),
-    changeFrequency: "daily" as const,
-    priority: 0.8,
+  ].map((path) => ({
+    url: `${base}${path}`,
+    lastModified: new Date(),
+    changeFrequency: "weekly" as const,
+    priority: path === "" ? 1 : path === "/explore" ? 0.9 : 0.5,
   }));
 
-  return [...staticRoutes, ...propertyRoutes];
+  try {
+    const prisma = await getDb();
+    const properties = await prisma.property.findMany({
+      where: { listingStatus: { in: ["active", "full"] } },
+      select: { id: true, availabilityUpdatedAt: true },
+    });
+    const propertyRoutes: MetadataRoute.Sitemap = properties.map((p) => ({
+      url: `${base}/property/${p.id}`,
+      lastModified: p.availabilityUpdatedAt,
+      changeFrequency: "daily" as const,
+      priority: 0.8,
+    }));
+    return [...staticRoutes, ...propertyRoutes];
+  } catch {
+    return staticRoutes;
+  }
 }

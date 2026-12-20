@@ -1,34 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { Tabs } from "@/components/ui/tabs";
 import { useMarketplace } from "@/context/marketplace-context";
-import { getStartingRent } from "@/data/demo-properties";
+import { getStartingRent } from "@/lib/property-utils";
 import { formatINR } from "@/lib/utils";
-import { buildPropertySeries } from "@/lib/listing-health";
+import type { TimeSeriesPoint } from "@/lib/listing-health";
 
 export default function AdminAnalyticsPage() {
-  const { properties, enquiries, reports, locations } = useMarketplace();
+  const { properties, reports, locations } = useMarketplace();
   const [range, setRange] = useState<"7d" | "30d" | "90d" | "all">("30d");
+  const [platformSeries, setPlatformSeries] = useState<TimeSeriesPoint[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/owner/analytics?range=${encodeURIComponent(range)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { series?: TimeSeriesPoint[] } | null) => {
+        if (!cancelled && json?.series) setPlatformSeries(json.series);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [range]);
 
   const rents = properties.map((p) => getStartingRent(p)).filter((r) => r > 0);
   const avgRent = rents.length ? Math.round(rents.reduce((a, b) => a + b, 0) / rents.length) : 0;
   const openBeds = properties.reduce((s, p) => s + p.availability.availableBeds, 0);
-  const totalViews = properties.reduce((s, p) => s + p.viewsCount, 0);
   const activeCount = properties.filter((p) => p.listingStatus === "active").length;
   const verifiedPct = properties.length
     ? Math.round((properties.filter((p) => p.verificationStatus === "verified").length / properties.length) * 100)
     : 0;
-
-  const platformSeries = properties.length > 0
-    ? buildPropertySeries(
-        { ...properties[0], viewsCount: totalViews, enquiriesCount: enquiries.length },
-        range
-      )
-    : [];
 
   return (
     <AdminShell>

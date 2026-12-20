@@ -107,12 +107,32 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       }
 
       if (body.listingStatus) data.listingStatus = body.listingStatus;
-      if (isAdmin && body.verificationStatus) data.verificationStatus = body.verificationStatus;
+      if (isAdmin && body.verificationStatus) {
+        data.verificationStatus = body.verificationStatus;
+        await tx.propertyVerification.create({
+          data: {
+            id: `ver-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            propertyId: id,
+            adminId: auth.ctx.user.id,
+            status: body.verificationStatus,
+            notes: body.verificationNote ?? null,
+          },
+        });
+      }
       if (isAdmin && body.verificationNote !== undefined) data.verificationNote = body.verificationNote;
       if (body.name) data.name = body.name;
       if (body.description) data.description = body.description;
       if (body.type) data.type = toDbAccommodationType(body.type);
       if (body.gender) data.gender = toDbGender(body.gender);
+      if (body.facilities !== undefined) data.facilities = body.facilities;
+      if (body.foodCharge !== undefined) data.foodCharge = body.foodCharge;
+      if (body.foodIncluded !== undefined) data.foodIncluded = body.foodIncluded;
+      if (body.electricityCharge !== undefined) data.electricityCharge = body.electricityCharge;
+      if (body.electricityIncluded !== undefined) data.electricityIncluded = body.electricityIncluded;
+      if (body.maintenanceCharge !== undefined) data.maintenanceCharge = body.maintenanceCharge;
+      if (body.maintenanceIncluded !== undefined) data.maintenanceIncluded = body.maintenanceIncluded;
+      if (body.otherMonthlyCharge !== undefined) data.otherMonthlyCharge = body.otherMonthlyCharge;
+      if (body.otherChargeLabel !== undefined) data.otherChargeLabel = body.otherChargeLabel;
 
       return tx.property.update({
         where: { id },

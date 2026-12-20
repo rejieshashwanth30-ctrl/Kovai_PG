@@ -4,7 +4,7 @@ import type {
   Property,
   SearchFilters,
 } from "@/types/domain";
-import { getStartingRent } from "@/data/demo-properties";
+import { getStartingRent } from "@/lib/property-utils";
 import { haversineKm } from "./distance";
 
 export const DEFAULT_FILTERS: SearchFilters = {
@@ -139,7 +139,8 @@ export function filterAndSortProperties(
   properties: Property[],
   filters: SearchFilters,
   colleges: CollegeLandmark[],
-  locations: LocationRecord[]
+  locations: LocationRecord[],
+  userCoords?: { lat: number; lng: number } | null
 ): PropertyWithDistance[] {
   const selectedCollege = filters.collegeId
     ? colleges.find((c) => c.id === filters.collegeId)
@@ -157,7 +158,10 @@ export function filterAndSortProperties(
     let distanceKm: number | null = null;
     let referenceLabel = "";
 
-    if (selectedCollege) {
+    if (userCoords && !selectedCollege) {
+      distanceKm = haversineKm(property.location.coordinates, userCoords);
+      referenceLabel = "your location";
+    } else if (selectedCollege) {
       distanceKm = haversineKm(property.location.coordinates, selectedCollege.coordinates);
       referenceLabel = selectedCollege.shortName;
     } else if (property.nearbyColleges[0]) {

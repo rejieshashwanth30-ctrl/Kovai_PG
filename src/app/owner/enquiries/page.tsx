@@ -61,6 +61,30 @@ export default function OwnerEnquiriesPage() {
                         {enq.propertyName} · {enq.roomTypeLabel} · Move-in {formatShortDate(enq.preferredMoveInDate)} ·{" "}
                         {formatRelativeTime(enq.createdAt)}
                       </p>
+                      {(enq.budget || enq.occupants || enq.foodPreference || enq.acPreference) && (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-secondary-text">
+                          {enq.budget ? (
+                            <span className="rounded bg-muted px-2 py-0.5 font-medium">
+                              Budget: ₹{enq.budget.toLocaleString("en-IN")}/mo
+                            </span>
+                          ) : null}
+                          {enq.occupants ? (
+                            <span className="rounded bg-muted px-2 py-0.5 font-medium">
+                              {enq.occupants} {enq.occupants === 1 ? "occupant" : "occupants"}
+                            </span>
+                          ) : null}
+                          {enq.foodPreference ? (
+                            <span className="rounded bg-muted px-2 py-0.5 capitalize font-medium">
+                              Food: {enq.foodPreference.replace("_", " ")}
+                            </span>
+                          ) : null}
+                          {enq.acPreference ? (
+                            <span className="rounded bg-muted px-2 py-0.5 capitalize font-medium">
+                              AC: {enq.acPreference.replace("_", " ")}
+                            </span>
+                          ) : null}
+                        </div>
+                      )}
                     </div>
                     <Badge
                       variant={
