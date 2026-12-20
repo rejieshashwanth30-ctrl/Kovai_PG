@@ -9,6 +9,7 @@ import { COIMBATORE_CENTER } from "@/data/locations";
 import { formatINR } from "@/lib/utils";
 import { escapeHtml, sanitizeImageUrl } from "@/lib/security";
 import { formatDistance, haversineKm } from "@/lib/distance";
+import { getGenderDisplayLabel } from "@/components/property/accommodation-badge";
 
 interface PropertyMapProps {
   properties: Property[];
@@ -109,7 +110,7 @@ export default function PropertyMap({
 
       const safeName = escapeHtml(property.name);
       const safeArea = escapeHtml(property.location.area);
-      const safeGender = escapeHtml(property.gender);
+      const safeGender = escapeHtml(`${getGenderDisplayLabel(property.gender)} · ${property.type}`);
       const safeDist = escapeHtml(distText);
       const safeId = encodeURIComponent(property.id);
       const safeImg = escapeHtml(sanitizeImageUrl(img?.url));

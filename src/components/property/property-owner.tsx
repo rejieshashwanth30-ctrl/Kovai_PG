@@ -18,6 +18,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { buildWhatsAppEnquiryUrl, formatINR } from "@/lib/utils";
 import { getStartingRent } from "@/lib/property-utils";
+import { getGenderDisplayLabel } from "@/components/property/accommodation-badge";
 
 interface PropertyOwnerCardProps {
   property: Property;
@@ -129,7 +130,7 @@ export function PropertyOwnerCard({
             </p>
           </div>
           <span className="rounded-md bg-muted px-2 py-1 text-[11px] font-semibold text-secondary-text">
-            {property.gender}
+            {getGenderDisplayLabel(property.gender)}
           </span>
         </div>
 

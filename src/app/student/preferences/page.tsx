@@ -151,14 +151,14 @@ export default function StudentPreferencesPage() {
               <option value="4">4+ Sharing</option>
             </Select>
             <Select
-              label="Gender"
+              label="Accommodation preference"
               value={gender}
               onChange={(e) => setGender(e.target.value as GenderPreference | "")}
             >
               <option value="">Any</option>
               <option value="Boys">Boys</option>
               <option value="Girls">Girls</option>
-              <option value="Unisex">Unisex</option>
+              <option value="Unisex">Mixed</option>
             </Select>
             <Select
               label="Preferred distance"

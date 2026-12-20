@@ -2,6 +2,7 @@ export type UserRole = "student" | "owner" | "admin";
 
 export type AccommodationType = "PG" | "Hostel" | "Private Room" | "Shared Room";
 export type GenderPreference = "Boys" | "Girls" | "Unisex";
+export type GenderCategoryCode = "BOYS" | "GIRLS" | "MIXED";
 export type SharingType = 1 | 2 | 3 | 4; // 4 represents 4+ sharing
 
 export type FacilityKey =
@@ -167,6 +168,7 @@ export interface Property {
   name: string;
   type: AccommodationType;
   gender: GenderPreference;
+  genderCategory?: GenderCategoryCode;
   description: string;
   highlights: string[];
   houseRules: string[];

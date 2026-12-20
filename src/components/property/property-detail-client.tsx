@@ -28,6 +28,7 @@ import { Select, Textarea } from "@/components/ui/input";
 import { buildWhatsAppEnquiryUrl, formatINR, formatShortDate } from "@/lib/utils";
 import { formatDistance } from "@/lib/distance";
 import { calculateMonthlyCost, getStartingRent } from "@/lib/property-utils";
+import { getGenderDisplayLabel } from "@/components/property/accommodation-badge";
 import { formatRelativeTime, isAvailabilityStale } from "@/lib/utils";
 
 export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
@@ -183,8 +184,8 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3.5 col-span-2 sm:col-span-1">
-              <p className="text-[11px] font-medium text-muted-foreground">Gender</p>
-              <p className="mt-1 text-sm font-semibold text-foreground">{property.gender}</p>
+              <p className="text-[11px] font-medium text-muted-foreground">Accommodation for</p>
+              <p className="mt-1 text-sm font-semibold text-foreground">{getGenderDisplayLabel(property.gender)}</p>
             </div>
           </div>
 
@@ -635,6 +636,8 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             >
               <option>Wrong price</option>
               <option>Wrong location</option>
+              <option>Wrong accommodation type</option>
+              <option>Wrong Boys/Girls category</option>
               <option>Property already occupied</option>
               <option>Fake listing</option>
               <option>Suspicious owner</option>

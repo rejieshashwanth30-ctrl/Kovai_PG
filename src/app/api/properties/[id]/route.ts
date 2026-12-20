@@ -123,7 +123,8 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       if (body.name) data.name = body.name;
       if (body.description) data.description = body.description;
       if (body.type) data.type = toDbAccommodationType(body.type);
-      if (body.gender) data.gender = toDbGender(body.gender);
+      const nextGender = body.genderCategory ?? body.gender;
+      if (nextGender) data.gender = toDbGender(nextGender);
       if (body.facilities !== undefined) data.facilities = body.facilities;
       if (body.foodCharge !== undefined) data.foodCharge = body.foodCharge;
       if (body.foodIncluded !== undefined) data.foodIncluded = body.foodIncluded;

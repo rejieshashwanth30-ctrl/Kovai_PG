@@ -37,7 +37,12 @@ const SHARING_OPTIONS: Array<{ value: SharingType; label: string }> = [
   { value: 3, label: "Triple" },
   { value: 4, label: "4+ sharing" },
 ];
-const GENDER_OPTIONS: GenderPreference[] = ["Boys", "Girls", "Unisex"];
+const GENDER_OPTIONS: Array<{ value: GenderPreference | ""; label: string }> = [
+  { value: "", label: "All" },
+  { value: "Boys", label: "Boys" },
+  { value: "Girls", label: "Girls" },
+  { value: "Unisex", label: "Mixed" },
+];
 const DISTANCE_OPTIONS = [1, 3, 5, 10];
 const FILTER_FACILITIES: FacilityKey[] = [
   "food",
@@ -237,17 +242,17 @@ export function FilterPanel({
         </div>
       </section>
 
-      {/* Gender */}
+      {/* Accommodation for */}
       <section className="space-y-2.5 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Gender</h3>
-        <div className="grid grid-cols-3 gap-2">
-          {GENDER_OPTIONS.map((g) => {
-            const active = filters.gender === g;
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Accommodation for</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {GENDER_OPTIONS.map((opt) => {
+            const active = filters.gender === opt.value;
             return (
               <button
-                key={g}
+                key={opt.label}
                 type="button"
-                onClick={() => onChange({ ...filters, gender: active ? "" : g })}
+                onClick={() => onChange({ ...filters, gender: opt.value })}
                 className={cn(
                   "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
                   active
@@ -255,7 +260,7 @@ export function FilterPanel({
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
                 )}
               >
-                {g}
+                {opt.label}
               </button>
             );
           })}

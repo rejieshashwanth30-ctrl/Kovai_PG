@@ -5,6 +5,7 @@ import { BadgeCheck, ChevronRight, Heart, MapPin, Share2, Star } from "lucide-re
 import type { Property } from "@/types/domain";
 import { useMarketplace } from "@/context/marketplace-context";
 import { Badge } from "@/components/ui/badge";
+import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,7 @@ export function PropertyHeader({ property }: { property: Property }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
+            <AccommodationBadge gender={property.gender} type={property.type} size="md" />
             {property.verificationStatus === "verified" ? (
               <Badge variant="success" className="gap-1">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -58,8 +60,6 @@ export function PropertyHeader({ property }: { property: Property }) {
             ) : (
               <Badge variant="warning">Pending Verification</Badge>
             )}
-            <Badge variant="neutral">{property.type}</Badge>
-            <Badge variant="neutral">{property.gender}</Badge>
             {property.isNew && <Badge variant="primary">NEW</Badge>}
           </div>
 

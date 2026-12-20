@@ -30,6 +30,8 @@ export async function GET(request: Request) {
         id: true,
         name: true,
         area: true,
+        gender: true,
+        type: true,
         viewsCount: true,
         savesCount: true,
         enquiriesCount: true,

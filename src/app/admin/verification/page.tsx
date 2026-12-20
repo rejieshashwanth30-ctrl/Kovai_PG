@@ -5,6 +5,7 @@ import { BadgeCheck, MapPin, ShieldCheck, AlertTriangle, XCircle } from "lucide-
 import { formatRelativeTime } from "@/lib/utils";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Badge } from "@/components/ui/badge";
+import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { PropertyImage } from "@/components/ui/property-image";
@@ -68,6 +69,7 @@ export default function AdminVerificationPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-lg font-semibold text-foreground">{p.name}</h2>
+                        <AccommodationBadge gender={p.gender} type={p.type} />
                         <Badge
                           variant={p.verificationStatus === "rejected" ? "danger" : "warning"}
                           className="capitalize"

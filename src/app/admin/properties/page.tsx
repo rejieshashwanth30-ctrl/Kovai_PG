@@ -4,14 +4,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Badge } from "@/components/ui/badge";
+import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import { Button } from "@/components/ui/button";
+import type { GenderPreference } from "@/types/domain";
 import { Input } from "@/components/ui/input";
 import { useMarketplace } from "@/context/marketplace-context";
 import { getStartingRent } from "@/lib/property-utils";
 import { formatINR, formatRelativeTime } from "@/lib/utils";
 
 export default function AdminPropertiesPage() {
-  const { properties, owners, verifyProperty, setListingStatus, deleteProperty } = useMarketplace();
+  const { properties, owners, verifyProperty, updateProperty, setListingStatus, deleteProperty } = useMarketplace();
   const [search, setSearch] = useState("");
   const [verFilter, setVerFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"updated" | "views" | "rent">("updated");
@@ -83,6 +85,7 @@ export default function AdminPropertiesPage() {
             <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Property</th>
+                <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3">Owner</th>
                 <th className="px-4 py-3">Area</th>
                 <th className="px-4 py-3">Rent</th>
@@ -103,6 +106,23 @@ export default function AdminPropertiesPage() {
                       <Link href={`/property/${p.id}`} className="hover:text-primary">
                         {p.name}
                       </Link>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <AccommodationBadge gender={p.gender} type={p.type} />
+                        <select
+                          aria-label={`Change category for ${p.name}`}
+                          value={p.gender}
+                          onChange={(e) =>
+                            void updateProperty(p.id, { gender: e.target.value as GenderPreference })
+                          }
+                          className="h-7 rounded-md border border-input bg-background px-1.5 text-[11px] font-medium cursor-pointer"
+                        >
+                          <option value="Boys">Boys</option>
+                          <option value="Girls">Girls</option>
+                          <option value="Unisex">Mixed</option>
+                        </select>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-xs text-secondary-text whitespace-nowrap">
                       {owner?.name ?? "—"}

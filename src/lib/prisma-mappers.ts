@@ -55,6 +55,18 @@ export function toDbGender(gender: GenderPreference): DbGenderPreference {
   }
 }
 
+export function toGenderCategory(gender: DbGenderPreference): "BOYS" | "GIRLS" | "MIXED" {
+  switch (gender) {
+    case "girls":
+      return "GIRLS";
+    case "unisex":
+      return "MIXED";
+    case "boys":
+    default:
+      return "BOYS";
+  }
+}
+
 export function fromDbGender(gender: DbGenderPreference): GenderPreference {
   switch (gender) {
     case "girls":
@@ -83,6 +95,7 @@ export function mapPropertyFromDb(p: DbPropertyWithRelations): Property {
     name: p.name,
     type: fromDbAccommodationType(p.type),
     gender: fromDbGender(p.gender),
+    genderCategory: toGenderCategory(p.gender),
     description: p.description,
     highlights: p.highlights,
     houseRules: p.houseRules,

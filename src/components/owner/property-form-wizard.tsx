@@ -26,6 +26,7 @@ import { haversineKm } from "@/lib/distance";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { AccommodationBadge, toGenderCategoryCode } from "@/components/property/accommodation-badge";
 import { PropertyImage } from "@/components/ui/property-image";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -86,7 +87,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
   // Step 1
   const [name, setName] = useState(existingProperty?.name ?? "");
   const [type, setType] = useState<AccommodationType>(existingProperty?.type ?? "PG");
-  const [gender, setGender] = useState<GenderPreference>(existingProperty?.gender ?? "Boys");
+  const [gender, setGender] = useState<GenderPreference | "">(existingProperty?.gender ?? "");
   const [description, setDescription] = useState(existingProperty?.description ?? "");
 
   // Step 2
@@ -193,6 +194,10 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       setError("Enter a property name and short description.");
       return false;
     }
+    if (step === 0 && !gender) {
+      setError("Please select who this accommodation is for.");
+      return false;
+    }
     if (step === 1 && (!address.trim() || !area || !pincode.trim())) {
       setError("Complete the address, locality, and pincode.");
       return false;
@@ -214,6 +219,11 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     if (!name.trim()) {
       setStep(0);
       setError("Enter a property name before publishing.");
+      return;
+    }
+    if (!gender) {
+      setStep(0);
+      setError("Please select who this accommodation is for.");
       return;
     }
 
@@ -243,6 +253,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       name: name.trim(),
       type,
       gender,
+      genderCategory: toGenderCategoryCode(gender),
       description: description.trim(),
       highlights: existingProperty?.highlights ?? ["Direct owner listing with zero brokerage"],
       houseRules: existingProperty?.houseRules ?? ["30 days prior notice before vacating"],
@@ -348,17 +359,50 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
               onChange={(e) => setName(e.target.value)}
               required
             />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Select label="Property type" value={type} onChange={(e) => setType(e.target.value as AccommodationType)}>
+            <div className="space-y-4">
+              <fieldset className="space-y-2">
+                <legend className="block text-sm font-medium text-foreground">
+                  Who can stay? <span className="text-danger">*</span>
+                </legend>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {([
+                    { value: "Boys", label: "Boys" },
+                    { value: "Girls", label: "Girls" },
+                    { value: "Unisex", label: "Mixed" },
+                  ] as const).map((opt) => {
+                    const selected = gender === opt.value;
+                    return (
+                      <label
+                        key={opt.value}
+                        className={cn(
+                          "flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium cursor-pointer transition-colors",
+                          selected
+                            ? "border-primary bg-primary-subtle text-primary"
+                            : "border-input bg-background text-foreground hover:bg-surface"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="who-can-stay"
+                          value={opt.value}
+                          checked={selected}
+                          onChange={() => {
+                            setGender(opt.value);
+                            setError("");
+                          }}
+                          className="accent-primary"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <Select label="Accommodation Type" value={type} onChange={(e) => setType(e.target.value as AccommodationType)}>
                 <option value="PG">PG</option>
                 <option value="Hostel">Hostel</option>
                 <option value="Private Room">Private Room</option>
                 <option value="Shared Room">Shared Room</option>
-              </Select>
-              <Select label="Gender" value={gender} onChange={(e) => setGender(e.target.value as GenderPreference)}>
-                <option value="Boys">Boys</option>
-                <option value="Girls">Girls</option>
-                <option value="Unisex">Unisex</option>
               </Select>
             </div>
             <Textarea
@@ -612,8 +656,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
           <div className="space-y-4">
             <div className="rounded-xl border border-border bg-surface p-5 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="neutral">{type}</Badge>
-                <Badge variant="neutral">{gender}</Badge>
+                {gender && <AccommodationBadge gender={gender} type={type} size="md" />}
                 <Badge variant="warning">Pending Verification after publish</Badge>
               </div>
               <h3 className="text-xl font-semibold text-foreground">{name || "Untitled Property"}</h3>

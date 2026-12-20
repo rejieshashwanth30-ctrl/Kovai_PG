@@ -9,6 +9,7 @@ import { TrendChart } from "@/components/dashboard/trend-chart";
 import { Tabs } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import type { TimeSeriesPoint } from "@/lib/listing-health";
 
 interface OwnerAnalyticsResponse {
@@ -31,6 +32,8 @@ interface OwnerAnalyticsResponse {
     id: string;
     name: string;
     area: string;
+    gender: string;
+    type: string;
     viewsCount: number;
     savesCount: number;
     enquiriesCount: number;
@@ -131,8 +134,22 @@ export default function OwnerAnalyticsPage() {
                   href={`/owner/properties/${p.id}`}
                   className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-5 py-4 hover:bg-surface"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{p.name}</p>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-foreground">{p.name}</p>
+                      <AccommodationBadge
+                        gender={p.gender}
+                        type={
+                          p.type === "hostel"
+                            ? "Hostel"
+                            : p.type === "private_room"
+                              ? "Private Room"
+                              : p.type === "shared_room"
+                                ? "Shared Room"
+                                : "PG"
+                        }
+                      />
+                    </div>
                     <p className="text-xs text-muted-foreground">{p.area}</p>
                   </div>
                   <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs tabular-nums text-secondary-text">

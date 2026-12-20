@@ -1,22 +1,62 @@
 import { NextResponse } from "next/server";
+import type { AccommodationType, GenderPreference } from "@prisma/client";
 import { getDb } from "@/lib/db";
 import { mapLocationFromDb, mapPropertyFromDb } from "@/lib/prisma-mappers";
+
+function parseGenderParam(raw: string | null): GenderPreference | "INVALID" | null {
+  if (!raw || raw.toUpperCase() === "ALL") return null;
+  const v = raw.trim().toUpperCase();
+  if (v === "BOYS") return "boys";
+  if (v === "GIRLS") return "girls";
+  if (v === "MIXED" || v === "UNISEX") return "unisex";
+  return "INVALID";
+}
+
+function parseTypeParam(raw: string | null): AccommodationType | "INVALID" | null {
+  if (!raw || raw.toUpperCase() === "ALL") return null;
+  const v = raw.trim().toUpperCase().replace(/[\s-]+/g, "_");
+  if (v === "PG") return "pg";
+  if (v === "HOSTEL") return "hostel";
+  if (v === "PRIVATE_ROOM") return "private_room";
+  if (v === "SHARED_ROOM") return "shared_room";
+  return "INVALID";
+}
 
 /**
  * PUBLIC marketplace catalog endpoint.
  * Strictly exposes only non-sensitive public data:
- * - Active/full public listings (no draft, paused, or suspended)
+ * - Active/full public listings (supports validated ?gender=BOYS|GIRLS|MIXED and ?type=...)
  * - Public owner summary (NO owner email, NO private statuses)
  * - Active Coimbatore locations
  * Private students, enquiries, reports, saved IDs, and notifications are NEVER returned here.
  */
-export async function GET() {
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const genderFilter = parseGenderParam(searchParams.get("gender"));
+  if (genderFilter === "INVALID") {
+    return NextResponse.json(
+      { error: "Invalid gender filter. Use BOYS, GIRLS, or MIXED." },
+      { status: 400 }
+    );
+  }
+  const typeFilter = parseTypeParam(searchParams.get("type"));
+  if (typeFilter === "INVALID") {
+    return NextResponse.json(
+      { error: "Invalid accommodation type filter." },
+      { status: 400 }
+    );
+  }
+
   try {
     const prisma = await getDb();
 
     const [dbProperties, dbOwners, dbLocations] = await Promise.all([
       prisma.property.findMany({
-        where: { listingStatus: { in: ["active", "full"] } },
+        where: {
+          listingStatus: { in: ["active", "full"] },
+          ...(genderFilter ? { gender: genderFilter } : {}),
+          ...(typeFilter ? { type: typeFilter } : {}),
+        },
         include: {
           rooms: true,
           images: true,
@@ -62,7 +102,7 @@ export async function GET() {
       locations: dbLocations.map(mapLocationFromDb),
     });
   } catch (err) {
-    console.error("GET /api/marketplace failed:", err);
+    console.error("GET /api/marketplace failed:", err instanceof Error ? err.name : "ERROR");
     return NextResponse.json(
       { error: "Unable to load listings right now. Please try again." },
       { status: 503 }

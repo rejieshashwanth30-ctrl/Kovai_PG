@@ -29,6 +29,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
+import { toGenderCategoryCode } from "@/components/property/accommodation-badge";
+import type { Property } from "@/types/domain";
 
 const PropertyMap = dynamic(() => import("@/components/search/property-map"), {
   ssr: false,
@@ -53,6 +55,7 @@ export function ExploreClient() {
   } = useMarketplace();
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locationMessage, setLocationMessage] = useState<string>("");
+  const [serverGenderProperties, setServerGenderProperties] = useState<Property[] | null>(null);
 
   const [filters, setFilters] = useState<SearchFilters>(() => {
     const q = searchParams.get("q") ?? "";
@@ -61,6 +64,15 @@ export function ExploreClient() {
     const distParam = searchParams.get("distance");
     const maxDistanceKm = distParam ? Number(distParam) : null;
     const verifiedOnly = searchParams.get("verified") === "true";
+    const genderParam = (searchParams.get("gender") ?? "").toUpperCase();
+    const gender: SearchFilters["gender"] =
+      genderParam === "BOYS"
+        ? "Boys"
+        : genderParam === "GIRLS"
+          ? "Girls"
+          : genderParam === "MIXED" || genderParam === "UNISEX"
+            ? "Unisex"
+            : "";
     const sortParam = searchParams.get("sort");
     const sortBy: SearchFilters["sortBy"] =
       sortParam === "distance" || sortParam === "rent_asc" || sortParam === "rent_desc" || sortParam === "updated" || sortParam === "rating"
@@ -73,6 +85,7 @@ export function ExploreClient() {
       query: q,
       area,
       collegeId,
+      gender,
       maxDistanceKm: Number.isFinite(maxDistanceKm) ? maxDistanceKm : null,
       verifiedOnly,
       sortBy,
@@ -193,9 +206,32 @@ export function ExploreClient() {
     );
   }
 
+  // Server-side gender filtering via /api/marketplace?gender=BOYS|GIRLS|MIXED
+  useEffect(() => {
+    if (!filters.gender) {
+      setServerGenderProperties(null);
+      return;
+    }
+    let cancelled = false;
+    const code = toGenderCategoryCode(filters.gender);
+    fetch(`/api/marketplace?gender=${encodeURIComponent(code)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { properties?: Property[] } | null) => {
+        if (!cancelled && json?.properties) setServerGenderProperties(json.properties);
+      })
+      .catch(() => {
+        if (!cancelled) setServerGenderProperties(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [filters.gender]);
+
+  const activeCatalog = filters.gender && serverGenderProperties ? serverGenderProperties : properties;
+
   const results = useMemo(
-    () => filterAndSortProperties(properties, filters, DEMO_COLLEGES, locations, userCoords),
-    [properties, filters, locations, userCoords]
+    () => filterAndSortProperties(activeCatalog, filters, DEMO_COLLEGES, locations, userCoords),
+    [activeCatalog, filters, locations, userCoords]
   );
 
   const activeCount = countActiveFilters(filters);
@@ -290,21 +326,24 @@ export function ExploreClient() {
                 ))}
               </select>
 
-              {(["Boys", "Girls", "Unisex"] as const).map((g) => (
+              {([
+                { value: "", label: "All" },
+                { value: "Boys", label: "Boys" },
+                { value: "Girls", label: "Girls" },
+                { value: "Unisex", label: "Mixed" },
+              ] as const).map((opt) => (
                 <button
-                  key={g}
+                  key={opt.label}
                   type="button"
-                  onClick={() =>
-                    applyFilters({ ...filters, gender: filters.gender === g ? "" : g })
-                  }
+                  onClick={() => applyFilters({ ...filters, gender: opt.value })}
                   className={cn(
                     "inline-flex h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
-                    filters.gender === g
+                    filters.gender === opt.value
                       ? "border-primary bg-primary-subtle text-primary"
                       : "border-border-strong bg-background text-foreground hover:bg-surface"
                   )}
                 >
-                  {g}
+                  {opt.label}
                 </button>
               ))}
 

@@ -39,10 +39,22 @@ export const facilityEnum = z.enum([
   "study_area",
 ]);
 
+const normalizedGenderSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.toUpperCase())
+  .pipe(z.enum(["BOYS", "GIRLS", "UNISEX", "MIXED"]))
+  .transform((v): "Boys" | "Girls" | "Unisex" => {
+    if (v === "GIRLS") return "Girls";
+    if (v === "UNISEX" || v === "MIXED") return "Unisex";
+    return "Boys";
+  });
+
 export const propertyCreateSchema = z.object({
   name: z.string().trim().min(3).max(120),
   type: z.enum(["PG", "Hostel", "Private Room", "Shared Room"]),
-  gender: z.enum(["Boys", "Girls", "Unisex"]),
+  gender: normalizedGenderSchema.optional(),
+  genderCategory: normalizedGenderSchema.optional(),
   description: z.string().trim().min(20).max(2000),
   highlights: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
   houseRules: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
@@ -90,6 +102,9 @@ export const propertyCreateSchema = z.object({
     )
     .max(10)
     .optional(),
+}).refine((v) => Boolean(v.gender || v.genderCategory), {
+  message: "Please select who this accommodation is for.",
+  path: ["gender"],
 });
 
 export const propertyPatchSchema = z.object({
@@ -100,7 +115,8 @@ export const propertyPatchSchema = z.object({
   name: z.string().trim().min(3).max(120).optional(),
   description: z.string().trim().min(20).max(2000).optional(),
   type: z.enum(["PG", "Hostel", "Private Room", "Shared Room"]).optional(),
-  gender: z.enum(["Boys", "Girls", "Unisex"]).optional(),
+  gender: normalizedGenderSchema.optional(),
+  genderCategory: normalizedGenderSchema.optional(),
   foodCharge: z.number().int().min(0).max(50000).nullable().optional(),
   foodIncluded: z.boolean().optional(),
   electricityCharge: z.number().int().min(0).max(50000).nullable().optional(),
@@ -135,7 +151,7 @@ export const studentPreferencesSchema = z
     phone: z.string().trim().max(30).nullable().optional(),
     collegeId: z.string().trim().max(80).nullable().optional(),
     preferredArea: z.string().trim().max(80).nullable().optional(),
-    gender: z.enum(["Boys", "Girls", "Unisex"]).nullable().optional(),
+    gender: normalizedGenderSchema.nullable().optional(),
     budgetMin: z.number().int().min(0).max(200000).nullable().optional(),
     budgetMax: z.number().int().min(0).max(200000).nullable().optional(),
     preferredSharing: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).nullable().optional(),
@@ -167,6 +183,9 @@ export const reportCreateSchema = z.object({
     "Wrong price",
     "Wrong rent",
     "Wrong location",
+    "Wrong accommodation type",
+    "Wrong Boys/Girls category",
+    "Wrong accommodation category",
     "Property already occupied",
     "Property unavailable",
     "Fake listing",

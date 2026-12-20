@@ -65,7 +65,7 @@ export async function POST(request: Request) {
         slug,
         name: body.name,
         type: toDbAccommodationType(body.type),
-        gender: toDbGender(body.gender),
+        gender: toDbGender(body.genderCategory ?? body.gender ?? "Boys"),
         description: body.description,
         highlights: body.highlights ?? [],
         houseRules: body.houseRules ?? [],

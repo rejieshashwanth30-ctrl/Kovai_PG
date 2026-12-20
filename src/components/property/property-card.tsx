@@ -17,6 +17,7 @@ import { getStartingRent } from "@/lib/property-utils";
 import { FACILITY_MAP } from "@/data/facilities";
 import { useMarketplace } from "@/context/marketplace-context";
 import { Badge } from "@/components/ui/badge";
+import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import { PropertyImage } from "@/components/ui/property-image";
 import { cn, formatINR, formatRelativeTime, isAvailabilityStale } from "@/lib/utils";
 import { formatDistance } from "@/lib/distance";
@@ -167,6 +168,9 @@ export function PropertyCard({
 
       {/* Card body — compact mobile rhythm */}
       <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <AccommodationBadge gender={property.gender} type={property.type} />
+        </div>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <Link
@@ -194,18 +198,15 @@ export function PropertyCard({
           </div>
         </div>
 
-        {/* Distance & Gender metadata */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary-text">
-          {distValue !== null && distRef && (
+        {/* Distance metadata */}
+        {distValue !== null && distRef && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary-text">
             <span className="inline-flex items-center gap-1 font-medium text-foreground">
               <Navigation className="h-3 w-3 text-primary" aria-hidden="true" />
               {formatDistance(distValue)} from {distRef}
             </span>
-          )}
-          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-secondary-text">
-            {property.gender}
-          </span>
-        </div>
+          </div>
+        )}
 
         {/* Price + sharing */}
         <div className="mt-3 flex items-baseline justify-between gap-2">
