@@ -54,6 +54,7 @@ export async function GET(request: Request) {
       prisma.property.findMany({
         where: {
           listingStatus: { in: ["active", "full"] },
+          verificationStatus: "verified",
           ...(genderFilter ? { gender: genderFilter } : {}),
           ...(typeFilter ? { type: typeFilter } : {}),
         },
@@ -79,7 +80,16 @@ export async function GET(request: Request) {
           responseTimeLabel: true,
           responseRatePercent: true,
           status: true,
-          _count: { select: { properties: true } },
+          _count: {
+            select: {
+              properties: {
+                where: {
+                  listingStatus: { in: ["active", "full"] },
+                  verificationStatus: "verified",
+                },
+              },
+            },
+          },
         },
       }),
       prisma.location.findMany({ where: { active: true }, orderBy: { name: "asc" } }),

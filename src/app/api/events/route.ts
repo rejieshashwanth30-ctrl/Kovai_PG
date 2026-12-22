@@ -40,8 +40,15 @@ export async function POST(request: Request) {
     }
 
     const prisma = await getDb();
-    const exists = await prisma.property.findUnique({ where: { id: propertyId }, select: { id: true } });
-    if (!exists) {
+    const exists = await prisma.property.findUnique({
+      where: { id: propertyId },
+      select: { id: true, listingStatus: true, verificationStatus: true },
+    });
+    if (
+      !exists ||
+      exists.verificationStatus !== "verified" ||
+      (exists.listingStatus !== "active" && exists.listingStatus !== "full")
+    ) {
       return NextResponse.json({ error: "Property not found." }, { status: 404 });
     }
 

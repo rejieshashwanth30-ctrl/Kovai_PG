@@ -34,7 +34,10 @@ export async function GET(_request: Request, { params }: { params: Params }) {
         responseRatePercent: true,
         status: true,
         properties: {
-          where: { listingStatus: { in: ["active", "full"] } },
+          where: {
+            listingStatus: { in: ["active", "full"] },
+            verificationStatus: "verified",
+          },
           include: {
             rooms: true,
             images: true,

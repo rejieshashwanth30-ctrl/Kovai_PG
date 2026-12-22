@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { requireRole } from "@/lib/auth-server";
+import { getAuthenticatedContext, requireRole } from "@/lib/auth-server";
 import { propertyPatchSchema } from "@/lib/validation";
 import { mapPropertyFromDb, toDbAccommodationType, toDbGender } from "@/lib/prisma-mappers";
 
@@ -19,10 +19,25 @@ export async function GET(_request: Request, { params }: { params: Params }) {
         reviews: true,
       },
     });
-    if (!property || property.listingStatus === "draft" || property.listingStatus === "suspended") {
+    if (!property) {
       return NextResponse.json({ error: "Property not found." }, { status: 404 });
     }
-    return NextResponse.json(mapPropertyFromDb(property));
+
+    const isPubliclyVisible =
+      (property.listingStatus === "active" || property.listingStatus === "full") &&
+      property.verificationStatus === "verified";
+
+    if (!isPubliclyVisible) {
+      const ctx = await getAuthenticatedContext();
+      const canInspectUnapproved =
+        ctx && (ctx.role === "admin" || ctx.user.id === property.ownerId);
+      if (!canInspectUnapproved) {
+        return NextResponse.json({ error: "Property not found." }, { status: 404 });
+      }
+    }
+    return NextResponse.json(mapPropertyFromDb(property), {
+      headers: { "Cache-Control": isPubliclyVisible ? "no-store" : "private, no-store" },
+    });
   } catch (err) {
     console.error("GET /api/properties/[id] failed:", err);
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
@@ -134,6 +149,39 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       if (body.maintenanceIncluded !== undefined) data.maintenanceIncluded = body.maintenanceIncluded;
       if (body.otherMonthlyCharge !== undefined) data.otherMonthlyCharge = body.otherMonthlyCharge;
       if (body.otherChargeLabel !== undefined) data.otherChargeLabel = body.otherChargeLabel;
+
+      // Material edits by an Owner on a verified listing MUST return to pending for re-verification.
+      // Non-material availability updates (availableBeds / active|paused|full) keep verification intact.
+      const hasMaterialEdit =
+        body.name !== undefined ||
+        body.description !== undefined ||
+        body.type !== undefined ||
+        nextGender !== undefined ||
+        body.facilities !== undefined ||
+        body.foodCharge !== undefined ||
+        body.foodIncluded !== undefined ||
+        body.electricityCharge !== undefined ||
+        body.electricityIncluded !== undefined ||
+        body.maintenanceCharge !== undefined ||
+        body.maintenanceIncluded !== undefined ||
+        body.otherMonthlyCharge !== undefined ||
+        body.otherChargeLabel !== undefined;
+
+      if (!isAdmin && existing.verificationStatus === "verified" && hasMaterialEdit) {
+        data.verificationStatus = "pending";
+        data.verificationNote = null;
+        await tx.notification.create({
+          data: {
+            id: `notif-admin-reverify-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            role: "admin",
+            kind: "verification",
+            title: "Verified listing edited — re-verification needed",
+            description: `${body.name ?? existing.name} in ${existing.area} was updated by the owner and returned to pending review.`,
+            href: "/admin/verification",
+            read: false,
+          },
+        });
+      }
 
       return tx.property.update({
         where: { id },

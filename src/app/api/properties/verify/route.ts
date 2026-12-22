@@ -107,7 +107,10 @@ export async function POST(request: Request) {
       return prop;
     });
 
-    return NextResponse.json({ property: mapPropertyFromDb(updated) });
+    return NextResponse.json(
+      { property: mapPropertyFromDb(updated) },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     console.error("POST /api/properties/verify failed:", err instanceof Error ? err.name : "ERROR");
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });

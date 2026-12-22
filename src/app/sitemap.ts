@@ -25,7 +25,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const prisma = await getDb();
     const properties = await prisma.property.findMany({
-      where: { listingStatus: { in: ["active", "full"] } },
+      where: {
+        listingStatus: { in: ["active", "full"] },
+        verificationStatus: "verified",
+      },
       select: { id: true, availabilityUpdatedAt: true },
     });
     const propertyRoutes: MetadataRoute.Sitemap = properties.map((p) => ({

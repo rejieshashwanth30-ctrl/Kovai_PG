@@ -21,11 +21,16 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
         area: true,
         availableBeds: true,
         listingStatus: true,
+        verificationStatus: true,
         rooms: { select: { monthlyRent: true } },
       },
     });
 
-    if (!property || property.listingStatus === "draft" || property.listingStatus === "suspended") {
+    if (
+      !property ||
+      property.verificationStatus !== "verified" ||
+      (property.listingStatus !== "active" && property.listingStatus !== "full")
+    ) {
       return {
         title: "Property Details",
         description: "View PG, hostel, and shared room details on Kovai PG.",

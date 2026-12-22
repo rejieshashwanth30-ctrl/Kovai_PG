@@ -56,7 +56,9 @@ export async function GET() {
     });
 
     const visible = savedRows.filter(
-      (r) => r.property.listingStatus !== "draft" && r.property.listingStatus !== "suspended"
+      (r) =>
+        r.property.verificationStatus === "verified" &&
+        (r.property.listingStatus === "active" || r.property.listingStatus === "full")
     );
 
     return NextResponse.json(
@@ -89,9 +91,13 @@ export async function POST(request: Request) {
     const prisma = await getDb();
     const property = await prisma.property.findUnique({
       where: { id: parsed.data.propertyId },
-      select: { id: true, listingStatus: true },
+      select: { id: true, listingStatus: true, verificationStatus: true },
     });
-    if (!property || property.listingStatus === "draft" || property.listingStatus === "suspended") {
+    if (
+      !property ||
+      property.verificationStatus !== "verified" ||
+      (property.listingStatus !== "active" && property.listingStatus !== "full")
+    ) {
       return NextResponse.json({ error: "Property not found." }, { status: 404 });
     }
 

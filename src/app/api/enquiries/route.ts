@@ -29,7 +29,11 @@ export async function POST(request: Request) {
       include: { owner: true },
     });
 
-    if (!property || property.listingStatus === "suspended" || property.listingStatus === "draft") {
+    if (
+      !property ||
+      property.verificationStatus !== "verified" ||
+      (property.listingStatus !== "active" && property.listingStatus !== "full")
+    ) {
       return NextResponse.json({ error: "Property not found." }, { status: 404 });
     }
 
