@@ -66,7 +66,7 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
           <p>© 2026 Kovai PG. All rights reserved.</p>
-          <p>Demo preview dataset — illustrative listings only.</p>
+          <p>Find. Compare. Stay. · Coimbatore</p>
         </div>
       </div>
     </footer>

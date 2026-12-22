@@ -19,7 +19,7 @@ export default function PrivacyPage() {
             Owner phone numbers are masked on public listing pages to prevent unsolicited scraping. Private student contact information is never shared publicly.
           </p>
           <p>
-            In this UI preview build, saved properties, enquiries, and demo sessions are stored strictly in your browser&apos;s local storage until the production Neon PostgreSQL and Supabase Auth backend is attached.
+            Account authentication is managed through Supabase Auth, and marketplace data is stored in Neon PostgreSQL with strict server-side access controls.
           </p>
         </div>
       </main>

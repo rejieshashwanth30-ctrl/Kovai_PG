@@ -25,7 +25,7 @@ export function PropertyImage({ src, alt, className, loading = "lazy" }: Propert
         aria-label={alt}
       >
         <Building2 className="h-7 w-7 opacity-60" />
-        <span className="text-[11px] font-medium">Photo unavailable</span>
+        <span className="text-[11px] font-medium">No property image available</span>
       </div>
     );
   }

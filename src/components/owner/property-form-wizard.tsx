@@ -10,6 +10,7 @@ import {
   Trash2,
   Star,
   MapPin,
+  Upload,
 } from "lucide-react";
 import type {
   AccommodationType,
@@ -39,15 +40,7 @@ const STEPS = [
   "Review & Publish",
 ];
 
-const SAMPLE_PHOTOS = [
-  { url: "/images/room-double-1.jpg", alt: "Double sharing bedroom", category: "room" as const },
-  { url: "/images/room-single-1.jpg", alt: "Single room with study desk", category: "room" as const },
-  { url: "/images/room-double-2.jpg", alt: "Bright twin room", category: "room" as const },
-  { url: "/images/exterior-1.jpg", alt: "Building facade", category: "exterior" as const },
-  { url: "/images/common-study.jpg", alt: "Study area", category: "common" as const },
-  { url: "/images/common-dining.jpg", alt: "Dining hall", category: "common" as const },
-  { url: "/images/bathroom-clean.jpg", alt: "Attached bathroom", category: "bathroom" as const },
-];
+const MAX_UPLOAD_IMAGES = 12;
 
 export function PropertyFormWizard({ existingProperty }: { existingProperty?: Property }) {
   const router = useRouter();
@@ -119,13 +112,10 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     existingProperty?.facilities ?? ["wifi", "food", "cctv", "power_backup"]
   );
 
-  // Step 5
-  const [images, setImages] = useState<PropertyImageType[]>(
-    existingProperty?.images ?? [
-      { id: "p-img-1", ...SAMPLE_PHOTOS[0], isPrimary: true },
-      { id: "p-img-2", ...SAMPLE_PHOTOS[3], isPrimary: false },
-    ]
-  );
+  // Step 5 — Real uploaded images ONLY (never pre-populate with sample/demo photos)
+  const [images, setImages] = useState<PropertyImageType[]>(existingProperty?.images ?? []);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   function handleAreaChange(nextArea: string) {
     setArea(nextArea);
@@ -169,19 +159,56 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     );
   }
 
-  function toggleSamplePhoto(photo: (typeof SAMPLE_PHOTOS)[number]) {
-    const exists = images.find((i) => i.url === photo.url);
-    if (exists) {
-      if (images.length === 1) return;
-      const next = images.filter((i) => i.url !== photo.url);
-      if (!next.some((i) => i.isPrimary)) next[0].isPrimary = true;
-      setImages(next);
-    } else {
-      setImages((prev) => [
-        ...prev,
-        { id: `img-${Date.now()}`, ...photo, isPrimary: prev.length === 0 },
-      ]);
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    if (images.length + files.length > MAX_UPLOAD_IMAGES) {
+      setUploadError(`You can upload up to ${MAX_UPLOAD_IMAGES} photos.`);
+      return;
     }
+
+    setUploadError("");
+    setUploading(true);
+    try {
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/uploads", {
+          method: "POST",
+          body: formData,
+        });
+        const payload = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+        if (!res.ok || !payload.url) {
+          setUploadError(payload.error ?? "Photo upload failed. Please try again.");
+          return;
+        }
+        setImages((prev) => [
+          ...prev,
+          {
+            id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            url: payload.url!,
+            alt: name.trim() ? `${name.trim()} photo` : "Property photo",
+            category: "room",
+            isPrimary: prev.length === 0,
+          },
+        ]);
+      }
+    } catch {
+      setUploadError("Unable to upload image right now. Please try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function removeImage(id: string) {
+    setImages((prev) => {
+      const next = prev.filter((img) => img.id !== id);
+      if (next.length > 0 && !next.some((img) => img.isPrimary)) {
+        next[0] = { ...next[0], isPrimary: true };
+      }
+      return next;
+    });
   }
 
   function setPrimaryImage(id: string) {
@@ -602,52 +629,80 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
           </div>
         )}
 
-        {/* Step 5: Photos */}
+        {/* Step 5: Real Property Photos */}
         {step === 4 && (
           <div className="space-y-4">
-            <p className="text-xs text-muted-foreground">
-              Select property photos below (in production, direct uploads stream to Supabase Storage) and choose your primary cover image.
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {SAMPLE_PHOTOS.map((photo) => {
-                const selected = images.find((i) => i.url === photo.url);
-                return (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-muted-foreground">
+                Upload real photos of your rooms, exterior, and common areas (JPEG, PNG, or WebP, max 5 MB each).
+              </p>
+              <label className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-background px-3 text-xs font-semibold text-foreground hover:border-primary hover:text-primary cursor-pointer">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                {uploading ? "Uploading..." : "Upload Photos"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={uploading}
+                  onChange={(e) => void handleFileUpload(e)}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {uploadError && (
+              <p role="alert" className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger">
+                {uploadError}
+              </p>
+            )}
+
+            {images.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-10 text-center space-y-1">
+                <p className="text-sm font-semibold text-foreground">No photos uploaded yet</p>
+                <p className="text-xs text-muted-foreground">
+                  Upload genuine photos of your property. Listings without photos will display &ldquo;No property image available&rdquo;.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {images.map((img) => (
                   <div
-                    key={photo.url}
+                    key={img.id}
                     className={cn(
                       "overflow-hidden rounded-xl border-2 transition-colors",
-                      selected ? "border-primary" : "border-border"
+                      img.isPrimary ? "border-primary" : "border-border"
                     )}
                   >
-                    <button
-                      type="button"
-                      onClick={() => toggleSamplePhoto(photo)}
-                      className="block w-full aspect-[4/3] overflow-hidden bg-muted cursor-pointer"
-                    >
-                      <PropertyImage src={photo.url} alt={photo.alt} />
-                    </button>
+                    <div className="aspect-[4/3] overflow-hidden bg-muted">
+                      <PropertyImage src={img.url} alt={img.alt} />
+                    </div>
                     <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] bg-background">
-                      <span className="truncate font-medium">{photo.alt}</span>
-                      {selected && (
-                        <button
-                          type="button"
-                          onClick={() => setPrimaryImage(selected.id)}
-                          aria-label="Set as primary cover"
-                          className="shrink-0 ml-1 cursor-pointer"
-                        >
-                          <Star
-                            className={cn(
-                              "h-3.5 w-3.5",
-                              selected.isPrimary ? "fill-amber-500 text-amber-500" : "text-muted-foreground"
-                            )}
-                          />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPrimaryImage(img.id)}
+                        className="inline-flex items-center gap-1 font-medium cursor-pointer"
+                      >
+                        <Star
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            img.isPrimary ? "fill-amber-500 text-amber-500" : "text-muted-foreground"
+                          )}
+                        />
+                        {img.isPrimary ? "Cover" : "Set cover"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeImage(img.id)}
+                        aria-label="Remove photo"
+                        className="text-muted-foreground hover:text-danger cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

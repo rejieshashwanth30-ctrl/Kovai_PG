@@ -25,6 +25,11 @@ function loadEnvFile() {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
+    throw new Error(
+      "Refusing to run demo seed in production. Set ALLOW_DEMO_SEED=true explicitly for local/staging dev only."
+    );
+  }
   loadEnvFile();
   const prisma = await getDb();
   console.log("Seeding Kovai PG database on Neon PostgreSQL...");

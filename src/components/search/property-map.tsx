@@ -119,10 +119,14 @@ export default function PropertyMap({
           ? "Full"
           : `${Number(property.availability.availableBeds)} ${property.availability.availableBeds === 1 ? "bed" : "beds"}`;
 
+      const mediaHtml = safeImg
+        ? `<img src="${safeImg}" alt="${safeName}" style="width:100%;height:100%;object-fit:cover;display:block;" />`
+        : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px;font-weight:500;">No property image available</div>`;
+
       const popupHtml = `
         <div style="font-family: Inter, system-ui, sans-serif; background:#fff;">
           <div style="aspect-ratio:16/10;overflow:hidden;background:#f1f5f9;">
-            <img src="${safeImg}" alt="${safeName}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+            ${mediaHtml}
           </div>
           <div style="padding:10px 12px;">
             <strong style="display:block;font-size:13px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeName}</strong>

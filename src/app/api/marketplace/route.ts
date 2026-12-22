@@ -83,29 +83,32 @@ export async function GET(request: Request) {
       prisma.location.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     ]);
 
-    return NextResponse.json({
-      source: "neon-postgresql",
-      properties: dbProperties.map(mapPropertyFromDb),
-      owners: dbOwners.map((o) => ({
-        id: o.id,
-        name: o.name,
-        email: "", // Never expose owner email publicly
-        maskedPhone: o.maskedPhone,
-        whatsappRef: o.whatsappRef,
-        verified: o.verified,
-        memberSince: o.memberSince.toISOString().slice(0, 10),
-        responseTimeLabel: o.responseTimeLabel,
-        responseRatePercent: o.responseRatePercent,
-        propertiesCount: o._count.properties,
-        status: o.status,
-      })),
-      locations: dbLocations.map(mapLocationFromDb),
-    });
+    return NextResponse.json(
+      {
+        source: "neon-postgresql",
+        properties: dbProperties.map(mapPropertyFromDb),
+        owners: dbOwners.map((o) => ({
+          id: o.id,
+          name: o.name,
+          email: "", // Never expose owner email publicly
+          maskedPhone: o.maskedPhone,
+          whatsappRef: o.whatsappRef,
+          verified: o.verified,
+          memberSince: o.memberSince.toISOString().slice(0, 10),
+          responseTimeLabel: o.responseTimeLabel,
+          responseRatePercent: o.responseRatePercent,
+          propertiesCount: o._count.properties,
+          status: o.status,
+        })),
+        locations: dbLocations.map(mapLocationFromDb),
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     console.error("GET /api/marketplace failed:", err instanceof Error ? err.name : "ERROR");
     return NextResponse.json(
-      { error: "Unable to load listings right now. Please try again." },
-      { status: 503 }
+      { error: "Marketplace temporarily unavailable. Please try again." },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

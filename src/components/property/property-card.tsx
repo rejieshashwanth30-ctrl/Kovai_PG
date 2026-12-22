@@ -211,10 +211,16 @@ export function PropertyCard({
         {/* Price + sharing */}
         <div className="mt-3 flex items-baseline justify-between gap-2">
           <div>
-            <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
-              {formatINR(startingRent)}
-            </span>
-            <span className="text-xs text-muted-foreground"> / month</span>
+            {startingRent > 0 ? (
+              <>
+                <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                  {formatINR(startingRent)}
+                </span>
+                <span className="text-xs text-muted-foreground"> / month</span>
+              </>
+            ) : (
+              <span className="text-sm font-medium text-muted-foreground">Rent not specified</span>
+            )}
           </div>
           {primarySharing && (
             <span className="text-xs font-medium text-secondary-text">
@@ -224,9 +230,11 @@ export function PropertyCard({
         </div>
 
         {/* Facilities line */}
-        <p className="mt-2 truncate text-xs text-muted-foreground">
-          {topFacilities.join(" · ")}
-        </p>
+        {topFacilities.length > 0 && (
+          <p className="mt-2 truncate text-xs text-muted-foreground">
+            {topFacilities.join(" · ")}
+          </p>
+        )}
 
         {/* Freshness & stale warning */}
         {stale ? (

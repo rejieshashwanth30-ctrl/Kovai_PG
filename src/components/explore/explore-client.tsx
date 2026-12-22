@@ -525,13 +525,27 @@ export function ExploreClient() {
               ))}
             </div>
           ) : results.length === 0 ? (
-            <EmptyState
-              icon={<SearchX className="h-6 w-6" />}
-              title="No PGs found"
-              description="Try changing your location, budget or filters."
-              actionLabel={activeCount > 0 || userCoords ? "Reset all filters" : undefined}
-              onAction={activeCount > 0 || userCoords ? handleReset : undefined}
-            />
+            properties.length === 0 && activeCount === 0 && !filters.query ? (
+              <EmptyState
+                icon={<SearchX className="h-6 w-6" />}
+                title="No PGs available yet"
+                description="We're adding verified accommodation listings in Coimbatore. Please check back soon."
+              />
+            ) : (
+              <EmptyState
+                icon={<SearchX className="h-6 w-6" />}
+                title={
+                  filters.area
+                    ? `No stays found in ${filters.area}.`
+                    : selectedCollege
+                      ? `No stays found near ${selectedCollege.shortName}.`
+                      : "No stays found."
+                }
+                description="Try another location or adjust your filters."
+                actionLabel={activeCount > 0 || userCoords || filters.query ? "Reset all filters" : undefined}
+                onAction={activeCount > 0 || userCoords || filters.query ? handleReset : undefined}
+              />
+            )
           ) : (
             <div
               className={cn(

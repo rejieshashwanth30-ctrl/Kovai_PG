@@ -221,7 +221,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           setOwners([]);
           setLocations([]);
           setDbConnected(false);
-          setMarketplaceError("Unable to load listings right now. Please try again.");
+          setMarketplaceError("Marketplace temporarily unavailable. Please try again.");
         }
         return;
       }

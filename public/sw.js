@@ -1,4 +1,4 @@
-const CACHE_NAME = "kovai-pg-shell-v4";
+const CACHE_NAME = "kovai-pg-shell-v5";
 const SHELL_URLS = [
   "/",
   "/offline",
@@ -8,8 +8,8 @@ const SHELL_URLS = [
   "/manifest.webmanifest",
 ];
 
-// Never cache API responses, auth routes, or private dashboards
-const PRIVATE_PREFIXES = ["/api/", "/auth/", "/student", "/owner", "/admin", "/login", "/register"];
+// Never cache API responses, auth routes, marketplace/explore data, or private dashboards
+const BYPASS_PREFIXES = ["/api/", "/auth/", "/student", "/owner", "/admin", "/login", "/register", "/explore", "/property/"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -29,7 +29,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  if (PRIVATE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return;
+  if (BYPASS_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return;
 
   if (event.request.mode === "navigate") {
     event.respondWith(
@@ -38,7 +38,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/images/") || url.pathname.startsWith("/brand/")) {
+  // Only cache immutable brand identity assets; never cache property photos or demo images
+  if (url.pathname.startsWith("/brand/")) {
     event.respondWith(
       caches.match(event.request).then(
         (cached) =>

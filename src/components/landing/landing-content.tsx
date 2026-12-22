@@ -159,9 +159,11 @@ export function LandingContent() {
                     <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
                     Use my location
                   </button>
-                  <Link href="/explore" className="text-xs font-medium text-muted-foreground hover:text-foreground">
-                    Browse all {activeProperties.length} listings →
-                  </Link>
+                  {activeProperties.length > 0 && (
+                    <Link href="/explore" className="text-xs font-medium text-muted-foreground hover:text-foreground">
+                      Browse all {activeProperties.length} {activeProperties.length === 1 ? "listing" : "listings"} →
+                    </Link>
+                  )}
                 </div>
 
                 {/* Popular in Kovai quick chips */}
@@ -278,11 +280,20 @@ export function LandingContent() {
           </Link>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((property) => (
-            <PropertyCard key={property.id} property={property} />
-          ))}
-        </div>
+        {featured.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-12 text-center space-y-2">
+            <p className="text-base font-semibold text-foreground">No PGs available yet</p>
+            <p className="mx-auto max-w-md text-sm text-muted-foreground">
+              We&apos;re bringing real PGs, hostels and shared rooms across Coimbatore to Kovai PG. Please check back soon.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((property) => (
+              <PropertyCard key={property.id} property={property} />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Browse by College */}
