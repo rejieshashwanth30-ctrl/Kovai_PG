@@ -55,12 +55,21 @@ export interface EnquiryPayload {
   message: string;
 }
 
+export type OwnerAccountState =
+  | "idle"
+  | "loading"
+  | "active"
+  | "not_provisioned"
+  | "suspended"
+  | "error";
+
 interface MarketplaceContextValue {
   properties: Property[];
   owners: Owner[];
   students: Student[];
   currentStudent: Student;
   currentOwner: Owner;
+  ownerAccountState: OwnerAccountState;
   locations: LocationRecord[];
   enquiries: Enquiry[];
   reports: ListingReport[];
@@ -173,6 +182,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [students, setStudents] = useState<Student[]>([]);
   const [currentStudent, setCurrentStudent] = useState<Student>(EMPTY_STUDENT);
   const [currentOwner, setCurrentOwner] = useState<Owner>(EMPTY_OWNER);
+  const [ownerAccountState, setOwnerAccountState] = useState<OwnerAccountState>("idle");
   const [locations, setLocations] = useState<LocationRecord[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [reports, setReports] = useState<ListingReport[]>([]);
@@ -202,6 +212,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     setSession(EMPTY_SESSION);
     setCurrentStudent(EMPTY_STUDENT);
     setCurrentOwner(EMPTY_OWNER);
+    setOwnerAccountState("idle");
     setSavedIds([]);
     setEnquiries([]);
     setReports([]);
@@ -287,6 +298,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             if (adm.reports) setReports(adm.reports);
           }
         } else if (role === "owner") {
+          setOwnerAccountState("loading");
           const ownRes = await fetch("/api/owner/me", { cache: "no-store" });
           if (ownRes.ok && !isCancelled()) {
             const own = (await ownRes.json()) as {
@@ -295,14 +307,23 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
               enquiries?: Enquiry[];
               notifications?: NotificationItem[];
             };
-            if (!own.owner || own.owner.status === "suspended") {
+            if (!own.owner) {
               // Do NOT silently auto-create Owner records client-side
               setCurrentOwner(EMPTY_OWNER);
+              setOwnerAccountState("not_provisioned");
+              setEnquiries([]);
+              setNotifications([]);
+              return;
+            }
+            if (own.owner.status === "suspended") {
+              setCurrentOwner(own.owner);
+              setOwnerAccountState("suspended");
               setEnquiries([]);
               setNotifications([]);
               return;
             }
             setCurrentOwner(own.owner);
+            setOwnerAccountState("active");
             if (own.properties && own.properties.length > 0) {
               setProperties((prev) => {
                 const byId = new Map(prev.map((p) => [p.id, p]));
@@ -314,6 +335,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             setNotifications(own.notifications ?? []);
           } else if (!isCancelled()) {
             setCurrentOwner(EMPTY_OWNER);
+            setOwnerAccountState("error");
             setEnquiries([]);
             setNotifications([]);
           }
@@ -1077,6 +1099,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         students,
         currentStudent,
         currentOwner,
+        ownerAccountState,
         locations,
         enquiries,
         reports,

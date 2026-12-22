@@ -79,7 +79,8 @@ function OwnerLoginForm() {
         user: { id: string; email: string; name: string; role: UserRole };
       };
       if (me.user.role !== "owner" && me.user.role !== "admin") {
-        setError("This account does not have Owner access.");
+        await supabase.auth.signOut().catch(() => {});
+        setError("This account does not have Owner access. Please use Student Login instead.");
         return;
       }
 
