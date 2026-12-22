@@ -26,7 +26,6 @@ export const metadata: Metadata = {
     "student accommodation Coimbatore",
     "Kovai PG",
   ],
-  manifest: "/manifest.webmanifest",
   icons: {
     icon: [
       { url: "/brand/kovaipg-favicon-32.png", sizes: "32x32", type: "image/png" },

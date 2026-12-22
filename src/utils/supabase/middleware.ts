@@ -51,7 +51,11 @@ export async function updateSession(request: NextRequest) {
   const isOwnerPublicAuth = pathname === "/owner/login" || pathname === "/owner/register";
   const isOwnerPrivate =
     pathname === "/owner" || (pathname.startsWith("/owner/") && !isOwnerPublicAuth);
-  const isAdminPublicAuth = pathname === "/admin/login";
+  const isAdminPublicAuth =
+    pathname === "/admin/login" ||
+    pathname === "/admin/manifest.webmanifest" ||
+    pathname === "/admin/sw.js" ||
+    pathname === "/admin/offline.html";
   const isAdminPrivate =
     pathname === "/admin" || (pathname.startsWith("/admin/") && !isAdminPublicAuth);
   const isStudentPrivate =

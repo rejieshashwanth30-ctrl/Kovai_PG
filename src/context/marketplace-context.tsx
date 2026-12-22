@@ -288,6 +288,13 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
         if (role === "admin") {
           const admRes = await fetch("/api/admin/overview", { cache: "no-store" });
+          if (admRes.status === 401 && !isCancelled()) {
+            clearPrivateState();
+            if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin") && window.location.pathname !== "/admin/login") {
+              window.location.assign("/admin/login?error=session_expired");
+            }
+            return;
+          }
           if (admRes.ok && !isCancelled()) {
             const adm = await admRes.json();
             if (adm.properties) setProperties(adm.properties);

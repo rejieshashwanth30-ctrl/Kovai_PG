@@ -7,6 +7,7 @@ import { Menu, X, LogOut, ArrowUpRight, Lock } from "lucide-react";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
 import { buttonStyles } from "@/components/ui/button";
 import { BottomNavigation } from "./bottom-navigation";
+import { AdminInstallButton, clearAdminPwaCaches } from "@/components/admin/admin-pwa-manager";
 import { useMarketplace } from "@/context/marketplace-context";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/domain";
@@ -49,10 +50,20 @@ export function DashboardShell({
   };
 
   // Enforce strict role separation on private portals (UI gate backed by server auth & proxy)
-  const logoutTarget = role === "owner" ? "/owner/login" : "/";
+  const logoutTarget =
+    role === "admin" ? "/admin/login" : role === "owner" ? "/owner/login" : "/";
+  const logoHref = role === "admin" ? "/admin" : "/";
   const isAuthorized =
     session.isAuthenticated &&
     (session.role === role || (role !== "admin" && session.role === "admin"));
+
+  async function handleSignOut() {
+    if (role === "admin") {
+      await clearAdminPwaCaches();
+    }
+    await logout();
+    window.location.assign(logoutTarget);
+  }
 
   if (isHydrated && !isAuthorized) {
     const loginHref =
@@ -101,7 +112,7 @@ export function DashboardShell({
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col border-r border-border bg-background sticky top-0 h-screen">
         <div className="flex h-16 items-center justify-between gap-3 border-b border-border bg-background px-5">
-          <KovaiPGLogo href="/" size="sm" priority />
+          <KovaiPGLogo href={logoHref} size="sm" priority />
         </div>
         <div className="px-5 pt-3 pb-1">
           <span className="inline-flex rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
@@ -142,7 +153,10 @@ export function DashboardShell({
           })}
         </nav>
 
-        <div className="border-t border-border p-3 space-y-1">
+        <div className="border-t border-border p-3 space-y-1.5">
+          {role === "admin" && (
+            <AdminInstallButton className="w-full justify-start gap-2 text-xs" />
+          )}
           <Link
             href="/explore"
             className="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-secondary-text hover:bg-muted hover:text-foreground"
@@ -152,10 +166,7 @@ export function DashboardShell({
           </Link>
           <button
             type="button"
-            onClick={async () => {
-              await logout();
-              window.location.assign(logoutTarget);
-            }}
+            onClick={() => void handleSignOut()}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-secondary-text hover:bg-muted hover:text-danger cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
@@ -165,7 +176,7 @@ export function DashboardShell({
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background px-4 md:hidden">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-border bg-background px-4 pt-[env(safe-area-inset-top)] md:hidden">
         <div className="flex items-center gap-2.5">
           {role === "admin" && (
             <button
@@ -177,19 +188,17 @@ export function DashboardShell({
               <Menu className="h-5 w-5" />
             </button>
           )}
-          <KovaiPGLogo href="/" size="sm" priority />
+          <KovaiPGLogo href={logoHref} size="sm" priority />
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {role === "admin" && <AdminInstallButton compact className="h-8 px-2" />}
           <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text shrink-0">
             {portalLabel === "Owner" ? "Owner Dashboard" : portalLabel}
           </span>
           <button
             type="button"
             aria-label="Sign out"
-            onClick={async () => {
-              await logout();
-              window.location.assign(logoutTarget);
-            }}
+            onClick={() => void handleSignOut()}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-danger cursor-pointer"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -201,7 +210,7 @@ export function DashboardShell({
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true">
           <div className="fixed inset-0 bg-slate-900/45" onClick={() => setSidebarOpen(false)} />
-          <div className="relative z-10 flex w-64 flex-col bg-background h-full border-r border-border">
+          <div className="relative z-10 flex w-64 flex-col bg-background h-full border-r border-border pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             <div className="flex h-14 items-center justify-between border-b border-border px-4">
               <span className="text-sm font-semibold">{portalLabel} Menu</span>
               <button
@@ -238,6 +247,30 @@ export function DashboardShell({
                 </Link>
               ))}
             </nav>
+            <div className="border-t border-border p-3 space-y-1.5">
+              {role === "admin" && (
+                <AdminInstallButton className="w-full justify-start gap-2 text-xs" />
+              )}
+              <Link
+                href="/explore"
+                onClick={() => setSidebarOpen(false)}
+                className="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-secondary-text hover:bg-muted hover:text-foreground"
+              >
+                <span>Public Marketplace</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  void handleSignOut();
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-secondary-text hover:bg-muted hover:text-danger cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sign out</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -246,7 +279,7 @@ export function DashboardShell({
       <main
         className={cn(
           "flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-6xl w-full mx-auto",
-          role !== "admin" ? "pb-24 md:pb-10" : "pb-10"
+          role !== "admin" ? "pb-24 md:pb-10" : "pb-[calc(2.5rem+env(safe-area-inset-bottom))]"
         )}
       >
         {children}
