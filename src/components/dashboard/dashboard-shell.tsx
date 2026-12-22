@@ -55,7 +55,8 @@ export function DashboardShell({
     (session.role === role || (role !== "admin" && session.role === "admin"));
 
   if (isHydrated && !isAuthorized) {
-    const loginHref = role === "owner" ? "/owner/login" : "/login";
+    const loginHref =
+      role === "admin" ? "/admin/login" : role === "owner" ? "/owner/login" : "/login";
     return (
       <div className="min-h-screen flex flex-col bg-surface">
         <div className="border-b border-border bg-background px-4 py-4">
@@ -83,7 +84,7 @@ export function DashboardShell({
             </div>
             <div className="flex flex-col gap-2.5 pt-1">
               <Link href={loginHref} className={buttonStyles("primary", "lg", "w-full")}>
-                Go to {role === "owner" ? "Owner Login" : "Login"}
+                Go to {role === "admin" ? "Admin Login" : role === "owner" ? "Owner Login" : "Login"}
               </Link>
             </div>
             <p className="text-[11px] text-muted-foreground">

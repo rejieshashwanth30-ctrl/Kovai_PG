@@ -108,10 +108,8 @@ function OwnerLoginForm() {
         }
       }
 
-      const target = sanitizePostAuthPath(
-        nextParam && nextParam.startsWith("/owner") ? nextParam : "/owner/dashboard",
-        me.user.role
-      );
+      // OLX-style marketplace: Owner lands on public Kovai PG website unless a specific destination was requested.
+      const target = sanitizePostAuthPath(nextParam, me.user.role);
       window.location.assign(target);
     } catch (err) {
       setError(mapAuthError(err, "Unable to connect. Please check your internet connection."));

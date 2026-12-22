@@ -81,6 +81,8 @@ export interface Owner {
   id: string;
   name: string;
   email: string;
+  bio?: string;
+  area?: string;
   maskedPhone: string;
   /** Server-side reference token; raw phone is never rendered in public UI */
   whatsappRef: string;

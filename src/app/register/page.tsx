@@ -101,7 +101,7 @@ export default function RegisterPage() {
         console.warn("Student profile sync deferred to next load.");
       }
 
-      window.location.assign("/student/dashboard");
+      window.location.assign("/");
     } catch (err) {
       setError(mapAuthError(err, "Unable to connect. Please check your internet connection."));
     } finally {

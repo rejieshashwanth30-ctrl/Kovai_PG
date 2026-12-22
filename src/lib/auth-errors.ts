@@ -119,8 +119,8 @@ export function mapAuthRedirectError(errorParam: string | null | undefined): str
 
 export function getDefaultDashboardForRole(role: UserRole): string {
   if (role === "admin") return "/admin";
-  if (role === "owner") return "/owner/dashboard";
-  return "/student/dashboard";
+  // OLX-style marketplace model: both Students and Owners land on the public marketplace.
+  return "/";
 }
 
 export function sanitizePostAuthPath(nextParam: string | null | undefined, role: UserRole): string {
@@ -142,6 +142,7 @@ export function sanitizePostAuthPath(nextParam: string | null | undefined, role:
     trimmed.startsWith("/register") ||
     trimmed.startsWith("/owner/login") ||
     trimmed.startsWith("/owner/register") ||
+    trimmed.startsWith("/admin/login") ||
     trimmed.startsWith("/auth/")
   ) {
     return fallback;

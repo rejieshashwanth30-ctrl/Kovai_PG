@@ -70,6 +70,8 @@ export async function GET(request: Request) {
         select: {
           id: true,
           name: true,
+          bio: true,
+          area: true,
           maskedPhone: true,
           whatsappRef: true,
           verified: true,
@@ -91,6 +93,8 @@ export async function GET(request: Request) {
           id: o.id,
           name: o.name,
           email: "", // Never expose owner email publicly
+          bio: o.bio ?? undefined,
+          area: o.area ?? undefined,
           maskedPhone: o.maskedPhone,
           whatsappRef: o.whatsappRef,
           verified: o.verified,

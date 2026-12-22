@@ -127,6 +127,8 @@ model Owner {
   id                  String        @id
   name                String
   email               String        @unique
+  bio                 String?
+  area                String?
   maskedPhone         String        @map("masked_phone")
   whatsappRef         String        @map("whatsapp_ref")
   verified            Boolean       @default(false)

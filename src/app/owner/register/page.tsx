@@ -136,8 +136,8 @@ export default function OwnerRegisterPage() {
         return;
       }
 
-      setSuccessMessage("Owner account created. Opening your Owner Dashboard...");
-      window.location.assign("/owner/dashboard");
+      setSuccessMessage("Owner account created. Taking you to Kovai PG...");
+      window.location.assign("/");
     } catch (err) {
       setError(mapAuthError(err, "Unable to connect. Please check your internet connection."));
     } finally {

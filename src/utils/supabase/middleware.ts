@@ -51,12 +51,19 @@ export async function updateSession(request: NextRequest) {
   const isOwnerPublicAuth = pathname === "/owner/login" || pathname === "/owner/register";
   const isOwnerPrivate =
     pathname === "/owner" || (pathname.startsWith("/owner/") && !isOwnerPublicAuth);
-  const isAdminPrivate = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isStudentPrivate = pathname === "/student" || pathname.startsWith("/student/");
+  const isAdminPublicAuth = pathname === "/admin/login";
+  const isAdminPrivate =
+    pathname === "/admin" || (pathname.startsWith("/admin/") && !isAdminPublicAuth);
+  const isStudentPrivate =
+    pathname === "/student" || pathname.startsWith("/student/") || pathname === "/profile";
 
   if (isOwnerPrivate || isAdminPrivate || isStudentPrivate) {
     if (!user) {
-      const loginTarget = isOwnerPrivate ? "/owner/login" : "/login";
+      const loginTarget = isAdminPrivate
+        ? "/admin/login"
+        : isOwnerPrivate
+          ? "/owner/login"
+          : "/login";
       const url = new URL(loginTarget, request.url);
       url.searchParams.set("next", pathname);
       return redirectWithCookies(url, supabaseResponse);
@@ -65,7 +72,7 @@ export async function updateSession(request: NextRequest) {
     const role = getRoleFromSupabaseUser(user);
 
     if (isAdminPrivate && role !== "admin") {
-      const url = new URL("/login", request.url);
+      const url = new URL("/admin/login", request.url);
       url.searchParams.set("error", "unauthorized");
       return redirectWithCookies(url, supabaseResponse);
     }
@@ -76,7 +83,11 @@ export async function updateSession(request: NextRequest) {
       return redirectWithCookies(url, supabaseResponse);
     }
 
-    if (isStudentPrivate && role !== "student" && role !== "admin") {
+    if (
+      (pathname === "/student" || pathname.startsWith("/student/")) &&
+      role !== "student" &&
+      role !== "admin"
+    ) {
       const url = new URL("/login", request.url);
       url.searchParams.set("error", "unauthorized");
       return redirectWithCookies(url, supabaseResponse);

@@ -41,8 +41,13 @@ export function PropertyCard({
   onMouseLeave,
   compact = false,
 }: PropertyCardProps) {
-  const { savedIds, toggleSaved } = useMarketplace();
+  const { savedIds, toggleSaved, session } = useMarketplace();
   const isSaved = savedIds.includes(property.id);
+  const isOwnListing = Boolean(
+    session.isAuthenticated &&
+      session.role === "owner" &&
+      session.userId === property.ownerId
+  );
   const [imgIndex, setImgIndex] = useState(0);
 
   const images = property.images.length > 0 ? property.images : [{ id: "fallback", url: "", alt: property.name, category: "room" as const }];
@@ -275,12 +280,22 @@ export function PropertyCard({
               />
               {availabilityText}
             </span>
-            <Link
-              href={`/property/${property.id}`}
-              className="rounded-lg border border-border-strong bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
-            >
-              View Details
-            </Link>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isOwnListing && (
+                <Link
+                  href={`/owner/properties/${property.id}/edit`}
+                  className="rounded-lg border border-primary-border bg-primary-subtle px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+                >
+                  Edit
+                </Link>
+              )}
+              <Link
+                href={`/property/${property.id}`}
+                className="rounded-lg border border-border-strong bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+              >
+                View Details
+              </Link>
+            </div>
           </div>
         </div>
       </div>

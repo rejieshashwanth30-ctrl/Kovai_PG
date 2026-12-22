@@ -135,29 +135,45 @@ export function PropertyOwnerCard({
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary font-semibold text-sm border border-primary-border">
-              {(owner?.name ?? "O")
-                .split(" ")
-                .slice(0, 2)
-                .map((n) => n[0])
-                .join("")}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {owner?.name ?? "Property Owner"}
-                </p>
-                {owner?.verified && (
-                  <BadgeCheck className="h-4 w-4 shrink-0 text-success" aria-label="Verified owner" />
-                )}
+          {owner?.id ? (
+            <Link
+              href={`/owners/${owner.id}`}
+              className="group flex items-center gap-3 rounded-lg -mx-2 px-2 py-1.5 hover:bg-surface transition-colors"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary font-semibold text-sm border border-primary-border">
+                {owner.name
+                  .split(" ")
+                  .slice(0, 2)
+                  .map((n) => n[0])
+                  .join("")}
               </div>
-              <p className="text-xs text-muted-foreground">
-                {memberYear ? `Member since ${memberYear} · ` : ""}
-                {owner?.propertiesCount ?? 1} {(owner?.propertiesCount ?? 1) === 1 ? "property" : "properties"}
-              </p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                    {owner.name}
+                  </p>
+                  {owner.verified && (
+                    <BadgeCheck className="h-4 w-4 shrink-0 text-success" aria-label="Verified owner" />
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {memberYear ? `Member since ${memberYear} · ` : ""}
+                  {owner.propertiesCount ?? 1} {(owner.propertiesCount ?? 1) === 1 ? "property" : "properties"} ·{" "}
+                  <span className="font-medium text-primary group-hover:underline">View profile</span>
+                </p>
+              </div>
+            </Link>
+          ) : (
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary font-semibold text-sm border border-primary-border">
+                O
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">Property Owner</p>
+                <p className="text-xs text-muted-foreground">Coimbatore</p>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs text-secondary-text border border-border">
             <Clock className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />

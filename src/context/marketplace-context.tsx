@@ -128,7 +128,7 @@ interface MarketplaceContextValue {
   updateAvailability: (id: string, availableBeds: number) => Promise<ApiResult>;
   setListingStatus: (id: string, status: ListingStatus) => Promise<ApiResult>;
   updateEnquiryStatus: (id: string, status: EnquiryStatus, note?: string) => Promise<ApiResult>;
-  updateOwnerProfile: (ownerId: string, updates: Partial<Owner>) => void;
+  updateOwnerProfile: (ownerId: string, updates: Partial<Owner>) => Promise<ApiResult>;
 
   // Admin management
   verifyProperty: (id: string, status: VerificationStatus, note?: string) => Promise<ApiResult>;
@@ -299,7 +299,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           }
         } else if (role === "owner") {
           setOwnerAccountState("loading");
-          const ownRes = await fetch("/api/owner/me", { cache: "no-store" });
+          const [ownRes, savedRes] = await Promise.all([
+            fetch("/api/owner/me", { cache: "no-store" }),
+            fetch("/api/student/saved", { cache: "no-store" }).catch(() => null),
+          ]);
+          if (savedRes && savedRes.ok && !isCancelled()) {
+            const savedData = (await savedRes.json()) as { savedIds?: string[] };
+            setSavedIds(savedData.savedIds ?? []);
+          }
           if (ownRes.ok && !isCancelled()) {
             const own = (await ownRes.json()) as {
               owner?: Owner | null;
@@ -943,10 +950,36 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   );
 
   const updateOwnerProfile = useCallback(
-    (ownerId: string, updates: Partial<Owner>) => {
-      setOwners((prev) => prev.map((o) => (o.id === ownerId ? { ...o, ...updates } : o)));
-      setCurrentOwner((prev) => (prev.id === ownerId ? { ...prev, ...updates } : prev));
-      showToast({ title: "Owner profile updated", variant: "success" });
+    async (ownerId: string, updates: Partial<Owner>): Promise<ApiResult> => {
+      try {
+        const res = await fetch("/api/owner/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: updates.name,
+            bio: updates.bio ?? null,
+            area: updates.area ?? null,
+            responseTimeLabel: updates.responseTimeLabel,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { owner?: Owner; error?: string };
+        if (!res.ok || !data.owner) {
+          showToast({
+            title: "Could not save profile",
+            description: data.error ?? "Please try again.",
+            variant: "danger",
+          });
+          return { ok: false, error: data.error ?? "Could not save profile." };
+        }
+        const saved = data.owner;
+        setOwners((prev) => prev.map((o) => (o.id === ownerId ? { ...o, ...saved } : o)));
+        setCurrentOwner(saved);
+        showToast({ title: "Owner profile updated", variant: "success" });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", description: "Please try again.", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );

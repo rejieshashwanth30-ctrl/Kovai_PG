@@ -9,8 +9,8 @@ import {
   Heart,
   Search,
   LogOut,
-  LayoutDashboard,
-  Building2,
+  Pencil,
+  User,
   ShieldCheck,
 } from "lucide-react";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
@@ -33,12 +33,9 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [ownerPromptOpen, setOwnerPromptOpen] = useState(false);
 
-  const dashboardHref =
-    session.role === "admin"
-      ? "/admin"
-      : session.role === "owner"
-        ? "/owner/dashboard"
-        : "/student/dashboard";
+  const isOwner = session.isAuthenticated && session.role === "owner";
+  const isStudent = session.isAuthenticated && session.role === "student";
+  const isAdmin = session.isAuthenticated && session.role === "admin";
 
   function handleListYourPG() {
     setMobileOpen(false);
@@ -46,15 +43,14 @@ export function Header() {
       router.push("/owner/login");
       return;
     }
-    if (session.role === "owner") {
+    if (isOwner) {
       router.push("/owner/properties/new");
       return;
     }
-    if (session.role === "student") {
+    if (isStudent) {
       setOwnerPromptOpen(true);
       return;
     }
-    // Admin inspecting flow
     router.push("/owner/login");
   }
 
@@ -86,17 +82,18 @@ export function Header() {
             </nav>
           </div>
 
-          {/* Desktop actions */}
-          <div className="hidden md:flex items-center gap-2.5">
+          {/* Desktop actions — OLX-style unified marketplace */}
+          <div className="hidden md:flex items-center gap-2">
             {session.isAuthenticated ? (
               <>
-                {session.role === "student" && (
+                {(isStudent || isOwner) && (
                   <Link
-                    href="/student/saved"
+                    href={isOwner ? "/saved" : "/student/saved"}
                     className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-foreground transition-colors"
                     aria-label={`Saved properties (${savedIds.length})`}
+                    title="Saved PGs"
                   >
-                    <Heart className="h-4 w-4" />
+                    <Heart className="h-4 w-4" aria-hidden="true" />
                     {savedIds.length > 0 && (
                       <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-white">
                         {savedIds.length}
@@ -104,25 +101,37 @@ export function Header() {
                     )}
                   </Link>
                 )}
-                <Link
-                  href={dashboardHref}
-                  className={buttonStyles("outline", "sm", "gap-1.5 h-9 px-3 text-sm")}
-                >
-                  {session.role === "admin" ? (
-                    <ShieldCheck className="h-4 w-4 text-primary" />
-                  ) : session.role === "owner" ? (
-                    <Building2 className="h-4 w-4 text-primary" />
-                  ) : (
-                    <LayoutDashboard className="h-4 w-4 text-primary" />
-                  )}
-                  <span>
-                    {session.role === "admin"
-                      ? "Admin"
-                      : session.role === "owner"
-                        ? "Owner Dashboard"
-                        : "Dashboard"}
-                  </span>
-                </Link>
+
+                {isAdmin ? (
+                  <Link
+                    href="/admin"
+                    className={buttonStyles("outline", "sm", "gap-1.5 h-9 px-3 text-sm")}
+                  >
+                    <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <span>Admin</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/profile"
+                    className={buttonStyles("outline", "sm", "gap-1.5 h-9 px-3 text-sm")}
+                  >
+                    <User className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <span>Profile</span>
+                  </Link>
+                )}
+
+                {/* Owner-only subtle pencil/add-listing control */}
+                {isOwner && (
+                  <Link
+                    href="/owner/properties/new"
+                    aria-label="List your PG"
+                    title="List your PG"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white hover:bg-primary-hover transition-colors"
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                )}
+
                 <button
                   type="button"
                   onClick={async () => {
@@ -130,27 +139,45 @@ export function Header() {
                     window.location.assign("/");
                   }}
                   aria-label="Log out"
+                  title="Log out"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
                 </button>
+
+                {isStudent && (
+                  <Button size="md" onClick={handleListYourPG}>
+                    List Your PG
+                  </Button>
+                )}
               </>
             ) : (
-              <Link
-                href="/login"
-                className={buttonStyles("ghost", "md", "text-foreground font-medium")}
-              >
-                Login
-              </Link>
+              <>
+                <Link
+                  href="/login"
+                  className={buttonStyles("ghost", "md", "text-foreground font-medium")}
+                >
+                  Login
+                </Link>
+                <Button size="md" onClick={handleListYourPG}>
+                  List Your PG
+                </Button>
+              </>
             )}
-
-            <Button size="md" onClick={handleListYourPG}>
-              List Your PG
-            </Button>
           </div>
 
-          {/* Mobile compact actions: [Logo]   [Search] [Menu] */}
+          {/* Mobile compact actions */}
           <div className="flex md:hidden items-center gap-1">
+            {isOwner && (
+              <Link
+                href="/owner/properties/new"
+                aria-label="List your PG"
+                title="List your PG"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white hover:bg-primary-hover"
+              >
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
             <Link
               href="/explore"
               aria-label="Search PGs"
@@ -170,7 +197,7 @@ export function Header() {
           </div>
         </div>
 
-        {/* Mobile menu — clean public navigation only */}
+        {/* Mobile menu — clean unified navigation */}
         {mobileOpen && (
           <div className="md:hidden border-t border-border bg-background px-4 pb-5 pt-3 animate-fade-in">
             <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
@@ -192,43 +219,88 @@ export function Header() {
               {session.isAuthenticated && (
                 <>
                   <div className="my-2 border-t border-border" />
-                  <Link
-                    href={dashboardHref}
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-lg px-3 py-2.5 text-sm font-medium text-primary hover:bg-primary-subtle"
-                  >
-                    Go to Dashboard
-                  </Link>
+                  {isAdmin ? (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2.5 text-sm font-medium text-primary hover:bg-primary-subtle"
+                    >
+                      Admin Dashboard
+                    </Link>
+                  ) : (
+                    <>
+                      <Link
+                        href="/profile"
+                        onClick={() => setMobileOpen(false)}
+                        className="rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+                      >
+                        My Profile
+                      </Link>
+                      <Link
+                        href={isOwner ? "/saved" : "/student/saved"}
+                        onClick={() => setMobileOpen(false)}
+                        className="rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+                      >
+                        Saved PGs{savedIds.length > 0 ? ` (${savedIds.length})` : ""}
+                      </Link>
+                      <Link
+                        href={isOwner ? "/owner/dashboard" : "/student/dashboard"}
+                        onClick={() => setMobileOpen(false)}
+                        className="rounded-lg px-3 py-2.5 text-sm font-medium text-primary hover:bg-primary-subtle"
+                      >
+                        {isOwner ? "Owner Dashboard" : "Dashboard"}
+                      </Link>
+                    </>
+                  )}
                 </>
               )}
             </nav>
 
             <div className="mt-4 flex flex-col gap-2">
               {session.isAuthenticated ? (
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="w-full"
-                  onClick={async () => {
-                    setMobileOpen(false);
-                    await logout();
-                    window.location.assign("/");
-                  }}
-                >
-                  Log out ({session.name.split(" ")[0]})
-                </Button>
+                <>
+                  {isOwner && (
+                    <Link
+                      href="/owner/properties/new"
+                      onClick={() => setMobileOpen(false)}
+                      className={buttonStyles("primary", "lg", "w-full gap-1.5")}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      Add Listing
+                    </Link>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="w-full"
+                    onClick={async () => {
+                      setMobileOpen(false);
+                      await logout();
+                      window.location.assign("/");
+                    }}
+                  >
+                    Log out ({session.name.split(" ")[0]})
+                  </Button>
+                  {isStudent && (
+                    <Button size="lg" className="w-full" onClick={handleListYourPG}>
+                      List Your PG
+                    </Button>
+                  )}
+                </>
               ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setMobileOpen(false)}
-                  className={buttonStyles("outline", "lg", "w-full")}
-                >
-                  Login
-                </Link>
+                <>
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className={buttonStyles("outline", "lg", "w-full")}
+                  >
+                    Login
+                  </Link>
+                  <Button size="lg" className="w-full" onClick={handleListYourPG}>
+                    List Your PG
+                  </Button>
+                </>
               )}
-              <Button size="lg" className="w-full" onClick={handleListYourPG}>
-                List Your PG
-              </Button>
             </div>
           </div>
         )}

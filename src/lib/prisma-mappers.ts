@@ -222,6 +222,8 @@ export function mapOwnerFromDb(o: {
   id: string;
   name: string;
   email: string;
+  bio?: string | null;
+  area?: string | null;
   maskedPhone: string;
   whatsappRef: string;
   verified: boolean;
@@ -235,6 +237,8 @@ export function mapOwnerFromDb(o: {
     id: o.id,
     name: o.name,
     email: o.email,
+    bio: o.bio ?? undefined,
+    area: o.area ?? undefined,
     maskedPhone: o.maskedPhone,
     whatsappRef: o.whatsappRef,
     verified: o.verified,
