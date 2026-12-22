@@ -27,6 +27,7 @@ import { DEMO_COLLEGES } from "@/data/locations";
 import { LocationSearch } from "@/components/search/location-search";
 import { PropertyCard } from "@/components/property/property-card";
 import { buttonStyles } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const PROBLEM_POINTS = [
   "Google searches with mixed outdated results",
@@ -272,17 +273,17 @@ export function LandingContent() {
 
       {/* Browse by College */}
       <section className="border-y border-border bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-          <div className="max-w-xl mb-8">
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+          <div className="max-w-xl mb-5 sm:mb-8">
+            <h2 className="text-[22px] sm:text-2xl font-semibold tracking-tight text-foreground">
               Find a PG near your college
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               Select your campus to compare hostels and rooms sorted by distance from the gate.
             </p>
           </div>
 
-          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-3.5 md:grid-cols-3 lg:grid-cols-4">
             {DEMO_COLLEGES.map((college) => {
               const within = activeProperties.filter((p) =>
                 p.nearbyColleges.some((nc) => nc.collegeId === college.id && nc.distanceKm <= 3.5)
@@ -291,21 +292,41 @@ export function LandingContent() {
                 <Link
                   key={college.id}
                   href={`/explore?college=${encodeURIComponent(college.id)}&sort=distance`}
-                  className="group flex flex-col justify-between rounded-xl border border-border bg-background p-4 hover:border-primary hover:shadow-[var(--shadow-subtle)] transition-all"
+                  className="group flex min-w-0 min-h-[152px] sm:min-h-[164px] flex-col rounded-xl border border-border bg-background p-3.5 sm:p-4 hover:border-primary hover:shadow-[var(--shadow-subtle)] active:scale-[0.985] active:bg-surface/80 transition-all duration-150"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-subtle text-primary">
+                    <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
                       <GraduationCap className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                    <ArrowRight
+                      className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-muted-foreground group-hover:text-primary transition-colors"
+                      aria-hidden="true"
+                    />
                   </div>
-                  <div className="mt-3.5">
-                    <h3 className="text-sm font-semibold text-foreground">{college.shortName}</h3>
-                    <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                  <div className="mt-3 flex flex-1 flex-col min-w-0">
+                    <h3 className="text-[15px] sm:text-base font-semibold leading-tight text-foreground truncate">
+                      {college.shortName}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted-foreground">
                       {college.name}
                     </p>
-                    <p className="mt-2 text-xs font-medium text-secondary-text">
-                      {college.area} · {within > 0 ? `${within} nearby` : "Browse area"}
+                    <p className="mt-auto pt-2.5 flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-1.5 text-xs min-w-0">
+                      <span className="font-medium text-secondary-text truncate">
+                        {college.area}
+                      </span>
+                      <span className="hidden sm:inline text-muted-foreground" aria-hidden="true">
+                        ·
+                      </span>
+                      <span
+                        className={cn(
+                          "truncate",
+                          within > 0
+                            ? "font-medium text-primary"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {within > 0 ? `${within} nearby` : "Browse area"}
+                      </span>
                     </p>
                   </div>
                 </Link>
