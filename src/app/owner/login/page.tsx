@@ -79,17 +79,33 @@ function OwnerLoginForm() {
         user: { id: string; email: string; name: string; role: UserRole };
       };
       if (me.user.role !== "owner" && me.user.role !== "admin") {
-        setError("This account is registered as a Student. Use Student Login or sign in with an Owner account.");
+        setError("This account does not have Owner access.");
         return;
       }
 
-      // Recover Neon Owner profile row if missing
-      await fetch("/api/auth/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({}),
-      }).catch(() => {});
+      // Verify Owner record exists in Neon & is active (do NOT silently create owner records client-side)
+      if (me.user.role === "owner") {
+        const ownerRes = await fetch("/api/owner/me", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!ownerRes.ok) {
+          await supabase.auth.signOut().catch(() => {});
+          setError("Your Owner account is not fully provisioned. Please contact Kovai PG administration.");
+          return;
+        }
+        const ownerData = (await ownerRes.json()) as { owner?: { status?: string } | null };
+        if (!ownerData.owner) {
+          await supabase.auth.signOut().catch(() => {});
+          setError("Your Owner account is not fully provisioned. Please contact Kovai PG administration.");
+          return;
+        }
+        if (ownerData.owner.status === "suspended") {
+          await supabase.auth.signOut().catch(() => {});
+          setError("This owner account is currently suspended. Please contact Kovai PG administration.");
+          return;
+        }
+      }
 
       const target = sanitizePostAuthPath(
         nextParam && nextParam.startsWith("/owner") ? nextParam : "/owner/dashboard",

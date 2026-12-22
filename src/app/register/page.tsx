@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
-import { Button } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
+import { Building2, Mail } from "lucide-react";
 import { Input, Select } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
@@ -46,6 +47,7 @@ export default function RegisterPage() {
 
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
+    const cleanPhone = phone.trim();
 
     if (cleanName.length < 2) {
       setError("Please enter your full name.");
@@ -54,6 +56,13 @@ export default function RegisterPage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setError("Please enter a valid email address.");
       return;
+    }
+    if (accountType === "owner" && cleanPhone) {
+      const digits = cleanPhone.replace(/\D/g, "");
+      if (digits.length < 10 || digits.length > 15) {
+        setError("Please enter a valid phone number (10–15 digits).");
+        return;
+      }
     }
     if (password.length < 8) {
       setError("Please choose a password of at least 8 characters.");
@@ -79,7 +88,7 @@ export default function RegisterPage() {
           body: JSON.stringify({
             name: cleanName,
             email: cleanEmail,
-            phone: phone.trim() || null,
+            phone: cleanPhone || null,
             password,
           }),
         });
@@ -169,8 +178,6 @@ export default function RegisterPage() {
     }
   }
 
-  const ownerBlocked = accountType === "owner" && ownerProvisioningEnabled === false;
-
   return (
     <div className="min-h-screen flex flex-col justify-center bg-surface px-4 py-12">
       <div className="mx-auto w-full max-w-md space-y-6">
@@ -206,94 +213,113 @@ export default function RegisterPage() {
             ))}
           </div>
 
-          {ownerBlocked && (
-            <p
-              role="alert"
-              className="rounded-lg border border-warning-border bg-warning-subtle px-3 py-2.5 text-xs text-warning"
-            >
-              Owner self-registration is temporarily unavailable while owner account provisioning is being enabled. Student signup is open right now, and existing provisioned owners can sign in via{" "}
-              <Link href="/owner/login" className="underline font-semibold">
-                Owner Login
-              </Link>
-              .
-            </p>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <Input
-              label="Full name"
-              placeholder={accountType === "owner" ? "e.g. Ramesh Kumar" : "e.g. Arjun Krishnan"}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="name"
-              required
-            />
-            <Input
-              type="email"
-              label="Email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              inputMode="email"
-              autoComplete="email"
-              required
-            />
-            {accountType === "owner" ? (
+          {accountType === "owner" && ownerProvisioningEnabled === null ? (
+            <div className="py-8 space-y-3">
+              <div className="h-5 w-44 mx-auto rounded skeleton-shimmer" />
+              <div className="h-4 w-60 mx-auto rounded skeleton-shimmer" />
+              <div className="h-10 w-full rounded-lg skeleton-shimmer" />
+            </div>
+          ) : accountType === "owner" && ownerProvisioningEnabled === false ? (
+            <div className="py-4 text-center space-y-4">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface text-primary">
+                <Building2 className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-semibold text-foreground">Owner Account</h2>
+                <p className="text-sm text-secondary-text">
+                  Owner accounts are currently provisioned by Kovai PG.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Already have an owner account? Sign in to your Owner Dashboard.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 pt-1">
+                <Link href="/owner/login" className={buttonStyles("primary", "lg", "w-full")}>
+                  Owner Login
+                </Link>
+                <Link href="/contact" className={buttonStyles("outline", "md", "w-full gap-1.5")}>
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  Contact Kovai PG administration
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               <Input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                label="Phone (kept masked publicly)"
-                placeholder="+91 98400 00000"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                label="Full name"
+                placeholder={accountType === "owner" ? "e.g. Ramesh Kumar" : "e.g. Arjun Krishnan"}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                required
               />
-            ) : (
-              <Select
-                label="College (optional)"
-                value={collegeId}
-                onChange={(e) => setCollegeId(e.target.value)}
-              >
-                <option value="">Select your college</option>
-                {DEMO_COLLEGES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.shortName} — {c.area}
-                  </option>
-                ))}
-              </Select>
-            )}
-            <PasswordInput
-              label="Password"
-              placeholder="At least 8 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password"
-              required
-            />
+              <Input
+                type="email"
+                label="Email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                inputMode="email"
+                autoComplete="email"
+                required
+              />
+              {accountType === "owner" ? (
+                <Input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  label="Phone (kept masked publicly)"
+                  placeholder="+91 98400 00000"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              ) : (
+                <Select
+                  label="College (optional)"
+                  value={collegeId}
+                  onChange={(e) => setCollegeId(e.target.value)}
+                >
+                  <option value="">Select your college</option>
+                  {DEMO_COLLEGES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.shortName} — {c.area}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              <PasswordInput
+                label="Password"
+                placeholder="At least 8 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                required
+              />
 
-            {error && (
-              <p
-                role="alert"
-                className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger"
-              >
-                {error}
-              </p>
-            )}
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger"
+                >
+                  {error}
+                </p>
+              )}
 
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              loading={submitting}
-              disabled={submitting || ownerBlocked}
-            >
-              {submitting
-                ? "Creating account..."
-                : accountType === "owner"
-                  ? "Create Owner Account"
-                  : "Create Account"}
-            </Button>
-          </form>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                loading={submitting}
+                disabled={submitting}
+              >
+                {submitting
+                  ? "Creating account..."
+                  : accountType === "owner"
+                    ? "Create Owner Account"
+                    : "Create Account"}
+              </Button>
+            </form>
+          )}
 
           <p className="text-center text-[11px] text-muted-foreground">
             By continuing, you agree to our{" "}

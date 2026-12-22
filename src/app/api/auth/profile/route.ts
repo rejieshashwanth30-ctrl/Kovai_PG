@@ -13,14 +13,8 @@ const profileSyncSchema = z
   })
   .optional();
 
-function maskPhoneNumber(raw: string | null | undefined): string {
-  const digits = (raw ?? "").replace(/\D/g, "");
-  if (digits.length < 4) return "+91 ••••• ••000";
-  return `+91 ••••• ••${digits.slice(-3)}`;
-}
-
 /**
- * Bootstraps or recovers the authenticated user's Neon PostgreSQL profile row.
+ * Bootstraps or recovers the authenticated STUDENT's Neon PostgreSQL profile row.
  * - Identity (`user.id`, `user.email`) and `role` come STRICTLY from verified Supabase Auth (`getUser()` + `app_metadata.role`).
  * - Never elevates roles and never overwrites an unrelated row matching the same email under a different ID.
  */
@@ -67,39 +61,27 @@ export async function POST(request: Request) {
     const prisma = await getDb();
 
     if (role === "owner") {
+      // Never auto-create Owner records via client-triggered profile sync
       const existingById = await prisma.owner.findUnique({
         where: { id: user.id },
         include: { _count: { select: { properties: true } } },
       });
-      if (existingById) {
-        return NextResponse.json({ role, owner: mapOwnerFromDb(existingById), created: false });
-      }
-
-      const emailConflict = await prisma.owner.findUnique({ where: { email }, select: { id: true } });
-      if (emailConflict) {
+      if (!existingById) {
         return NextResponse.json(
-          { error: "An owner profile with this email already exists. Please contact support." },
-          { status: 409 }
+          {
+            error: "Your Owner account is not fully provisioned. Please contact Kovai PG administration.",
+            code: "OWNER_NOT_PROVISIONED",
+          },
+          { status: 403 }
         );
       }
-
-      const created = await prisma.owner.create({
-        data: {
-          id: user.id,
-          name: resolvedName,
-          email,
-          maskedPhone: maskPhoneNumber(resolvedPhone),
-          whatsappRef: resolvedPhone ? resolvedPhone.replace(/\D/g, "").slice(-10) : "",
-          verified: false,
-          memberSince: new Date(),
-          responseTimeLabel: "New host",
-          responseRatePercent: 100,
-          status: "active",
-        },
-        include: { _count: { select: { properties: true } } },
-      });
-
-      return NextResponse.json({ role, owner: mapOwnerFromDb(created), created: true }, { status: 201 });
+      if (existingById.status === "suspended") {
+        return NextResponse.json(
+          { error: "This owner account is currently suspended. Please contact Kovai PG administration." },
+          { status: 403 }
+        );
+      }
+      return NextResponse.json({ role, owner: mapOwnerFromDb(existingById), created: false });
     }
 
     if (role === "admin") {

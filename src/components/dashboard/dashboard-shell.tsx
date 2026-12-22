@@ -49,6 +49,7 @@ export function DashboardShell({
   };
 
   // Enforce strict role separation on private portals (UI gate backed by server auth & proxy)
+  const logoutTarget = role === "owner" ? "/owner/login" : "/";
   const isAuthorized =
     session.isAuthenticated &&
     (session.role === role || (role !== "admin" && session.role === "admin"));
@@ -152,7 +153,7 @@ export function DashboardShell({
             type="button"
             onClick={async () => {
               await logout();
-              window.location.assign("/");
+              window.location.assign(logoutTarget);
             }}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-secondary-text hover:bg-muted hover:text-danger cursor-pointer"
           >
@@ -177,9 +178,22 @@ export function DashboardShell({
           )}
           <KovaiPGLogo href="/" size="sm" priority />
         </div>
-        <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text shrink-0">
-          {portalLabel === "Owner" ? "Owner Dashboard" : portalLabel}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text shrink-0">
+            {portalLabel === "Owner" ? "Owner Dashboard" : portalLabel}
+          </span>
+          <button
+            type="button"
+            aria-label="Sign out"
+            onClick={async () => {
+              await logout();
+              window.location.assign(logoutTarget);
+            }}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-danger cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {/* Mobile Admin Drawer */}

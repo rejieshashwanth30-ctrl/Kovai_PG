@@ -25,27 +25,24 @@ export async function POST(request: Request) {
     const body = parsed.data;
     const prisma = await getDb();
 
-    // NEVER trust client-supplied ownerId — derive from verified server session
+    // NEVER trust client-supplied ownerId — derive strictly from verified server session & require provisioned Owner row
     const ownerId = auth.ctx.user.id;
-    await prisma.owner.upsert({
+    const ownerRecord = await prisma.owner.findUnique({
       where: { id: ownerId },
-      update: {},
-      create: {
-        id: ownerId,
-        name:
-          (typeof auth.ctx.user.user_metadata?.full_name === "string" &&
-            auth.ctx.user.user_metadata.full_name.trim()) ||
-          "Property Owner",
-        email: auth.ctx.user.email ?? `${ownerId}@kovaipg.invalid`,
-        maskedPhone: "+91 ••••• ••000",
-        whatsappRef: "",
-        verified: false,
-        memberSince: new Date(),
-        responseTimeLabel: "New host",
-        responseRatePercent: 100,
-        status: "active",
-      },
+      select: { id: true, status: true },
     });
+    if (!ownerRecord) {
+      return NextResponse.json(
+        { error: "Your Owner account is not fully provisioned. Please contact Kovai PG administration." },
+        { status: 403 }
+      );
+    }
+    if (ownerRecord.status === "suspended") {
+      return NextResponse.json(
+        { error: "This owner account is currently suspended." },
+        { status: 403 }
+      );
+    }
 
     const loc = await prisma.location.findFirst({
       where: { name: { equals: body.location.area, mode: "insensitive" }, active: true },

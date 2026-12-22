@@ -36,13 +36,15 @@ export function OwnerDashboardView() {
   const totalBedsOpen = myProperties.reduce((s, p) => s + p.availability.availableBeds, 0);
   const staleProperties = myProperties.filter((p) => isAvailabilityStale(p.availability.lastUpdatedAt));
 
+  const firstName = owner.name?.trim() ? owner.name.trim().split(" ")[0] : "Owner";
+
   return (
     <OwnerShell>
       <div className="space-y-8">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-6">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              {getGreetingByTime()}, {owner.name.split(" ")[0]}
+              {getGreetingByTime()}, {firstName}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Here&apos;s how your properties are performing.
@@ -90,7 +92,13 @@ export function OwnerDashboardView() {
             </Link>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          {myProperties.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-10 text-center space-y-2">
+              <p className="text-sm font-semibold text-foreground">No properties listed yet</p>
+              <p className="text-xs text-muted-foreground">Add your first PG, hostel, or room to start receiving student enquiries.</p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
             {myProperties.map((p) => {
               const health = computeListingHealth(p);
               const eng = computePropertyEngagement(p);
@@ -168,7 +176,8 @@ export function OwnerDashboardView() {
                 </article>
               );
             })}
-          </div>
+            </div>
+          )}
         </section>
 
         {/* Recent Enquiries */}
@@ -179,27 +188,34 @@ export function OwnerDashboardView() {
               Open inbox
             </Link>
           </div>
-          <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
-            {myEnquiries.slice(0, 4).map((enq) => (
-              <div key={enq.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
-                    {enq.studentName}{" "}
-                    <span className="font-normal text-muted-foreground">· {enq.roomTypeLabel}</span>
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {enq.propertyName} — &ldquo;{enq.message}&rdquo;
-                  </p>
+          {myEnquiries.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-8 text-center">
+              <p className="text-sm font-semibold text-foreground">No enquiries yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">Student enquiries will appear here once your properties go live.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
+              {myEnquiries.slice(0, 4).map((enq) => (
+                <div key={enq.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      {enq.studentName}{" "}
+                      <span className="font-normal text-muted-foreground">· {enq.roomTypeLabel}</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {enq.propertyName} — &ldquo;{enq.message}&rdquo;
+                    </p>
+                  </div>
+                  <Badge
+                    variant={enq.status === "sent" ? "warning" : enq.status === "contacted" ? "success" : "neutral"}
+                    className="capitalize self-start sm:self-center"
+                  >
+                    {enq.status === "sent" ? "New" : enq.status}
+                  </Badge>
                 </div>
-                <Badge
-                  variant={enq.status === "sent" ? "warning" : enq.status === "contacted" ? "success" : "neutral"}
-                  className="capitalize self-start sm:self-center"
-                >
-                  {enq.status === "sent" ? "New" : enq.status}
-                </Badge>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </OwnerShell>

@@ -287,7 +287,6 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             if (adm.reports) setReports(adm.reports);
           }
         } else if (role === "owner") {
-          const fallbackOwner: Owner = { ...EMPTY_OWNER, id: user.id, name, email };
           const ownRes = await fetch("/api/owner/me", { cache: "no-store" });
           if (ownRes.ok && !isCancelled()) {
             const own = (await ownRes.json()) as {
@@ -296,21 +295,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
               enquiries?: Enquiry[];
               notifications?: NotificationItem[];
             };
-            if (own.owner) {
-              setCurrentOwner(own.owner);
-            } else {
-              const recRes = await fetch("/api/auth/profile", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({}),
-              }).catch(() => null);
-              if (recRes && recRes.ok && !isCancelled()) {
-                const rec = (await recRes.json()) as { owner?: Owner };
-                setCurrentOwner(rec.owner ?? fallbackOwner);
-              } else if (!isCancelled()) {
-                setCurrentOwner(fallbackOwner);
-              }
+            if (!own.owner || own.owner.status === "suspended") {
+              // Do NOT silently auto-create Owner records client-side
+              setCurrentOwner(EMPTY_OWNER);
+              setEnquiries([]);
+              setNotifications([]);
+              return;
             }
+            setCurrentOwner(own.owner);
             if (own.properties && own.properties.length > 0) {
               setProperties((prev) => {
                 const byId = new Map(prev.map((p) => [p.id, p]));
@@ -321,7 +313,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             setEnquiries(own.enquiries ?? []);
             setNotifications(own.notifications ?? []);
           } else if (!isCancelled()) {
-            setCurrentOwner(fallbackOwner);
+            setCurrentOwner(EMPTY_OWNER);
+            setEnquiries([]);
+            setNotifications([]);
           }
         } else {
           const fallbackStudent: Student = {

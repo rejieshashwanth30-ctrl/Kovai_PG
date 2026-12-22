@@ -8,7 +8,20 @@ import { checkRateLimit } from "@/lib/rate-limit";
 const ownerRegisterSchema = z.object({
   name: z.string().trim().min(2, "Enter your full name.").max(120),
   email: z.string().trim().email("Please enter a valid email address.").max(160),
-  phone: z.string().trim().max(30).optional().nullable(),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .optional()
+    .nullable()
+    .refine(
+      (val) => {
+        if (!val) return true;
+        const digits = val.replace(/\D/g, "");
+        return digits.length >= 10 && digits.length <= 15;
+      },
+      { message: "Please enter a valid phone number (10–15 digits)." }
+    ),
   password: z.string().min(8, "Password must be at least 8 characters.").max(128),
 });
 
@@ -21,7 +34,7 @@ function maskPhoneNumber(raw: string | null | undefined): string {
 /**
  * Server-side Owner Registration endpoint.
  * Hardcodes `app_metadata: { role: "owner" }` via Supabase Admin API — NEVER accepts role from the client.
- * Requires server-only SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY.
+ * Atomically rolls back the Supabase Auth user if Neon Owner record creation fails.
  */
 export async function POST(request: Request) {
   const limited = checkRateLimit(request, "auth:register-owner", 5, 60_000);
@@ -31,8 +44,7 @@ export async function POST(request: Request) {
     console.error("Owner signup blocked: SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY not configured.");
     return NextResponse.json(
       {
-        error:
-          "Owner self-registration is temporarily unavailable. Please contact the platform administrator.",
+        error: "Owner accounts are currently provisioned by Kovai PG administration.",
         code: "OWNER_PROVISIONING_UNAVAILABLE",
       },
       { status: 503 }
@@ -57,6 +69,17 @@ export async function POST(request: Request) {
   const cleanPhone = body.phone?.trim() || null;
 
   try {
+    const prisma = await getDb();
+
+    // Prevent duplicate owner records BEFORE creating an Auth account
+    const existingOwner = await prisma.owner.findUnique({ where: { email }, select: { id: true } });
+    if (existingOwner) {
+      return NextResponse.json(
+        { error: "An account with this email already exists. Please log in." },
+        { status: 409 }
+      );
+    }
+
     const admin = createAdminClient();
     const { data, error } = await admin.auth.admin.createUser({
       email,
@@ -82,33 +105,32 @@ export async function POST(request: Request) {
       );
     }
 
-    // Create Neon owner row best-effort (login recovery in POST /api/auth/profile handles transient DB errors)
-    let profileSynced = false;
     try {
-      const prisma = await getDb();
-      const emailConflict = await prisma.owner.findUnique({ where: { email }, select: { id: true } });
-      if (!emailConflict) {
-        await prisma.owner.create({
-          data: {
-            id: data.user.id,
-            name: body.name,
-            email,
-            maskedPhone: maskPhoneNumber(cleanPhone),
-            whatsappRef: cleanPhone ? cleanPhone.replace(/\D/g, "").slice(-10) : "",
-            verified: false,
-            memberSince: new Date(),
-            responseTimeLabel: "New host",
-            responseRatePercent: 100,
-            status: "active",
-          },
-        });
-        profileSynced = true;
-      }
+      await prisma.owner.create({
+        data: {
+          id: data.user.id,
+          name: body.name,
+          email,
+          maskedPhone: maskPhoneNumber(cleanPhone),
+          whatsappRef: cleanPhone ? cleanPhone.replace(/\D/g, "").slice(-10) : "",
+          verified: false,
+          memberSince: new Date(),
+          responseTimeLabel: "New host",
+          responseRatePercent: 100,
+          status: "active",
+        },
+      });
     } catch (dbErr) {
-      console.error("Owner Neon profile sync deferred:", dbErr instanceof Error ? dbErr.name : "DB_ERROR");
+      // Roll back Auth user so we never leave a half-provisioned Owner account
+      console.error("Owner Neon creation failed, rolling back Auth user:", dbErr instanceof Error ? dbErr.name : "DB_ERROR");
+      await admin.auth.admin.deleteUser(data.user.id).catch(() => {});
+      return NextResponse.json(
+        { error: "Could not finish creating your owner account. Please try again." },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json({ ok: true, profileSynced }, { status: 201 });
+    return NextResponse.json({ ok: true, profileSynced: true }, { status: 201 });
   } catch (err) {
     console.error("POST /api/auth/register-owner failed:", err instanceof Error ? err.name : "ERROR");
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });

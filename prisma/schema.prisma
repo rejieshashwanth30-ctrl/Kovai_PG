@@ -427,6 +427,7 @@ model PropertyVerification {
 model Notification {
   id          String           @id
   role        UserRole
+  recipientId String?          @map("recipient_id")
   kind        NotificationKind @default(system)
   title       String
   description String
@@ -435,5 +436,6 @@ model Notification {
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([role, read, createdAt])
+  @@index([recipientId, createdAt])
   @@map("notifications")
 }

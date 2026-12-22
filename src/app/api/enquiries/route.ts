@@ -126,6 +126,7 @@ export async function POST(request: Request) {
         data: {
           id: `notif-enq-${Date.now()}`,
           role: "owner",
+          recipientId: property.ownerId,
           kind: "enquiry",
           title: "New student enquiry received",
           description: `${student.name} enquired about ${body.roomTypeLabel} at ${property.name}.`,

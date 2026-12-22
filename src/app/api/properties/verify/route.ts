@@ -90,6 +90,7 @@ export async function POST(request: Request) {
         data: {
           id: `notif-ver-${Date.now()}`,
           role: "owner",
+          recipientId: existing.ownerId,
           kind: "verification",
           title:
             parsed.data.status === "verified"
