@@ -105,7 +105,14 @@ export function buildSearchSuggestions(
   }
 
   for (const prop of properties) {
-    if (prop.listingStatus === "paused" || prop.listingStatus === "draft") continue;
+    if (
+      prop.verificationStatus !== "verified" ||
+      prop.listingStatus === "paused" ||
+      prop.listingStatus === "draft" ||
+      prop.listingStatus === "suspended"
+    ) {
+      continue;
+    }
     if (
       prop.name.toLowerCase().includes(q) ||
       prop.location.area.toLowerCase().includes(q) ||
