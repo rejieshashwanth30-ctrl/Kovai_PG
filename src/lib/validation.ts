@@ -9,15 +9,34 @@ const safeUrlSchema = z
     "Image URL must be a relative path or HTTPS URL."
   );
 
+export const MIN_PROPERTY_NAME_LENGTH = 3;
+export const MIN_PROPERTY_DESCRIPTION_LENGTH = 10;
+
 export const roomSchema = z
   .object({
     id: z.string().min(1).max(80).optional(),
-    label: z.string().trim().min(2).max(60),
+    label: z.string().trim().min(2, "Room label must be at least 2 characters.").max(60),
     sharing: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-    monthlyRent: z.number().int().min(500).max(200000),
-    deposit: z.number().int().min(0).max(500000),
-    totalBeds: z.number().int().min(1).max(500),
-    availableBeds: z.number().int().min(0).max(500),
+    monthlyRent: z
+      .number()
+      .int("Monthly rent must be a whole number.")
+      .min(500, "Monthly rent must be at least ₹500.")
+      .max(200000, "Monthly rent cannot exceed ₹2,00,000."),
+    deposit: z
+      .number()
+      .int("Security deposit must be a whole number.")
+      .min(0, "Security deposit cannot be negative.")
+      .max(500000, "Security deposit cannot exceed ₹5,00,000."),
+    totalBeds: z
+      .number()
+      .int("Total beds must be a whole number.")
+      .min(1, "Total beds must be at least 1.")
+      .max(500, "Total beds cannot exceed 500."),
+    availableBeds: z
+      .number()
+      .int("Available beds must be a whole number.")
+      .min(0, "Available beds cannot be negative.")
+      .max(500, "Available beds cannot exceed 500."),
     attachedBathroom: z.boolean(),
     ac: z.boolean(),
   })
@@ -51,11 +70,22 @@ const normalizedGenderSchema = z
   });
 
 export const propertyCreateSchema = z.object({
-  name: z.string().trim().min(3).max(120),
+  name: z
+    .string()
+    .trim()
+    .min(MIN_PROPERTY_NAME_LENGTH, `Property name must be at least ${MIN_PROPERTY_NAME_LENGTH} characters.`)
+    .max(120, "Property name cannot exceed 120 characters."),
   type: z.enum(["PG", "Hostel", "Private Room", "Shared Room"]),
   gender: normalizedGenderSchema.optional(),
   genderCategory: normalizedGenderSchema.optional(),
-  description: z.string().trim().min(20).max(2000),
+  description: z
+    .string()
+    .trim()
+    .min(
+      MIN_PROPERTY_DESCRIPTION_LENGTH,
+      `Description must be at least ${MIN_PROPERTY_DESCRIPTION_LENGTH} characters.`
+    )
+    .max(2000, "Description cannot exceed 2,000 characters."),
   highlights: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
   houseRules: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
   noticePeriodDays: z.number().int().min(0).max(180).optional(),
@@ -68,8 +98,8 @@ export const propertyCreateSchema = z.object({
   otherMonthlyCharge: z.number().int().min(0).max(50000).nullable().optional(),
   otherChargeLabel: z.string().trim().max(80).nullable().optional(),
   location: z.object({
-    address: z.string().trim().min(5).max(300),
-    area: z.string().trim().min(2).max(80),
+    address: z.string().trim().min(5, "Street address must be at least 5 characters.").max(300),
+    area: z.string().trim().min(2, "Please select an area or locality.").max(80),
     city: z.string().trim().min(2).max(60).default("Coimbatore"),
     state: z.string().trim().min(2).max(60).default("Tamil Nadu"),
     pincode: z.string().regex(/^\d{6}$/, "Pincode must be a 6-digit number."),
@@ -79,7 +109,7 @@ export const propertyCreateSchema = z.object({
       lng: z.number().min(76.65, "Property must be within Coimbatore service bounds.").max(77.3, "Property must be within Coimbatore service bounds."),
     }),
   }),
-  rooms: z.array(roomSchema).min(1).max(20),
+  rooms: z.array(roomSchema).min(1, "Add at least one room option.").max(20),
   facilities: z.array(facilityEnum).max(10).default([]),
   images: z
     .array(
@@ -107,13 +137,37 @@ export const propertyCreateSchema = z.object({
   path: ["gender"],
 });
 
+export type CreatePropertyInput = z.input<typeof propertyCreateSchema>;
+
+export function getFirstValidationMessage(
+  error: z.ZodError,
+  fallback = "Please check the property details and try again."
+): string {
+  const issue = error.issues[0];
+  if (!issue) return fallback;
+  return issue.message || fallback;
+}
+
 export const propertyPatchSchema = z.object({
   availableBeds: z.number().int().min(0).max(500).optional(),
   listingStatus: z.enum(["active", "paused", "full", "draft", "suspended"]).optional(),
   verificationStatus: z.enum(["verified", "pending", "changes_requested", "rejected"]).optional(),
   verificationNote: z.string().trim().max(500).optional(),
-  name: z.string().trim().min(3).max(120).optional(),
-  description: z.string().trim().min(20).max(2000).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(MIN_PROPERTY_NAME_LENGTH, `Property name must be at least ${MIN_PROPERTY_NAME_LENGTH} characters.`)
+    .max(120)
+    .optional(),
+  description: z
+    .string()
+    .trim()
+    .min(
+      MIN_PROPERTY_DESCRIPTION_LENGTH,
+      `Description must be at least ${MIN_PROPERTY_DESCRIPTION_LENGTH} characters.`
+    )
+    .max(2000)
+    .optional(),
   type: z.enum(["PG", "Hostel", "Private Room", "Shared Room"]).optional(),
   gender: normalizedGenderSchema.optional(),
   genderCategory: normalizedGenderSchema.optional(),

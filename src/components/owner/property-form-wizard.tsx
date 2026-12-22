@@ -23,6 +23,12 @@ import type {
 import { DEMO_COLLEGES } from "@/data/locations";
 import { FACILITIES } from "@/data/facilities";
 import { useMarketplace } from "@/context/marketplace-context";
+import {
+  MIN_PROPERTY_DESCRIPTION_LENGTH,
+  MIN_PROPERTY_NAME_LENGTH,
+  propertyCreateSchema,
+  type CreatePropertyInput,
+} from "@/lib/validation";
 import { haversineKm } from "@/lib/distance";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -44,8 +50,7 @@ const MAX_UPLOAD_IMAGES = 12;
 
 export function PropertyFormWizard({ existingProperty }: { existingProperty?: Property }) {
   const router = useRouter();
-  const { locations, currentOwner, addProperty, updateProperty } = useMarketplace();
-  const owner = currentOwner;
+  const { locations, addProperty, updateProperty } = useMarketplace();
 
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
@@ -215,38 +220,82 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     setImages((prev) => prev.map((img) => ({ ...img, isPrimary: img.id === id })));
   }
 
-  function validateStep(): boolean {
-    setError("");
-    if (step === 0 && (!name.trim() || !description.trim())) {
-      setError("Enter a property name and short description.");
-      return false;
+  function validateStep(targetStep = step): string | null {
+    if (targetStep === 0) {
+      if (name.trim().length < MIN_PROPERTY_NAME_LENGTH) {
+        return `Property name must be at least ${MIN_PROPERTY_NAME_LENGTH} characters.`;
+      }
+      if (!gender) {
+        return "Please select who this accommodation is for.";
+      }
+      if (description.trim().length < MIN_PROPERTY_DESCRIPTION_LENGTH) {
+        return `Description must be at least ${MIN_PROPERTY_DESCRIPTION_LENGTH} characters.`;
+      }
     }
-    if (step === 0 && !gender) {
-      setError("Please select who this accommodation is for.");
-      return false;
+    if (targetStep === 1) {
+      if (address.trim().length < 5) {
+        return "Street address must be at least 5 characters.";
+      }
+      if (area.trim().length < 2) {
+        return "Please select an area or locality.";
+      }
+      if (!/^\d{6}$/.test(pincode.trim())) {
+        return "Pincode must be a 6-digit number.";
+      }
+      const parsedLat = Number(lat);
+      const parsedLng = Number(lng);
+      if (
+        !Number.isFinite(parsedLat) ||
+        !Number.isFinite(parsedLng) ||
+        parsedLat < 10.7 ||
+        parsedLat > 11.35 ||
+        parsedLng < 76.65 ||
+        parsedLng > 77.3
+      ) {
+        return "Property coordinates must be within Coimbatore service bounds.";
+      }
     }
-    if (step === 1 && (!address.trim() || !area || !pincode.trim())) {
-      setError("Complete the address, locality, and pincode.");
-      return false;
+    if (targetStep === 2) {
+      for (const r of rooms) {
+        if (r.label.trim().length < 2) {
+          return "Each room option must have a label of at least 2 characters.";
+        }
+        if (!Number.isInteger(r.monthlyRent) || r.monthlyRent < 500 || r.monthlyRent > 200000) {
+          return "Monthly rent must be a whole number of at least ₹500.";
+        }
+        if (!Number.isInteger(r.deposit) || r.deposit < 0 || r.deposit > 500000) {
+          return "Security deposit must be a non-negative whole number.";
+        }
+        if (!Number.isInteger(r.totalBeds) || r.totalBeds < 1 || r.totalBeds > 500) {
+          return "Total beds must be at least 1.";
+        }
+        if (!Number.isInteger(r.availableBeds) || r.availableBeds < 0 || r.availableBeds > r.totalBeds) {
+          return "Available beds cannot exceed total beds.";
+        }
+      }
     }
-    if (step === 2 && rooms.some((r) => r.monthlyRent <= 0 || !r.label.trim())) {
-      setError("Each room option must have a label and valid monthly rent.");
-      return false;
-    }
-    return true;
+    return null;
   }
 
   function nextStep() {
-    if (!validateStep()) return;
+    const msg = validateStep(step);
+    if (msg) {
+      setError(msg);
+      return;
+    }
+    setError("");
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   }
 
   async function handlePublish() {
     if (saving) return;
-    if (!name.trim()) {
-      setStep(0);
-      setError("Enter a property name before publishing.");
-      return;
+    for (const s of [0, 1, 2]) {
+      const msg = validateStep(s);
+      if (msg) {
+        setStep(s);
+        setError(msg);
+        return;
+      }
     }
     if (!gender) {
       setStep(0);
@@ -254,19 +303,13 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       return;
     }
 
-    const coords = { lat: Number(lat) || 11.0282, lng: Number(lng) || 77.0029 };
+    const coords = { lat: Number(lat), lng: Number(lng) };
     const nearbyColleges = DEMO_COLLEGES.map((c) => ({
       collegeId: c.id,
-      collegeName: c.name,
-      shortName: c.shortName,
       distanceKm: haversineKm(coords, c.coordinates),
     }))
       .sort((a, b) => a.distanceKm - b.distanceKm)
       .slice(0, 4);
-
-    const totalBeds = rooms.reduce((sum, r) => sum + r.totalBeds, 0);
-    const availableBeds = rooms.reduce((sum, r) => sum + r.availableBeds, 0);
-    const availabilityStatus = availableBeds === 0 ? "full" : availableBeds <= 2 ? "limited" : "available";
 
     const parseCharge = (raw: string, included: boolean) => {
       if (included) return 0;
@@ -276,7 +319,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
     };
 
-    const payload = {
+    const createPayload: CreatePropertyInput = {
       name: name.trim(),
       type,
       gender,
@@ -295,35 +338,63 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       otherChargeLabel: otherChargeLabel.trim() || null,
       location: {
         address: address.trim(),
-        area,
+        area: area.trim(),
         city: "Coimbatore",
         state: "Tamil Nadu",
         pincode: pincode.trim(),
         coordinates: coords,
       },
       nearbyColleges,
-      rooms,
+      rooms: rooms.map((r) => ({
+        id: r.id,
+        label: r.label.trim(),
+        sharing: r.sharing,
+        monthlyRent: Math.round(r.monthlyRent),
+        deposit: Math.round(r.deposit),
+        totalBeds: Math.round(r.totalBeds),
+        availableBeds: Math.round(r.availableBeds),
+        attachedBathroom: r.attachedBathroom,
+        ac: r.ac,
+      })),
       facilities,
-      images,
-      availability: {
-        totalBeds,
-        availableBeds,
-        status: availabilityStatus as "available" | "limited" | "full",
-        lastUpdatedAt: new Date().toISOString(),
-        updatedBy: "owner" as const,
-      },
-      ownerId: owner.id,
-      verificationStatus: existingProperty?.verificationStatus ?? ("pending" as const),
-      listingStatus: existingProperty?.listingStatus ?? ("active" as const),
-      isNew: !existingProperty,
+      images: images.map((img) => ({
+        id: img.id,
+        url: img.url,
+        alt: img.alt.trim().length >= 2 ? img.alt.trim() : `${name.trim()} photo`,
+        category: img.category,
+        isPrimary: Boolean(img.isPrimary),
+      })),
     };
+
+    // Validate against the EXACT canonical backend Zod schema before calling the network
+    if (!existingProperty) {
+      const check = propertyCreateSchema.safeParse(createPayload);
+      if (!check.success) {
+        setError(check.error.issues[0]?.message ?? "Please check the property details and try again.");
+        return;
+      }
+    }
 
     setSaving(true);
     setError("");
     try {
       const res = existingProperty
-        ? await updateProperty(existingProperty.id, payload)
-        : await addProperty(payload);
+        ? await updateProperty(existingProperty.id, {
+            name: createPayload.name,
+            description: createPayload.description,
+            type: createPayload.type,
+            gender,
+            facilities: createPayload.facilities,
+            foodCharge: createPayload.foodCharge,
+            foodIncluded: createPayload.foodIncluded,
+            electricityCharge: createPayload.electricityCharge,
+            electricityIncluded: createPayload.electricityIncluded,
+            maintenanceCharge: createPayload.maintenanceCharge,
+            maintenanceIncluded: createPayload.maintenanceIncluded,
+            otherMonthlyCharge: createPayload.otherMonthlyCharge,
+            otherChargeLabel: createPayload.otherChargeLabel,
+          })
+        : await addProperty(createPayload);
       if (res.ok) {
         router.push("/owner/properties");
       } else {
@@ -437,6 +508,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
               placeholder="Describe the neighborhood, food style, quiet hours, and distance to main bus stops or colleges."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              hint={`${description.trim().length} characters (minimum ${MIN_PROPERTY_DESCRIPTION_LENGTH})`}
               required
             />
           </div>
@@ -460,11 +532,11 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
                   </option>
                 ))}
               </Select>
-              <Input label="Pincode" value={pincode} onChange={(e) => setPincode(e.target.value)} required />
+              <Input label="Pincode" inputMode="numeric" maxLength={6} value={pincode} onChange={(e) => setPincode(e.target.value)} required />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Latitude" value={lat} onChange={(e) => setLat(e.target.value)} hint="Auto-filled from locality" />
-              <Input label="Longitude" value={lng} onChange={(e) => setLng(e.target.value)} hint="Editable pin position" />
+              <Input label="Latitude" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} hint="Auto-filled from locality" />
+              <Input label="Longitude" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} hint="Editable pin position" />
             </div>
             <p className="flex items-start gap-2 rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">
               <MapPin className="h-4 w-4 shrink-0 text-primary mt-0.5" />
@@ -728,7 +800,8 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                {facilities.length} facilities selected · {images.length} photos attached
+                {facilities.length} {facilities.length === 1 ? "facility" : "facilities"} selected ·{" "}
+                {images.length} {images.length === 1 ? "photo" : "photos"} attached
               </p>
             </div>
           </div>

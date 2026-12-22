@@ -23,6 +23,7 @@ import {
   isSupabaseConfigured,
 } from "@/utils/supabase/client";
 import { getRoleFromSupabaseUser } from "@/utils/supabase/auth-helpers";
+import type { CreatePropertyInput } from "@/lib/validation";
 
 export interface ToastItem {
   id: string;
@@ -119,10 +120,7 @@ interface MarketplaceContextValue {
 
   // Owner management
   addProperty: (
-    property: Omit<
-      Property,
-      "id" | "slug" | "createdAt" | "viewsCount" | "enquiriesCount" | "rating" | "reviewsCount" | "reviews" | "dataSource"
-    >
+    property: CreatePropertyInput
   ) => Promise<{ ok: boolean; property?: Property; error?: string }>;
   updateProperty: (id: string, updates: Partial<Property>) => Promise<ApiResult>;
   updateAvailability: (id: string, availableBeds: number) => Promise<ApiResult>;
@@ -814,10 +812,19 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        const data = (await res.json().catch(() => ({}))) as Property & { error?: string };
+        const data = (await res.json().catch(() => ({}))) as Property & {
+          error?: string;
+          details?: Record<string, string[] | undefined>;
+        };
         if (!res.ok) {
-          showToast({ title: "Could not publish property", description: data.error, variant: "danger" });
-          return { ok: false, error: data.error ?? "Failed to save property." };
+          const detailMsg = data.details
+            ? Object.values(data.details).flat().find((m): m is string => Boolean(m))
+            : undefined;
+          const message = data.error && data.error !== "Invalid property data."
+            ? data.error
+            : detailMsg ?? data.error ?? "Could not publish property. Please check your entries.";
+          showToast({ title: "Could not publish property", description: message, variant: "danger" });
+          return { ok: false, error: message };
         }
         setProperties((prev) => [data, ...prev]);
         showToast({

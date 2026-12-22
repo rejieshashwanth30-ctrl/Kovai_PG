@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireRole } from "@/lib/auth-server";
-import { propertyCreateSchema } from "@/lib/validation";
+import { getFirstValidationMessage, propertyCreateSchema } from "@/lib/validation";
 import { mapPropertyFromDb, toDbAccommodationType, toDbGender } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -16,8 +16,20 @@ export async function POST(request: Request) {
     const raw = await request.json();
     const parsed = propertyCreateSchema.safeParse(raw);
     if (!parsed.success) {
+      // Safe server-side diagnostics (never logs secrets, cookies, or tokens)
+      console.warn("POST /api/properties validation failed", {
+        ownerId: auth.ctx.user.id,
+        issues: parsed.error.issues.map((i) => ({
+          path: i.path.join("."),
+          code: i.code,
+          message: i.message,
+        })),
+      });
       return NextResponse.json(
-        { error: "Invalid property data.", details: parsed.error.flatten().fieldErrors },
+        {
+          error: getFirstValidationMessage(parsed.error, "Invalid property data."),
+          details: parsed.error.flatten().fieldErrors,
+        },
         { status: 400 }
       );
     }
@@ -135,7 +147,7 @@ export async function POST(request: Request) {
 
     await prisma.notification.create({
       data: {
-        id: `notif-admin-prop-${Date.now()}`,
+        id: `notif-admin-prop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: "admin",
         kind: "verification",
         title: "New property submitted for verification",
@@ -147,7 +159,21 @@ export async function POST(request: Request) {
 
     return NextResponse.json(mapPropertyFromDb(created), { status: 201 });
   } catch (err) {
-    console.error("POST /api/properties failed:", err);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    const isUniqueConflict =
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: unknown }).code === "P2002";
+    if (isUniqueConflict) {
+      return NextResponse.json(
+        { error: "A similar property listing already exists. Please try again." },
+        { status: 409 }
+      );
+    }
+    console.error("POST /api/properties failed:", err instanceof Error ? err.name : "ERROR");
+    return NextResponse.json(
+      { error: "Could not create property. Please try again." },
+      { status: 500 }
+    );
   }
 }

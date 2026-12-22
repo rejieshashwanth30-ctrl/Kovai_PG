@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getAuthenticatedContext, requireRole } from "@/lib/auth-server";
-import { propertyPatchSchema } from "@/lib/validation";
+import { getFirstValidationMessage, propertyPatchSchema } from "@/lib/validation";
 import { mapPropertyFromDb, toDbAccommodationType, toDbGender } from "@/lib/prisma-mappers";
 
 type Params = Promise<{ id: string }>;
@@ -53,8 +53,19 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
     const raw = await request.json();
     const parsed = propertyPatchSchema.safeParse(raw);
     if (!parsed.success) {
+      console.warn("PATCH /api/properties/[id] validation failed", {
+        userId: auth.ctx.user.id,
+        issues: parsed.error.issues.map((i) => ({
+          path: i.path.join("."),
+          code: i.code,
+          message: i.message,
+        })),
+      });
       return NextResponse.json(
-        { error: "Invalid update payload.", details: parsed.error.flatten().fieldErrors },
+        {
+          error: getFirstValidationMessage(parsed.error, "Invalid update payload."),
+          details: parsed.error.flatten().fieldErrors,
+        },
         { status: 400 }
       );
     }
