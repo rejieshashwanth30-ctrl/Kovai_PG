@@ -1,17 +1,23 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import { StudentShell } from "@/components/student/student-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
+import { isSafeInternalHref } from "@/lib/notifications";
 import { cn, formatRelativeTime } from "@/lib/utils";
 
 export default function StudentNotificationsPage() {
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useMarketplace();
+  const router = useRouter();
+  const {
+    notifications,
+    unreadNotificationCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+  } = useMarketplace();
   const list = notifications.filter((n) => n.role === "student");
-  const unread = list.filter((n) => !n.read).length;
 
   return (
     <StudentShell>
@@ -23,9 +29,13 @@ export default function StudentNotificationsPage() {
               Updates on your enquiries and saved Coimbatore PGs.
             </p>
           </div>
-          {unread > 0 && (
-            <Button variant="outline" size="sm" onClick={() => markAllNotificationsRead("student")}>
-              Mark all read ({unread})
+          {unreadNotificationCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void markAllNotificationsRead("student")}
+            >
+              Mark all read ({unreadNotificationCount})
             </Button>
           )}
         </header>
@@ -39,30 +49,38 @@ export default function StudentNotificationsPage() {
         ) : (
           <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
             {list.map((item) => (
-              <div
+              <button
                 key={item.id}
-                onClick={() => markNotificationRead(item.id)}
+                type="button"
+                onClick={async () => {
+                  if (!item.read) await markNotificationRead(item.id);
+                  if (isSafeInternalHref(item.href)) {
+                    router.push(item.href);
+                  }
+                }}
                 className={cn(
-                  "flex items-start justify-between gap-4 p-4 transition-colors",
+                  "flex w-full items-start justify-between gap-4 p-4 text-left transition-colors hover:bg-surface cursor-pointer",
                   item.read ? "bg-background" : "bg-primary-subtle/40"
                 )}
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2">
                     {!item.read && <span className="h-2 w-2 rounded-full bg-primary shrink-0" />}
-                    <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                    <p className={cn("text-sm text-foreground", item.read ? "font-medium" : "font-semibold")}>
+                      {item.title}
+                    </p>
                   </div>
                   <p className="text-xs text-secondary-text">{item.description}</p>
-                  {item.href && (
-                    <Link href={item.href} className="inline-block pt-1 text-xs font-semibold text-primary hover:underline">
-                      View details
-                    </Link>
+                  {isSafeInternalHref(item.href) && (
+                    <span className="inline-block pt-1 text-xs font-semibold text-primary">
+                      View details →
+                    </span>
                   )}
                 </div>
                 <span className="shrink-0 text-[11px] text-muted-foreground">
                   {formatRelativeTime(item.createdAt)}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         )}

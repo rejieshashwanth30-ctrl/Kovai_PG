@@ -128,12 +128,12 @@ export async function POST(request: Request) {
       });
       await tx.notification.create({
         data: {
-          id: `notif-enq-${Date.now()}`,
+          id: `notif-enq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           role: "owner",
           recipientId: property.ownerId,
           kind: "enquiry",
-          title: "New student enquiry received",
-          description: `${student.name} enquired about ${body.roomTypeLabel} at ${property.name}.`,
+          title: "New Enquiry",
+          description: `${student.name} sent a new enquiry for ${property.name} (${body.roomTypeLabel}).`,
           href: "/owner/enquiries",
           read: false,
         },

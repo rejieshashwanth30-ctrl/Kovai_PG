@@ -8,6 +8,8 @@ import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
 import { buttonStyles } from "@/components/ui/button";
 import { BottomNavigation } from "./bottom-navigation";
 import { AdminInstallButton, clearAdminPwaCaches } from "@/components/admin/admin-pwa-manager";
+import { NotificationBell } from "@/components/notifications/notification-bell";
+import { formatBadgeCount } from "@/lib/notifications";
 import { useMarketplace } from "@/context/marketplace-context";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/domain";
@@ -113,6 +115,7 @@ export function DashboardShell({
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col border-r border-border bg-background sticky top-0 h-screen">
         <div className="flex h-16 items-center justify-between gap-3 border-b border-border bg-background px-5">
           <KovaiPGLogo href={logoHref} size="sm" priority />
+          {(role === "owner" || role === "student") && <NotificationBell align="left" />}
         </div>
         <div className="px-5 pt-3 pb-1">
           <span className="inline-flex rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text">
@@ -138,14 +141,14 @@ export function DashboardShell({
                   <span className="shrink-0">{item.icon}</span>
                   <span className="truncate">{item.label}</span>
                 </span>
-                {typeof item.badge === "number" && item.badge > 0 && (
+                {formatBadgeCount(item.badge) && (
                   <span
                     className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none",
-                      active ? "bg-primary text-white" : "bg-muted text-foreground"
+                      "rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
+                      active ? "bg-primary text-white" : "bg-primary-subtle text-primary"
                     )}
                   >
-                    {item.badge}
+                    {formatBadgeCount(item.badge)}
                   </span>
                 )}
               </Link>
@@ -190,7 +193,8 @@ export function DashboardShell({
           )}
           <KovaiPGLogo href={logoHref} size="sm" priority />
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {(role === "owner" || role === "student") && <NotificationBell />}
           {role === "admin" && <AdminInstallButton compact className="h-8 px-2" />}
           <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text shrink-0">
             {portalLabel === "Owner" ? "Owner Dashboard" : portalLabel}
@@ -239,9 +243,9 @@ export function DashboardShell({
                     {item.icon}
                     <span>{item.label}</span>
                   </span>
-                  {typeof item.badge === "number" && item.badge > 0 && (
-                    <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold">
-                      {item.badge}
+                  {formatBadgeCount(item.badge) && (
+                    <span className="rounded bg-primary-subtle text-primary px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">
+                      {formatBadgeCount(item.badge)}
                     </span>
                   )}
                 </Link>

@@ -11,6 +11,8 @@ import {
   LayoutDashboard,
   Building2,
 } from "lucide-react";
+import { useMarketplace } from "@/context/marketplace-context";
+import { formatBadgeCount } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
 interface BottomNavItem {
@@ -36,6 +38,7 @@ const OWNER_ITEMS: BottomNavItem[] = [
 
 export function BottomNavigation({ variant = "student" }: { variant?: "student" | "owner" }) {
   const pathname = usePathname();
+  const { unreadEnquiryCount } = useMarketplace();
   const items = variant === "owner" ? OWNER_ITEMS : STUDENT_ITEMS;
 
   return (
@@ -57,6 +60,9 @@ export function BottomNavigation({ variant = "student" }: { variant?: "student" 
               : item.href === "/owner"
                 ? pathname === "/owner"
                 : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const showEnquiryBadge =
+            item.href === "/owner/enquiries" || item.href === "/student/enquiries";
+          const badgeText = showEnquiryBadge ? formatBadgeCount(unreadEnquiryCount) : null;
           return (
             <li key={item.href}>
               <Link
@@ -66,7 +72,17 @@ export function BottomNavigation({ variant = "student" }: { variant?: "student" 
                   active ? "text-primary" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
+                <span className="relative inline-flex">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  {badgeText && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-white ring-2 ring-background tabular-nums"
+                    >
+                      {badgeText}
+                    </span>
+                  )}
+                </span>
                 <span>{item.label}</span>
               </Link>
             </li>

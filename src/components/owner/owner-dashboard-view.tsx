@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { useMarketplace } from "@/context/marketplace-context";
 import { formatRelativeTime, isAvailabilityStale } from "@/lib/utils";
+import { formatBadgeCount } from "@/lib/notifications";
 import {
   computeListingHealth,
   computePropertyEngagement,
@@ -26,7 +27,7 @@ import {
 } from "@/lib/listing-health";
 
 export function OwnerDashboardView() {
-  const { properties, currentOwner, enquiries } = useMarketplace();
+  const { properties, currentOwner, enquiries, unreadEnquiryCount } = useMarketplace();
   const owner = currentOwner;
   const myProperties = properties.filter((p) => p.ownerId === owner.id);
   const myEnquiries = enquiries.filter((e) => e.ownerId === owner.id);
@@ -61,7 +62,16 @@ export function OwnerDashboardView() {
           <StatCard label="Total Properties" value={myProperties.length} icon={<Building2 className="h-4 w-4" />} tone="primary" />
           <StatCard label="Total Views" value={totalViews.toLocaleString("en-IN")} icon={<Eye className="h-4 w-4" />} />
           <StatCard label="Total Saves" value={totalSaves.toLocaleString("en-IN")} icon={<Heart className="h-4 w-4" />} />
-          <StatCard label="Total Enquiries" value={myEnquiries.length} icon={<MessageSquare className="h-4 w-4" />} />
+          <StatCard
+            label="Total Enquiries"
+            value={myEnquiries.length}
+            subtext={
+              unreadEnquiryCount > 0
+                ? `${formatBadgeCount(unreadEnquiryCount)} unread`
+                : undefined
+            }
+            icon={<MessageSquare className="h-4 w-4" />}
+          />
           <StatCard label="Available Beds" value={totalBedsOpen} icon={<BedDouble className="h-4 w-4" />} tone="success" />
         </section>
 

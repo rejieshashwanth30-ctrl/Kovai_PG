@@ -115,18 +115,22 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
         });
 
         if (existing.availableBeds === 0 && bounded > 0) {
-          const savedRows = await tx.savedProperty.count({ where: { propertyId: id } });
-          if (savedRows > 0) {
-            await tx.notification.create({
-              data: {
-                id: `notif-avail-${Date.now()}`,
-                role: "student",
-                kind: "availability_alert",
+          const savedRows = await tx.savedProperty.findMany({
+            where: { propertyId: id },
+            select: { studentId: true },
+          });
+          if (savedRows.length > 0) {
+            await tx.notification.createMany({
+              data: savedRows.map((row, idx) => ({
+                id: `notif-avail-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+                role: "student" as const,
+                recipientId: row.studentId,
+                kind: "availability_alert" as const,
                 title: "A PG you saved is now available.",
                 description: `${existing.name} in ${existing.area} now has ${bounded} open ${bounded === 1 ? "bed" : "beds"}.`,
                 href: `/property/${id}`,
                 read: false,
-              },
+              })),
             });
           }
         }

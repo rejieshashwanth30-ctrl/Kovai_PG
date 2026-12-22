@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { buttonStyles, Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useMarketplace } from "@/context/marketplace-context";
@@ -87,19 +88,22 @@ export function Header() {
             {session.isAuthenticated ? (
               <>
                 {(isStudent || isOwner) && (
-                  <Link
-                    href={isOwner ? "/saved" : "/student/saved"}
-                    className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-foreground transition-colors"
-                    aria-label={`Saved properties (${savedIds.length})`}
-                    title="Saved PGs"
-                  >
-                    <Heart className="h-4 w-4" aria-hidden="true" />
-                    {savedIds.length > 0 && (
-                      <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-white">
-                        {savedIds.length}
-                      </span>
-                    )}
-                  </Link>
+                  <>
+                    <NotificationBell />
+                    <Link
+                      href={isOwner ? "/saved" : "/student/saved"}
+                      className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-foreground transition-colors"
+                      aria-label={`Saved properties (${savedIds.length})`}
+                      title="Saved PGs"
+                    >
+                      <Heart className="h-4 w-4" aria-hidden="true" />
+                      {savedIds.length > 0 && (
+                        <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-white">
+                          {savedIds.length}
+                        </span>
+                      )}
+                    </Link>
+                  </>
                 )}
 
                 {isAdmin ? (
@@ -168,6 +172,7 @@ export function Header() {
 
           {/* Mobile compact actions */}
           <div className="flex md:hidden items-center gap-1">
+            {(isStudent || isOwner) && <NotificationBell />}
             {isOwner && (
               <Link
                 href="/owner/properties/new"

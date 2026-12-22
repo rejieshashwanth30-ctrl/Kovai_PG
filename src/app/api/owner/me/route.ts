@@ -29,32 +29,37 @@ export async function GET() {
       ? { role: "owner" as const }
       : { role: "owner" as const, recipientId: auth.ctx.user.id };
 
-    const [owner, properties, enquiries, notifications] = await Promise.all([
-      prisma.owner.findUnique({
-        where: { id: auth.ctx.user.id },
-        include: { _count: { select: { properties: true } } },
-      }),
-      prisma.property.findMany({
-        where: ownerFilter,
-        include: {
-          rooms: true,
-          images: true,
-          nearbyColleges: { include: { college: true } },
-          reviews: true,
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.enquiry.findMany({
-        where: ownerFilter,
-        include: { timeline: true },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.notification.findMany({
-        where: notifFilter,
-        orderBy: { createdAt: "desc" },
-        take: 30,
-      }),
-    ]);
+    const unreadWhere = { ...notifFilter, read: false };
+
+    const [owner, properties, enquiries, notifications, unreadCount, unreadEnquiryCount] =
+      await Promise.all([
+        prisma.owner.findUnique({
+          where: { id: auth.ctx.user.id },
+          include: { _count: { select: { properties: true } } },
+        }),
+        prisma.property.findMany({
+          where: ownerFilter,
+          include: {
+            rooms: true,
+            images: true,
+            nearbyColleges: { include: { college: true } },
+            reviews: true,
+          },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.enquiry.findMany({
+          where: ownerFilter,
+          include: { timeline: true },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.notification.findMany({
+          where: notifFilter,
+          orderBy: { createdAt: "desc" },
+          take: 30,
+        }),
+        prisma.notification.count({ where: unreadWhere }),
+        prisma.notification.count({ where: { ...unreadWhere, kind: "enquiry" } }),
+      ]);
 
     return NextResponse.json(
       {
@@ -62,6 +67,8 @@ export async function GET() {
         properties: properties.map(mapPropertyFromDb),
         enquiries: enquiries.map(mapEnquiryFromDb),
         notifications: notifications.map(mapNotificationFromDb),
+        unreadCount,
+        unreadEnquiryCount,
       },
       { headers: { "Cache-Control": "private, no-store" } }
     );

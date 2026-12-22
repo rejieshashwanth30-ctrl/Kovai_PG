@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type {
   AnalyticsEventType,
   Enquiry,
@@ -75,6 +75,8 @@ interface MarketplaceContextValue {
   enquiries: Enquiry[];
   reports: ListingReport[];
   notifications: NotificationItem[];
+  unreadNotificationCount: number;
+  unreadEnquiryCount: number;
   savedIds: string[];
   recentlyViewedIds: string[];
   session: AuthSession;
@@ -115,8 +117,9 @@ interface MarketplaceContextValue {
     reason: string;
     details: string;
   }) => Promise<ApiResult>;
-  markNotificationRead: (id: string) => void;
-  markAllNotificationsRead: (role: UserRole) => void;
+  refreshNotifications: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: (role: UserRole) => Promise<void>;
 
   // Owner management
   addProperty: (
@@ -185,9 +188,13 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [reports, setReports] = useState<ListingReport[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [unreadEnquiryCount, setUnreadEnquiryCount] = useState(0);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([]);
   const [session, setSession] = useState<AuthSession>(EMPTY_SESSION);
+  const activeUserIdRef = useRef("");
+  activeUserIdRef.current = session.isAuthenticated ? session.userId : "";
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [marketplaceLoading, setMarketplaceLoading] = useState(true);
@@ -215,6 +222,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     setEnquiries([]);
     setReports([]);
     setNotifications([]);
+    setUnreadNotificationCount(0);
+    setUnreadEnquiryCount(0);
   }, []);
 
   const loadPublicMarketplace = useCallback(async (isCancelled: () => boolean = () => false) => {
@@ -318,6 +327,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
               properties?: Property[];
               enquiries?: Enquiry[];
               notifications?: NotificationItem[];
+              unreadCount?: number;
+              unreadEnquiryCount?: number;
             };
             if (!own.owner) {
               // Do NOT silently auto-create Owner records client-side
@@ -325,6 +336,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
               setOwnerAccountState("not_provisioned");
               setEnquiries([]);
               setNotifications([]);
+              setUnreadNotificationCount(0);
+              setUnreadEnquiryCount(0);
               return;
             }
             if (own.owner.status === "suspended") {
@@ -332,6 +345,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
               setOwnerAccountState("suspended");
               setEnquiries([]);
               setNotifications([]);
+              setUnreadNotificationCount(0);
+              setUnreadEnquiryCount(0);
               return;
             }
             setCurrentOwner(own.owner);
@@ -344,12 +359,25 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
               });
             }
             setEnquiries(own.enquiries ?? []);
-            setNotifications(own.notifications ?? []);
+            const ownNotifs = own.notifications ?? [];
+            setNotifications(ownNotifs);
+            setUnreadNotificationCount(
+              typeof own.unreadCount === "number"
+                ? own.unreadCount
+                : ownNotifs.filter((n) => !n.read).length
+            );
+            setUnreadEnquiryCount(
+              typeof own.unreadEnquiryCount === "number"
+                ? own.unreadEnquiryCount
+                : ownNotifs.filter((n) => n.kind === "enquiry" && !n.read).length
+            );
           } else if (!isCancelled()) {
             setCurrentOwner(EMPTY_OWNER);
             setOwnerAccountState("error");
             setEnquiries([]);
             setNotifications([]);
+            setUnreadNotificationCount(0);
+            setUnreadEnquiryCount(0);
           }
         } else {
           const fallbackStudent: Student = {
@@ -366,6 +394,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
               enquiries?: Enquiry[];
               savedIds?: string[];
               notifications?: NotificationItem[];
+              unreadCount?: number;
+              unreadEnquiryCount?: number;
             };
             if (stu.student) {
               setCurrentStudent(stu.student);
@@ -384,7 +414,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             }
             setEnquiries(stu.enquiries ?? []);
             setSavedIds(stu.savedIds ?? []);
-            setNotifications(stu.notifications ?? []);
+            const stuNotifs = stu.notifications ?? [];
+            setNotifications(stuNotifs);
+            setUnreadNotificationCount(
+              typeof stu.unreadCount === "number"
+                ? stu.unreadCount
+                : stuNotifs.filter((n) => !n.read).length
+            );
+            setUnreadEnquiryCount(
+              typeof stu.unreadEnquiryCount === "number"
+                ? stu.unreadEnquiryCount
+                : stuNotifs.filter((n) => n.kind === "enquiry" && !n.read).length
+            );
           } else if (!isCancelled()) {
             setCurrentStudent(fallbackStudent);
           }
@@ -458,6 +499,102 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       listener?.data.subscription.unsubscribe();
     };
   }, [clearPrivateState, hydrateAuthenticatedUser, loadPublicMarketplace]);
+
+  const refreshNotifications = useCallback(async () => {
+    if (!session.isAuthenticated) return;
+    const expectedUserId = session.userId;
+    try {
+      const res = await fetch("/api/notifications", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        notifications?: NotificationItem[];
+        unreadCount?: number;
+        unreadEnquiryCount?: number;
+      };
+      // Guard against stale response arriving after account switch or logout
+      if (activeUserIdRef.current !== expectedUserId) return;
+      setNotifications(data.notifications ?? []);
+      if (typeof data.unreadCount === "number") {
+        setUnreadNotificationCount(data.unreadCount);
+      }
+      if (typeof data.unreadEnquiryCount === "number") {
+        setUnreadEnquiryCount(data.unreadEnquiryCount);
+      }
+    } catch {
+      // Non-fatal background sync error
+    }
+  }, [session.isAuthenticated, session.userId]);
+
+  // Single shared visibility-aware live unread sync across all pages (no duplicate subscriptions).
+  // Polls lightweight COUNT(*) endpoint every 15s ONLY while tab is visible, plus on focus/visibility.
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      !session.isAuthenticated ||
+      (session.role !== "student" && session.role !== "owner")
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const expectedUserId = session.userId;
+    let lastTotal: number | null = null;
+    let lastEnq: number | null = null;
+
+    async function checkUnreadSummary() {
+      if (cancelled || document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/notifications/summary", { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          unreadCount?: number;
+          unreadEnquiryCount?: number;
+        };
+        if (cancelled) return;
+        const nextTotal = typeof data.unreadCount === "number" ? data.unreadCount : 0;
+        const nextEnq = typeof data.unreadEnquiryCount === "number" ? data.unreadEnquiryCount : 0;
+
+        const changed =
+          (lastTotal !== null && nextTotal !== lastTotal) ||
+          (lastEnq !== null && nextEnq !== lastEnq);
+        lastTotal = nextTotal;
+        lastEnq = nextEnq;
+
+        if (activeUserIdRef.current !== expectedUserId) return;
+        setUnreadNotificationCount(nextTotal);
+        setUnreadEnquiryCount(nextEnq);
+
+        if (changed) {
+          void refreshNotifications();
+        }
+      } catch {
+        // Ignore transient network hiccups during background sync
+      }
+    }
+
+    const intervalId = window.setInterval(() => {
+      void checkUnreadSummary();
+    }, 15_000);
+
+    const onFocus = () => {
+      void checkUnreadSummary();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void checkUnreadSummary();
+      }
+    };
+
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [session.isAuthenticated, session.role, session.userId, refreshNotifications]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -792,16 +929,80 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     [session.isAuthenticated, showToast]
   );
 
-  const markNotificationRead = useCallback((id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
-  }, []);
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      const target = notifications.find((n) => n.id === id);
+      if (!target || target.read) return;
+
+      // Optimistic update for snappy badge feedback
+      const prevNotifications = notifications;
+      const prevUnread = unreadNotificationCount;
+      const prevUnreadEnq = unreadEnquiryCount;
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+      setUnreadNotificationCount((c) => Math.max(0, c - 1));
+      if (target.kind === "enquiry") {
+        setUnreadEnquiryCount((c) => Math.max(0, c - 1));
+      }
+
+      try {
+        const res = await fetch(`/api/notifications/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+        });
+        if (!res.ok) {
+          setNotifications(prevNotifications);
+          setUnreadNotificationCount(prevUnread);
+          setUnreadEnquiryCount(prevUnreadEnq);
+          return;
+        }
+        const data = (await res.json()) as {
+          unreadCount?: number;
+          unreadEnquiryCount?: number;
+        };
+        if (typeof data.unreadCount === "number") {
+          setUnreadNotificationCount(data.unreadCount);
+        }
+        if (typeof data.unreadEnquiryCount === "number") {
+          setUnreadEnquiryCount(data.unreadEnquiryCount);
+        }
+      } catch {
+        setNotifications(prevNotifications);
+        setUnreadNotificationCount(prevUnread);
+        setUnreadEnquiryCount(prevUnreadEnq);
+      }
+    },
+    [notifications, unreadNotificationCount, unreadEnquiryCount]
+  );
 
   const markAllNotificationsRead = useCallback(
-    (role: UserRole) => {
+    async (role: UserRole) => {
+      const prevNotifications = notifications;
+      const prevUnread = unreadNotificationCount;
+      const prevUnreadEnq = unreadEnquiryCount;
+
       setNotifications((prev) => prev.map((n) => (n.role === role ? { ...n, read: true } : n)));
-      showToast({ title: "All notifications marked read", variant: "default" });
+      setUnreadNotificationCount(0);
+      setUnreadEnquiryCount(0);
+
+      try {
+        const res = await fetch("/api/notifications/mark-all-read", {
+          method: "POST",
+        });
+        if (!res.ok) {
+          setNotifications(prevNotifications);
+          setUnreadNotificationCount(prevUnread);
+          setUnreadEnquiryCount(prevUnreadEnq);
+          showToast({ title: "Could not mark notifications read", variant: "danger" });
+          return;
+        }
+        showToast({ title: "All notifications marked read", variant: "default" });
+      } catch {
+        setNotifications(prevNotifications);
+        setUnreadNotificationCount(prevUnread);
+        setUnreadEnquiryCount(prevUnreadEnq);
+        showToast({ title: "Network error", variant: "danger" });
+      }
     },
-    [showToast]
+    [notifications, unreadNotificationCount, unreadEnquiryCount, showToast]
   );
 
   const addProperty: MarketplaceContextValue["addProperty"] = useCallback(
@@ -1151,6 +1352,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         enquiries,
         reports,
         notifications,
+        unreadNotificationCount,
+        unreadEnquiryCount,
         savedIds,
         recentlyViewedIds,
         session,
@@ -1172,6 +1375,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         submitReview,
         replyToReview,
         submitReport,
+        refreshNotifications,
         markNotificationRead,
         markAllNotificationsRead,
         addProperty,
