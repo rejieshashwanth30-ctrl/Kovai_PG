@@ -26,7 +26,6 @@ import { useMarketplace } from "@/context/marketplace-context";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { LocationSearch } from "@/components/search/location-search";
 import { PropertyCard } from "@/components/property/property-card";
-import { PropertyImage } from "@/components/ui/property-image";
 import { buttonStyles } from "@/components/ui/button";
 
 const PROBLEM_POINTS = [
@@ -124,84 +123,59 @@ export function LandingContent() {
       {/* Hero Section */}
       <section className="border-b border-border bg-background">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
-          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Left Copy & Search */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text">
-                <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-                Find. Compare. Stay. — Coimbatore
-              </div>
-
-              <div className="space-y-4">
-                <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[52px] leading-[1.08]">
-                  Find your perfect PG in Kovai.
-                </h1>
-                <p className="max-w-xl text-base sm:text-lg leading-relaxed text-secondary-text">
-                  Discover PGs, hostels and shared rooms near your college, workplace or preferred area — with rent, facilities, availability and location all in one place.
-                </p>
-              </div>
-
-              {/* Search box + Use my location */}
-              <div className="max-w-xl space-y-3 pt-1">
-                <LocationSearch
-                  label="Where do you want to stay?"
-                  placeholder="Search area, college or locality"
-                  submitLabel="Search PGs"
-                  size="lg"
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={handleUseMyLocation}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
-                  >
-                    <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
-                    Use my location
-                  </button>
-                  {activeProperties.length > 0 && (
-                    <Link href="/explore" className="text-xs font-medium text-muted-foreground hover:text-foreground">
-                      Browse all {activeProperties.length} {activeProperties.length === 1 ? "listing" : "listings"} →
-                    </Link>
-                  )}
-                </div>
-
-                {/* Popular in Kovai quick chips */}
-                <div className="pt-2 space-y-2">
-                  <p className="text-xs font-semibold text-foreground">Popular in Kovai</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {popularLocations.map((loc) => (
-                      <Link
-                        key={loc.id}
-                        href={`/explore?area=${encodeURIComponent(loc.name)}`}
-                        className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground hover:border-primary hover:bg-primary-subtle hover:text-primary transition-colors"
-                      >
-                        {loc.name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
+          <div className="mx-auto max-w-3xl space-y-6 text-center">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text">
+              <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+              Find. Compare. Stay. — Coimbatore
             </div>
 
-            {/* Right Architectural Visual */}
-            <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-border bg-muted shadow-[var(--shadow-card-hover)]">
-                <div className="aspect-[4/3] lg:aspect-[16/13]">
-                  <PropertyImage
-                    src="/images/hero-residence.jpg"
-                    alt="Modern student residence building in Coimbatore in morning daylight"
-                    loading="eager"
-                  />
-                </div>
-                <div className="flex items-center justify-between border-t border-border bg-background px-4 py-3 text-xs">
-                  <div className="flex items-center gap-2 text-foreground font-medium">
-                    <BadgeCheck className="h-4 w-4 text-success" aria-hidden="true" />
-                    Direct owner listings · No brokerage
-                  </div>
-                  <Link href="/explore" className="font-semibold text-primary hover:underline">
-                    Explore
+            <div className="space-y-4">
+              <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[52px] leading-[1.08]">
+                Find your perfect PG in Kovai.
+              </h1>
+              <p className="mx-auto max-w-2xl text-base sm:text-lg leading-relaxed text-secondary-text">
+                Discover PGs, hostels and shared rooms near your college, workplace or preferred area — with rent, facilities, availability and location all in one place.
+              </p>
+            </div>
+
+            {/* Search box + Use my location */}
+            <div className="mx-auto max-w-2xl space-y-3 pt-1 text-left">
+              <LocationSearch
+                label="Where do you want to stay?"
+                placeholder="Search area, college or locality"
+                submitLabel="Search PGs"
+                size="lg"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={handleUseMyLocation}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+                  Use my location
+                </button>
+                {activeProperties.length > 0 && (
+                  <Link href="/explore" className="text-xs font-medium text-muted-foreground hover:text-foreground">
+                    Browse all {activeProperties.length} {activeProperties.length === 1 ? "listing" : "listings"} →
                   </Link>
+                )}
+              </div>
+
+              {/* Popular in Kovai quick chips */}
+              <div className="pt-2 space-y-2 text-center">
+                <p className="text-xs font-semibold text-foreground">Popular in Kovai</p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {popularLocations.map((loc) => (
+                    <Link
+                      key={loc.id}
+                      href={`/explore?area=${encodeURIComponent(loc.name)}`}
+                      className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground hover:border-primary hover:bg-primary-subtle hover:text-primary transition-colors"
+                    >
+                      {loc.name}
+                    </Link>
+                  ))}
                 </div>
               </div>
             </div>
