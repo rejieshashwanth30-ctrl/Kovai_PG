@@ -337,11 +337,11 @@ export function LandingContent() {
       </section>
 
       {/* Platform Features Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-5 sm:mb-8">
           <div className="max-w-xl">
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">Features</p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+            <h2 className="mt-1 text-[22px] sm:text-2xl font-semibold tracking-tight text-foreground">
               Everything you need to find the right stay.
             </h2>
           </div>
@@ -350,16 +350,21 @@ export function LandingContent() {
           </Link>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
           {PLATFORM_FEATURES.map((f) => {
             const Icon = f.icon;
             return (
-              <div key={f.title} className="rounded-xl border border-border bg-card p-5 space-y-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface border border-border text-primary">
+              <div
+                key={f.title}
+                className="flex min-w-0 h-full items-start gap-3.5 rounded-xl border border-border bg-card p-4 sm:p-5"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <h3 className="text-sm font-semibold text-foreground">{f.title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-[15px] font-semibold leading-snug text-foreground">{f.title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
+                </div>
               </div>
             );
           })}
