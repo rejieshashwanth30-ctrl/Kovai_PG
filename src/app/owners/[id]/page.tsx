@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { BottomNavigation } from "@/components/dashboard/bottom-navigation";
 import { PublicOwnerProfileView } from "@/components/owner/public-owner-profile-view";
 
 export const metadata: Metadata = {
@@ -18,10 +19,11 @@ export default async function PublicOwnerProfilePage({
   return (
     <div className="min-h-screen flex flex-col bg-surface">
       <Header />
-      <main className="flex-1">
+      <main className="flex-1 pb-24 md:pb-8">
         <PublicOwnerProfileView ownerId={id} />
       </main>
       <Footer />
+      <BottomNavigation variant="marketplace" />
     </div>
   );
 }

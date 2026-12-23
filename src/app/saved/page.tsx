@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { BottomNavigation } from "@/components/dashboard/bottom-navigation";
 import { PropertyCard } from "@/components/property/property-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buttonStyles } from "@/components/ui/button";
@@ -16,7 +17,7 @@ export default function SavedPropertiesPage() {
   return (
     <div className="min-h-screen flex flex-col bg-surface">
       <Header />
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 pb-24 sm:px-6 md:pb-8 lg:px-8 space-y-6">
         <header className="border-b border-border pb-5">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Saved PGs
@@ -58,6 +59,7 @@ export default function SavedPropertiesPage() {
         )}
       </main>
       <Footer />
+      <BottomNavigation variant="marketplace" />
     </div>
   );
 }

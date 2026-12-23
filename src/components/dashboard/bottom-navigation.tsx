@@ -21,6 +21,14 @@ interface BottomNavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
+const MARKETPLACE_ITEMS: BottomNavItem[] = [
+  { href: "/", label: "Home", icon: Home },
+  { href: "/explore", label: "Explore", icon: Search },
+  { href: "/saved", label: "Saved", icon: Heart },
+  { href: "/enquiries", label: "Enquiries", icon: MessageSquare },
+  { href: "/profile", label: "Profile", icon: User },
+];
+
 const STUDENT_ITEMS: BottomNavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/explore", label: "Explore", icon: Search },
@@ -36,14 +44,53 @@ const OWNER_ITEMS: BottomNavItem[] = [
   { href: "/owner/profile", label: "Profile", icon: User },
 ];
 
-export function BottomNavigation({ variant = "student" }: { variant?: "student" | "owner" }) {
+function isItemActive(href: string, pathname: string): boolean {
+  if (href === "/") return pathname === "/";
+  if (href === "/owner") return pathname === "/owner";
+  if (href === "/saved") {
+    return pathname === "/saved" || pathname.startsWith("/student/saved");
+  }
+  if (href === "/enquiries") {
+    return (
+      pathname === "/enquiries" ||
+      pathname.startsWith("/student/enquiries") ||
+      pathname.startsWith("/owner/enquiries")
+    );
+  }
+  if (href === "/profile") {
+    return (
+      pathname === "/profile" ||
+      pathname.startsWith("/student/profile") ||
+      pathname.startsWith("/owner/profile") ||
+      pathname.startsWith("/owners/")
+    );
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function BottomNavigation({
+  variant = "marketplace",
+}: {
+  variant?: "marketplace" | "student" | "owner";
+}) {
   const pathname = usePathname();
   const { unreadEnquiryCount } = useMarketplace();
-  const items = variant === "owner" ? OWNER_ITEMS : STUDENT_ITEMS;
+  const items =
+    variant === "owner"
+      ? OWNER_ITEMS
+      : variant === "student"
+        ? STUDENT_ITEMS
+        : MARKETPLACE_ITEMS;
 
   return (
     <nav
-      aria-label={variant === "owner" ? "Owner mobile navigation" : "Student mobile navigation"}
+      aria-label={
+        variant === "owner"
+          ? "Owner mobile navigation"
+          : variant === "student"
+            ? "Student mobile navigation"
+            : "Marketplace mobile navigation"
+      }
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-sm md:hidden pb-[env(safe-area-inset-bottom)]"
     >
       <ul
@@ -54,14 +101,11 @@ export function BottomNavigation({ variant = "student" }: { variant?: "student" 
       >
         {items.map((item) => {
           const Icon = item.icon;
-          const active =
-            item.href === "/"
-              ? pathname === "/"
-              : item.href === "/owner"
-                ? pathname === "/owner"
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active = isItemActive(item.href, pathname);
           const showEnquiryBadge =
-            item.href === "/owner/enquiries" || item.href === "/student/enquiries";
+            item.href === "/enquiries" ||
+            item.href === "/owner/enquiries" ||
+            item.href === "/student/enquiries";
           const badgeText = showEnquiryBadge ? formatBadgeCount(unreadEnquiryCount) : null;
           return (
             <li key={item.href}>

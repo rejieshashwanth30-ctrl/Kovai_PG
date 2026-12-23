@@ -28,7 +28,7 @@ export default function ExplorePage() {
           <ExploreClient />
         </Suspense>
       </main>
-      <BottomNavigation variant="student" />
+      <BottomNavigation variant="marketplace" />
     </div>
   );
 }

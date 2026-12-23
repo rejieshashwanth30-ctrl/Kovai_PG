@@ -11,7 +11,7 @@ export default function HomePage() {
         <LandingContent />
       </main>
       <Footer />
-      <BottomNavigation variant="student" />
+      <BottomNavigation variant="marketplace" />
     </div>
   );
 }
