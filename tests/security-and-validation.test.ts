@@ -5,7 +5,7 @@ import { getSiteUrl } from "../src/lib/site-url";
 import { sanitizePostAuthPath } from "../src/lib/auth-errors";
 import { escapeHtml, safeRedirectPath, sanitizeImageUrl } from "../src/lib/security";
 import { bucketAnalyticsEvents } from "../src/lib/analytics-buckets";
-import { getPrismaErrorCode, safeId } from "../src/lib/api-error";
+import { getPrismaErrorCode, handleApiError, safeId } from "../src/lib/api-error";
 
 describe("SEO site URL normalization (AUD-005)", () => {
   it("strips trailing slashes so sitemap URLs never contain double slashes", () => {
@@ -165,6 +165,14 @@ describe("XSS & error helpers (AUD-022)", () => {
     assert.ok(a.startsWith("notif-"));
     assert.equal(getPrismaErrorCode({ code: "P2002" }), "P2002");
     assert.equal(getPrismaErrorCode(new Error("boom")), null);
+  });
+
+  it("maps malformed JSON SyntaxError to 400 with private, no-store header", async () => {
+    const res = handleApiError("TEST", new SyntaxError("Unexpected token"));
+    assert.equal(res.status, 400);
+    assert.equal(res.headers.get("cache-control"), "private, no-store");
+    const body = (await res.json()) as { error?: string };
+    assert.equal(body.error, "Invalid JSON request body.");
   });
 });
 

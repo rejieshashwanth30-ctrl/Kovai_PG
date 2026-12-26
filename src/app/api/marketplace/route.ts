@@ -98,7 +98,17 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         source: "neon-postgresql",
-        properties: dbProperties.map(mapPropertyFromDb),
+        properties: dbProperties.map((p) => ({
+          ...mapPropertyFromDb(p),
+          // Strip internal owner analytics counters from public marketplace responses
+          viewsCount: 0,
+          savesCount: 0,
+          enquiriesCount: 0,
+          contactClicksCount: 0,
+          whatsappClicksCount: 0,
+          phoneClicksCount: 0,
+          directionsClicksCount: 0,
+        })),
         owners: dbOwners.map((o) => {
           const digits = (o.whatsappRef ?? "").replace(/\D/g, "");
           return {

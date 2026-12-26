@@ -33,6 +33,9 @@ export function handleApiError(
   err: unknown,
   fallback = "Something went wrong. Please try again."
 ): NextResponse {
+  if (err instanceof SyntaxError) {
+    return privateJson({ error: "Invalid JSON request body." }, { status: 400 });
+  }
   const code = getPrismaErrorCode(err);
   const errName = err instanceof Error ? err.name : "UNKNOWN_ERROR";
   console.error(`${scope} failed:`, code ? `${errName}:${code}` : errName);
