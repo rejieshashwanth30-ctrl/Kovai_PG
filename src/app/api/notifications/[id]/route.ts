@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireAuth } from "@/lib/auth-server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson } from "@/lib/api-error";
 
 type Params = Promise<{ id: string }>;
 
@@ -19,7 +19,7 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
   try {
     const { id } = await params;
     if (!id || id.length > 120) {
-      return NextResponse.json({ error: "Invalid notification ID." }, { status: 400 });
+      return privateJson({ error: "Invalid notification ID." }, { status: 400 });
     }
 
     const prisma = await getDb();
@@ -29,7 +29,7 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
     const scopeWhere =
       role === "admin"
         ? { id, role: "admin" as const }
-        : { id, role, recipientId: userId };
+        : { id, recipientId: userId };
 
     const updated = await prisma.notification.updateMany({
       where: scopeWhere,
@@ -37,25 +37,21 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
     });
 
     if (updated.count === 0) {
-      return NextResponse.json({ error: "Notification not found." }, { status: 404 });
+      return privateJson({ error: "Notification not found." }, { status: 404 });
     }
 
     const unreadWhere =
       role === "admin"
         ? { role: "admin" as const, read: false }
-        : { role, recipientId: userId, read: false };
+        : { recipientId: userId, read: false };
 
     const [unreadCount, unreadEnquiryCount] = await Promise.all([
       prisma.notification.count({ where: unreadWhere }),
       prisma.notification.count({ where: { ...unreadWhere, kind: "enquiry" } }),
     ]);
 
-    return NextResponse.json(
-      { ok: true, id, unreadCount, unreadEnquiryCount },
-      { headers: { "Cache-Control": "private, no-store" } }
-    );
+    return privateJson({ ok: true, id, unreadCount, unreadEnquiryCount });
   } catch (err) {
-    console.error("PATCH /api/notifications/[id] failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Could not update notification." }, { status: 500 });
+    return handleApiError("PATCH /api/notifications/[id]", err, "Could not update notification.");
   }
 }

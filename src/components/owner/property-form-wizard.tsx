@@ -96,7 +96,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
   const [lng, setLng] = useState(String(existingProperty?.location.coordinates.lng ?? 77.0029));
 
   // Step 3
-  const [rooms, setRooms] = useState<Room[]>(
+  const [rooms, setRooms] = useState<Room[]>(() =>
     existingProperty?.rooms ?? [
       {
         id: `room-${Date.now()}`,

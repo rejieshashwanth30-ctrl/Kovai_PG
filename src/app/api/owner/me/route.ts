@@ -1,7 +1,6 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { requireRole } from "@/lib/auth-server";
+import { requireActiveAccount, requireRole } from "@/lib/auth-server";
 import {
   mapEnquiryFromDb,
   mapNotificationFromDb,
@@ -9,6 +8,7 @@ import {
   mapPropertyFromDb,
 } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson } from "@/lib/api-error";
 
 const ownerProfilePatchSchema = z.object({
   name: z.string().trim().min(2, "Enter your display name.").max(120).optional(),
@@ -27,7 +27,7 @@ export async function GET() {
     const ownerFilter = isAdmin ? {} : { ownerId: auth.ctx.user.id };
     const notifFilter = isAdmin
       ? { role: "owner" as const }
-      : { role: "owner" as const, recipientId: auth.ctx.user.id };
+      : { recipientId: auth.ctx.user.id };
 
     const unreadWhere = { ...notifFilter, read: false };
 
@@ -49,32 +49,28 @@ export async function GET() {
         }),
         prisma.enquiry.findMany({
           where: ownerFilter,
-          include: { timeline: true },
+          include: { timeline: true, student: { select: { phone: true } } },
           orderBy: { createdAt: "desc" },
         }),
         prisma.notification.findMany({
           where: notifFilter,
           orderBy: { createdAt: "desc" },
-          take: 30,
+          take: 40,
         }),
         prisma.notification.count({ where: unreadWhere }),
         prisma.notification.count({ where: { ...unreadWhere, kind: "enquiry" } }),
       ]);
 
-    return NextResponse.json(
-      {
-        owner: owner ? mapOwnerFromDb(owner) : null,
-        properties: properties.map(mapPropertyFromDb),
-        enquiries: enquiries.map(mapEnquiryFromDb),
-        notifications: notifications.map(mapNotificationFromDb),
-        unreadCount,
-        unreadEnquiryCount,
-      },
-      { headers: { "Cache-Control": "private, no-store" } }
-    );
+    return privateJson({
+      owner: owner ? mapOwnerFromDb(owner) : null,
+      properties: properties.map(mapPropertyFromDb),
+      enquiries: enquiries.map(mapEnquiryFromDb),
+      notifications: notifications.map(mapNotificationFromDb),
+      unreadCount,
+      unreadEnquiryCount,
+    });
   } catch (err) {
-    console.error("GET /api/owner/me failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("GET /api/owner/me", err);
   }
 }
 
@@ -86,7 +82,7 @@ export async function PATCH(request: Request) {
   const limited = checkRateLimit(request, "owner:profile:update", 20, 60_000);
   if (limited) return limited;
 
-  const auth = await requireRole(["owner", "admin"]);
+  const auth = await requireActiveAccount(["owner", "admin"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
@@ -95,7 +91,7 @@ export async function PATCH(request: Request) {
     if (!parsed.success) {
       const firstErr =
         Object.values(parsed.error.flatten().fieldErrors).flat()[0] ?? "Invalid profile details.";
-      return NextResponse.json({ error: firstErr }, { status: 400 });
+      return privateJson({ error: firstErr }, { status: 400 });
     }
 
     const prisma = await getDb();
@@ -104,13 +100,13 @@ export async function PATCH(request: Request) {
       select: { id: true, status: true },
     });
     if (!existing) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Your Owner account is not fully provisioned." },
         { status: 403 }
       );
     }
     if (existing.status === "suspended") {
-      return NextResponse.json(
+      return privateJson(
         { error: "This owner account is currently suspended." },
         { status: 403 }
       );
@@ -135,12 +131,8 @@ export async function PATCH(request: Request) {
       include: { _count: { select: { properties: true } } },
     });
 
-    return NextResponse.json(
-      { owner: mapOwnerFromDb(updated) },
-      { headers: { "Cache-Control": "private, no-store" } }
-    );
+    return privateJson({ owner: mapOwnerFromDb(updated) });
   } catch (err) {
-    console.error("PATCH /api/owner/me failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("PATCH /api/owner/me", err);
   }
 }

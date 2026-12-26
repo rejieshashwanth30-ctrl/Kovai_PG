@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { requireAuth } from "@/lib/auth-server";
+import { requireActiveAccount, requireAuth } from "@/lib/auth-server";
 import { studentPreferencesSchema } from "@/lib/validation";
 import { mapStudentFromDb, toDbGender } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson } from "@/lib/api-error";
 
 export async function GET() {
   const auth = await requireAuth();
@@ -12,13 +12,9 @@ export async function GET() {
   try {
     const prisma = await getDb();
     const student = await prisma.student.findUnique({ where: { id: auth.ctx.user.id } });
-    return NextResponse.json(
-      { student: student ? mapStudentFromDb(student) : null },
-      { headers: { "Cache-Control": "private, no-store" } }
-    );
+    return privateJson({ student: student ? mapStudentFromDb(student) : null });
   } catch (err) {
-    console.error("GET /api/student/preferences failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("GET /api/student/preferences", err);
   }
 }
 
@@ -26,14 +22,14 @@ export async function PATCH(request: Request) {
   const limited = checkRateLimit(request, "student:preferences", 20, 60_000);
   if (limited) return limited;
 
-  const auth = await requireAuth();
+  const auth = await requireActiveAccount();
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
     const raw = await request.json();
     const parsed = studentPreferencesSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Invalid preference details.", details: parsed.error.flatten().fieldErrors },
         { status: 400 }
       );
@@ -56,7 +52,7 @@ export async function PATCH(request: Request) {
       } else {
         const col = await prisma.college.findUnique({ where: { id: body.collegeId }, select: { id: true } });
         if (!col) {
-          return NextResponse.json({ error: "Selected college was not found." }, { status: 400 });
+          return privateJson({ error: "Selected college was not found." }, { status: 400 });
         }
         validCollegeId = col.id;
       }
@@ -85,7 +81,7 @@ export async function PATCH(request: Request) {
     if (!existing) {
       const emailConflict = await prisma.student.findUnique({ where: { email }, select: { id: true } });
       if (emailConflict) {
-        return NextResponse.json({ error: "Profile conflict. Please contact support." }, { status: 409 });
+        return privateJson({ error: "Profile conflict. Please contact support." }, { status: 409 });
       }
     }
 
@@ -114,9 +110,8 @@ export async function PATCH(request: Request) {
       },
     });
 
-    return NextResponse.json({ student: mapStudentFromDb(saved) });
+    return privateJson({ student: mapStudentFromDb(saved) });
   } catch (err) {
-    console.error("PATCH /api/student/preferences failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("PATCH /api/student/preferences", err);
   }
 }

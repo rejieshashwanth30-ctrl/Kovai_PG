@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireAuth } from "@/lib/auth-server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson } from "@/lib/api-error";
 
 /**
  * Marks all unread notifications belonging strictly to the authenticated user as read.
@@ -21,19 +21,20 @@ export async function POST(request: Request) {
     const scopeWhere =
       role === "admin"
         ? { role: "admin" as const, read: false }
-        : { role, recipientId: userId, read: false };
+        : { recipientId: userId, read: false };
 
     const result = await prisma.notification.updateMany({
       where: scopeWhere,
       data: { read: true },
     });
 
-    return NextResponse.json(
-      { ok: true, markedCount: result.count, unreadCount: 0, unreadEnquiryCount: 0 },
-      { headers: { "Cache-Control": "private, no-store" } }
-    );
+    return privateJson({
+      ok: true,
+      markedCount: result.count,
+      unreadCount: 0,
+      unreadEnquiryCount: 0,
+    });
   } catch (err) {
-    console.error("POST /api/notifications/mark-all-read failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Could not mark notifications as read." }, { status: 500 });
+    return handleApiError("POST /api/notifications/mark-all-read", err, "Could not mark notifications as read.");
   }
 }

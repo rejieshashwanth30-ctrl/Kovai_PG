@@ -126,7 +126,11 @@ interface MarketplaceContextValue {
     property: CreatePropertyInput
   ) => Promise<{ ok: boolean; property?: Property; error?: string }>;
   updateProperty: (id: string, updates: Partial<Property>) => Promise<ApiResult>;
-  updateAvailability: (id: string, availableBeds: number) => Promise<ApiResult>;
+  updateAvailability: (
+    id: string,
+    availableBeds: number,
+    roomUpdates?: Array<{ roomId: string; availableBeds: number }>
+  ) => Promise<ApiResult>;
   setListingStatus: (id: string, status: ListingStatus) => Promise<ApiResult>;
   updateEnquiryStatus: (id: string, status: EnquiryStatus, note?: string) => Promise<ApiResult>;
   updateOwnerProfile: (ownerId: string, updates: Partial<Owner>) => Promise<ApiResult>;
@@ -134,8 +138,8 @@ interface MarketplaceContextValue {
   // Admin management
   verifyProperty: (id: string, status: VerificationStatus, note?: string) => Promise<ApiResult>;
   deleteProperty: (id: string) => Promise<ApiResult>;
-  setOwnerStatus: (ownerId: string, status: Owner["status"]) => void;
-  setStudentStatus: (studentId: string, status: "active" | "suspended") => void;
+  setOwnerStatus: (ownerId: string, status: Owner["status"]) => Promise<ApiResult>;
+  setStudentStatus: (studentId: string, status: "active" | "suspended") => Promise<ApiResult>;
   updateReportStatus: (id: string, status: ReportStatus) => Promise<ApiResult>;
   addLocation: (loc: Omit<LocationRecord, "id">) => Promise<ApiResult>;
   toggleLocationActive: (id: string) => Promise<ApiResult>;
@@ -166,7 +170,7 @@ const EMPTY_OWNER: Owner = {
   name: "Property Owner",
   email: "",
   maskedPhone: "+91 ••••• ••000",
-  whatsappRef: "",
+  hasWhatsapp: false,
   verified: false,
   memberSince: "",
   responseTimeLabel: "New host",
@@ -194,7 +198,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([]);
   const [session, setSession] = useState<AuthSession>(EMPTY_SESSION);
   const activeUserIdRef = useRef("");
-  activeUserIdRef.current = session.isAuthenticated ? session.userId : "";
+  useEffect(() => {
+    activeUserIdRef.current = session.isAuthenticated ? session.userId : "";
+  }, [session.isAuthenticated, session.userId]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [marketplaceLoading, setMarketplaceLoading] = useState(true);
@@ -1081,13 +1087,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   );
 
   const updateAvailability = useCallback(
-    async (id: string, availableBeds: number): Promise<ApiResult> => {
+    async (
+      id: string,
+      availableBeds: number,
+      roomUpdates?: Array<{ roomId: string; availableBeds: number }>
+    ): Promise<ApiResult> => {
       const clamped = Math.max(0, availableBeds);
+      const body = roomUpdates && roomUpdates.length > 0 ? { roomUpdates } : { availableBeds: clamped };
       try {
         const res = await fetch(`/api/properties/${encodeURIComponent(id)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ availableBeds: clamped }),
+          body: JSON.stringify(body),
         });
         const data = (await res.json().catch(() => ({}))) as Property & { error?: string };
         if (!res.ok) {
@@ -1251,17 +1262,65 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   );
 
   const setOwnerStatus = useCallback(
-    (ownerId: string, status: Owner["status"]) => {
-      setOwners((prev) => prev.map((o) => (o.id === ownerId ? { ...o, status } : o)));
-      showToast({ title: `Owner account ${status}`, variant: status === "suspended" ? "warning" : "success" });
+    async (ownerId: string, status: Owner["status"]): Promise<ApiResult> => {
+      try {
+        const res = await fetch(`/api/admin/owners/${encodeURIComponent(ownerId)}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { owner?: Owner; error?: string };
+        if (!res.ok || !data.owner) {
+          showToast({
+            title: "Could not update owner status",
+            description: data.error ?? "Please try again.",
+            variant: "danger",
+          });
+          return { ok: false, error: data.error ?? "Could not update owner status." };
+        }
+        setOwners((prev) => prev.map((o) => (o.id === ownerId ? { ...o, ...data.owner! } : o)));
+        showToast({
+          title: `Owner account ${status}`,
+          description: status === "suspended" ? "Owner mutations are now blocked." : "Owner access restored.",
+          variant: status === "suspended" ? "warning" : "success",
+        });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", description: "Please try again.", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );
 
   const setStudentStatus = useCallback(
-    (studentId: string, status: "active" | "suspended") => {
-      setStudents((prev) => prev.map((s) => (s.id === studentId ? { ...s, status } : s)));
-      showToast({ title: `Student account ${status}`, variant: status === "suspended" ? "warning" : "success" });
+    async (studentId: string, status: "active" | "suspended"): Promise<ApiResult> => {
+      try {
+        const res = await fetch(`/api/admin/students/${encodeURIComponent(studentId)}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { student?: Student; error?: string };
+        if (!res.ok || !data.student) {
+          showToast({
+            title: "Could not update student status",
+            description: data.error ?? "Please try again.",
+            variant: "danger",
+          });
+          return { ok: false, error: data.error ?? "Could not update student status." };
+        }
+        setStudents((prev) => prev.map((s) => (s.id === studentId ? { ...s, ...data.student! } : s)));
+        showToast({
+          title: `Student account ${status}`,
+          description: status === "suspended" ? "Student mutations are now blocked." : "Student access restored.",
+          variant: status === "suspended" ? "warning" : "success",
+        });
+        return { ok: true };
+      } catch {
+        showToast({ title: "Network error", description: "Please try again.", variant: "danger" });
+        return { ok: false, error: "Network error." };
+      }
     },
     [showToast]
   );

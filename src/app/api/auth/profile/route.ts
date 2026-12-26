@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { requireAuth } from "@/lib/auth-server";
 import { mapOwnerFromDb, mapStudentFromDb } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson } from "@/lib/api-error";
 
 const profileSyncSchema = z
   .object({
@@ -31,18 +31,18 @@ export async function POST(request: Request) {
     if (text) {
       const parsed = profileSyncSchema.safeParse(JSON.parse(text));
       if (!parsed.success) {
-        return NextResponse.json({ error: "Invalid profile details." }, { status: 400 });
+        return privateJson({ error: "Invalid profile details." }, { status: 400 });
       }
       body = parsed.data ?? {};
     }
   } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    return privateJson({ error: "Invalid request body." }, { status: 400 });
   }
 
   const { user, role } = auth.ctx;
   const email = (user.email ?? "").trim().toLowerCase();
   if (!email) {
-    return NextResponse.json({ error: "Authenticated account is missing an email address." }, { status: 400 });
+    return privateJson({ error: "Authenticated account is missing an email address." }, { status: 400 });
   }
 
   const metaName =
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
         include: { _count: { select: { properties: true } } },
       });
       if (!existingById) {
-        return NextResponse.json(
+        return privateJson(
           {
             error: "Your Owner account is not fully provisioned. Please contact Kovai PG administration.",
             code: "OWNER_NOT_PROVISIONED",
@@ -76,27 +76,33 @@ export async function POST(request: Request) {
         );
       }
       if (existingById.status === "suspended") {
-        return NextResponse.json(
+        return privateJson(
           { error: "This owner account is currently suspended. Please contact Kovai PG administration." },
           { status: 403 }
         );
       }
-      return NextResponse.json({ role, owner: mapOwnerFromDb(existingById), created: false });
+      return privateJson({ role, owner: mapOwnerFromDb(existingById), created: false });
     }
 
     if (role === "admin") {
-      return NextResponse.json({ role, admin: { id: user.id, email, name: resolvedName }, created: false });
+      return privateJson({ role, admin: { id: user.id, email, name: resolvedName }, created: false });
     }
 
     // Student profile bootstrap / recovery
     const existingById = await prisma.student.findUnique({ where: { id: user.id } });
     if (existingById) {
-      return NextResponse.json({ role, student: mapStudentFromDb(existingById), created: false });
+      if (existingById.status === "suspended") {
+        return privateJson(
+          { error: "This student account is currently suspended. Please contact Kovai PG administration." },
+          { status: 403 }
+        );
+      }
+      return privateJson({ role, student: mapStudentFromDb(existingById), created: false });
     }
 
     const emailConflict = await prisma.student.findUnique({ where: { email }, select: { id: true } });
     if (emailConflict) {
-      return NextResponse.json(
+      return privateJson(
         { error: "A student profile with this email already exists. Please contact support." },
         { status: 409 }
       );
@@ -127,9 +133,8 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json({ role, student: mapStudentFromDb(created), created: true }, { status: 201 });
+    return privateJson({ role, student: mapStudentFromDb(created), created: true }, { status: 201 });
   } catch (err) {
-    console.error("POST /api/auth/profile failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Could not sync your profile right now." }, { status: 500 });
+    return handleApiError("POST /api/auth/profile", err, "Could not sync your profile right now.");
   }
 }

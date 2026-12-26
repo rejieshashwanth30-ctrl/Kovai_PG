@@ -225,14 +225,17 @@ export function mapOwnerFromDb(o: {
   bio?: string | null;
   area?: string | null;
   maskedPhone: string;
-  whatsappRef: string;
+  whatsappRef?: string;
   verified: boolean;
   memberSince: Date;
   responseTimeLabel: string;
   responseRatePercent: number;
+  enquiryAlerts?: boolean;
+  staleReminders?: boolean;
   status: Owner["status"];
   _count?: { properties: number };
 }): Owner {
+  const digits = (o.whatsappRef ?? "").replace(/\D/g, "");
   return {
     id: o.id,
     name: o.name,
@@ -241,10 +244,13 @@ export function mapOwnerFromDb(o: {
     area: o.area ?? undefined,
     maskedPhone: o.maskedPhone,
     whatsappRef: o.whatsappRef,
+    hasWhatsapp: digits.length >= 10,
     verified: o.verified,
     memberSince: o.memberSince.toISOString().slice(0, 10),
     responseTimeLabel: o.responseTimeLabel,
     responseRatePercent: o.responseRatePercent,
+    enquiryAlerts: o.enquiryAlerts,
+    staleReminders: o.staleReminders,
     propertiesCount: o._count?.properties ?? 0,
     status: o.status,
   };
@@ -306,7 +312,9 @@ export function mapStudentFromDb(s: {
 }
 
 export function mapEnquiryFromDb(
-  e: Prisma.EnquiryGetPayload<{ include: { timeline: true } }>
+  e: Prisma.EnquiryGetPayload<{ include: { timeline: true } }> & {
+    student?: { phone: string | null } | null;
+  }
 ): Enquiry {
   return {
     id: e.id,
@@ -316,6 +324,7 @@ export function mapEnquiryFromDb(
     studentId: e.studentId,
     studentName: e.studentName,
     studentEmail: e.studentEmail,
+    studentPhone: e.student?.phone ?? null,
     ownerId: e.ownerId,
     roomTypeLabel: e.roomTypeLabel,
     budget: e.budget ?? null,

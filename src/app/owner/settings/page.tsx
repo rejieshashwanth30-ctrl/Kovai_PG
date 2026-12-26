@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { OwnerShell } from "@/components/owner/owner-shell";
 import { Button } from "@/components/ui/button";
 import { useMarketplace } from "@/context/marketplace-context";
@@ -9,6 +9,56 @@ export default function OwnerSettingsPage() {
   const { showToast } = useMarketplace();
   const [enquiryAlerts, setEnquiryAlerts] = useState(true);
   const [staleReminders, setStaleReminders] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/owner/settings", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Failed");
+        return (await res.json()) as { enquiryAlerts: boolean; staleReminders: boolean };
+      })
+      .then((data) => {
+        if (active) {
+          setEnquiryAlerts(Boolean(data.enquiryAlerts));
+          setStaleReminders(Boolean(data.staleReminders));
+        }
+      })
+      .catch(() => {
+        if (active) setError("Could not load your notification preferences.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSave() {
+    if (saving) return;
+    setError("");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/owner/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enquiryAlerts, staleReminders }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Could not save preferences.");
+        return;
+      }
+      showToast({ title: "Settings saved", variant: "success" });
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <OwnerShell>
@@ -29,6 +79,7 @@ export default function OwnerSettingsPage() {
             <input
               type="checkbox"
               checked={enquiryAlerts}
+              disabled={loading || saving}
               onChange={(e) => setEnquiryAlerts(e.target.checked)}
               className="mt-1 h-4 w-4 accent-primary"
             />
@@ -41,13 +92,19 @@ export default function OwnerSettingsPage() {
             <input
               type="checkbox"
               checked={staleReminders}
+              disabled={loading || saving}
               onChange={(e) => setStaleReminders(e.target.checked)}
               className="mt-1 h-4 w-4 accent-primary"
             />
           </label>
+          {error && (
+            <p role="alert" className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger">
+              {error}
+            </p>
+          )}
           <div className="pt-2">
-            <Button onClick={() => showToast({ title: "Settings saved", variant: "success" })}>
-              Save preferences
+            <Button loading={saving} disabled={loading || saving} onClick={() => void handleSave()}>
+              {saving ? "Saving..." : "Save preferences"}
             </Button>
           </div>
         </div>

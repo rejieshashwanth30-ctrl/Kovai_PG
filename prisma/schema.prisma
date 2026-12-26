@@ -68,6 +68,12 @@ enum ReportStatus {
   dismissed
 }
 
+enum ContactMessageStatus {
+  new
+  read
+  resolved
+}
+
 enum AnalyticsEventType {
   PROPERTY_VIEW
   PROPERTY_SAVE
@@ -135,6 +141,8 @@ model Owner {
   memberSince         DateTime      @map("member_since") @db.Timestamptz(3)
   responseTimeLabel   String        @map("response_time_label")
   responseRatePercent Int           @default(90) @map("response_rate_percent")
+  enquiryAlerts       Boolean       @default(true) @map("enquiry_alerts")
+  staleReminders      Boolean       @default(true) @map("stale_reminders")
   status              AccountStatus @default(active)
   properties          Property[]
   enquiries           Enquiry[]
@@ -170,6 +178,7 @@ model Student {
   updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   enquiries          Enquiry[]
   savedProperties    SavedProperty[]
+  reviews            Review[]
 
   @@index([collegeId])
   @@index([status])
@@ -297,6 +306,8 @@ model Review {
   id              String    @id
   propertyId      String    @map("property_id")
   property        Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  studentId       String?   @map("student_id")
+  student         Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
   studentName     String    @map("student_name")
   college         String
   rating          Decimal   @db.Decimal(3, 1)
@@ -307,7 +318,9 @@ model Review {
   ownerRepliedAt  DateTime? @map("owner_replied_at") @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  @@unique([propertyId, studentId])
   @@index([propertyId, createdAt])
+  @@index([studentId])
   @@map("reviews")
 }
 
@@ -440,4 +453,27 @@ model Notification {
   @@index([role, read, createdAt])
   @@index([recipientId, createdAt])
   @@map("notifications")
+}
+
+model ContactMessage {
+  id        String               @id
+  name      String
+  email     String
+  topic     String
+  message   String
+  status    ContactMessageStatus @default(new)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("contact_messages")
+}
+
+model PlatformSetting {
+  id                    String   @id @default("default")
+  cityLabel             String   @default("Coimbatore") @map("city_label")
+  staleAvailabilityDays Int      @default(14) @map("stale_availability_days")
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("platform_settings")
 }

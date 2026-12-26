@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { createAdminClient, isSupabaseAdminConfigured } from "@/lib/supabase-admin";
 import { mapAuthError } from "@/lib/auth-errors";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson } from "@/lib/api-error";
 
 const ownerRegisterSchema = z
   .object({
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 
   if (!isSupabaseAdminConfigured()) {
     console.error("Owner signup blocked: SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY not configured.");
-    return NextResponse.json(
+    return privateJson(
       {
         error: "Owner accounts are currently provisioned by Kovai PG administration.",
         code: "OWNER_PROVISIONING_UNAVAILABLE",
@@ -71,11 +71,11 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       const firstErr =
         Object.values(parsed.error.flatten().fieldErrors).flat()[0] ?? "Please check your registration details.";
-      return NextResponse.json({ error: firstErr }, { status: 400 });
+      return privateJson({ error: firstErr }, { status: 400 });
     }
     body = parsed.data;
   } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    return privateJson({ error: "Invalid request body." }, { status: 400 });
   }
 
   const email = body.email.toLowerCase();
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     // Note: Zod strips any client-supplied `role` or `ownerId`; both are ignored.
     const existingOwner = await prisma.owner.findUnique({ where: { email }, select: { id: true } });
     if (existingOwner) {
-      return NextResponse.json(
+      return privateJson(
         { error: "An Owner account with this email already exists. Please sign in instead." },
         { status: 409 }
       );
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
     if (error || !data.user) {
       const isDuplicate =
         error?.message?.toLowerCase().includes("already") || error?.code === "email_exists";
-      return NextResponse.json(
+      return privateJson(
         {
           error: isDuplicate
             ? "An account with this email already exists. Please sign in instead. If this email should be used for an Owner account, contact Kovai PG administration."
@@ -146,20 +146,19 @@ export async function POST(request: Request) {
         "code" in dbErr &&
         (dbErr as { code?: unknown }).code === "P2002";
       if (isUniqueViolation) {
-        return NextResponse.json(
+        return privateJson(
           { error: "An Owner account with this email already exists. Please sign in instead." },
           { status: 409 }
         );
       }
-      return NextResponse.json(
+      return privateJson(
         { error: "Could not finish creating your owner account. Please try again." },
         { status: 500 }
       );
     }
 
-    return NextResponse.json({ ok: true, profileSynced: true }, { status: 201 });
+    return privateJson({ ok: true, profileSynced: true }, { status: 201 });
   } catch (err) {
-    console.error("POST /api/auth/register-owner failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("POST /api/auth/register-owner", err);
   }
 }

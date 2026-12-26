@@ -1,37 +1,46 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { requireAuth } from "@/lib/auth-server";
+import { requireActiveAccount, requireAuth } from "@/lib/auth-server";
 import { mapPropertyFromDb } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getPrismaErrorCode, handleApiError, privateJson } from "@/lib/api-error";
 
 const saveBodySchema = z.object({
   propertyId: z.string().trim().min(1).max(80),
 });
 
-async function ensureStudentRow(prisma: Awaited<ReturnType<typeof getDb>>, user: { id: string; email?: string; user_metadata?: Record<string, unknown> }) {
+async function ensureStudentRow(
+  prisma: Awaited<ReturnType<typeof getDb>>,
+  user: { id: string; email?: string; user_metadata?: Record<string, unknown> }
+): Promise<{ id: string } | { conflict: true } | { suspended: true }> {
   const email = (user.email ?? "").trim().toLowerCase() || `${user.id}@kovaipg.invalid`;
   const name =
-    (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim()) ||
+    (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim().slice(0, 120)) ||
     email.split("@")[0] ||
     "Student";
 
-  const existing = await prisma.student.findUnique({ where: { id: user.id }, select: { id: true } });
-  if (existing) return existing.id;
+  const existing = await prisma.student.findUnique({ where: { id: user.id }, select: { id: true, status: true } });
+  if (existing) {
+    return existing.status === "suspended" ? { suspended: true } : { id: existing.id };
+  }
 
   const emailConflict = await prisma.student.findUnique({ where: { email }, select: { id: true } });
-  if (emailConflict) return null;
+  if (emailConflict) return { conflict: true };
 
-  await prisma.student.create({
-    data: {
-      id: user.id,
-      name,
-      email,
-      requiredFacilities: [],
-      status: "active",
-    },
-  });
-  return user.id;
+  try {
+    await prisma.student.create({
+      data: {
+        id: user.id,
+        name,
+        email,
+        requiredFacilities: [],
+        status: "active",
+      },
+    });
+  } catch (err) {
+    if (getPrismaErrorCode(err) !== "P2002") throw err;
+  }
+  return { id: user.id };
 }
 
 export async function GET() {
@@ -61,16 +70,12 @@ export async function GET() {
         (r.property.listingStatus === "active" || r.property.listingStatus === "full")
     );
 
-    return NextResponse.json(
-      {
-        savedIds: visible.map((r) => r.propertyId),
-        properties: visible.map((r) => mapPropertyFromDb(r.property)),
-      },
-      { headers: { "Cache-Control": "private, no-store" } }
-    );
+    return privateJson({
+      savedIds: visible.map((r) => r.propertyId),
+      properties: visible.map((r) => mapPropertyFromDb(r.property)),
+    });
   } catch (err) {
-    console.error("GET /api/student/saved failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("GET /api/student/saved", err);
   }
 }
 
@@ -78,14 +83,14 @@ export async function POST(request: Request) {
   const limited = checkRateLimit(request, "student:saved:add", 30, 60_000);
   if (limited) return limited;
 
-  const auth = await requireAuth();
+  const auth = await requireActiveAccount();
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
     const raw = await request.json();
     const parsed = saveBodySchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid property ID." }, { status: 400 });
+      return privateJson({ error: "Invalid property ID." }, { status: 400 });
     }
 
     const prisma = await getDb();
@@ -98,42 +103,53 @@ export async function POST(request: Request) {
       property.verificationStatus !== "verified" ||
       (property.listingStatus !== "active" && property.listingStatus !== "full")
     ) {
-      return NextResponse.json({ error: "Property not found." }, { status: 404 });
+      return privateJson({ error: "Property not found." }, { status: 404 });
     }
 
     // NEVER trust studentId from request body
-    const studentId = await ensureStudentRow(prisma, auth.ctx.user);
-    if (!studentId) {
-      return NextResponse.json({ error: "Profile conflict. Please contact support." }, { status: 409 });
+    const studentRes = await ensureStudentRow(prisma, auth.ctx.user);
+    if ("conflict" in studentRes) {
+      return privateJson({ error: "Profile conflict. Please contact support." }, { status: 409 });
+    }
+    if ("suspended" in studentRes) {
+      return privateJson({ error: "This account is currently suspended." }, { status: 403 });
+    }
+    const studentId = studentRes.id;
+
+    let created = false;
+    try {
+      created = await prisma.$transaction(async (tx) => {
+        const existing = await tx.savedProperty.findUnique({
+          where: { studentId_propertyId: { studentId, propertyId: property.id } },
+        });
+        if (existing) return false;
+
+        await tx.savedProperty.create({
+          data: { studentId, propertyId: property.id },
+        });
+        await tx.property.update({
+          where: { id: property.id },
+          data: { savesCount: { increment: 1 } },
+        });
+        await tx.propertyAnalyticsEvent.create({
+          data: { propertyId: property.id, type: "PROPERTY_SAVE" },
+        });
+        return true;
+      });
+    } catch (txErr) {
+      // Safe race handling for concurrent double-save requests
+      if (getPrismaErrorCode(txErr) === "P2002") {
+        created = false;
+      } else {
+        throw txErr;
+      }
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.savedProperty.findUnique({
-        where: { studentId_propertyId: { studentId, propertyId: property.id } },
-      });
-      if (existing) {
-        return { created: false };
-      }
-
-      await tx.savedProperty.create({
-        data: { studentId, propertyId: property.id },
-      });
-      await tx.property.update({
-        where: { id: property.id },
-        data: { savesCount: { increment: 1 } },
-      });
-      await tx.propertyAnalyticsEvent.create({
-        data: { propertyId: property.id, type: "PROPERTY_SAVE" },
-      });
-      return { created: true };
-    });
-
-    return NextResponse.json(
-      { ok: true, propertyId: property.id, saved: true, alreadySaved: !result.created },
-      { status: result.created ? 201 : 200 }
+    return privateJson(
+      { ok: true, propertyId: property.id, saved: true, alreadySaved: !created },
+      { status: created ? 201 : 200 }
     );
   } catch (err) {
-    console.error("POST /api/student/saved failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("POST /api/student/saved", err);
   }
 }

@@ -99,21 +99,24 @@ export async function GET(request: Request) {
       {
         source: "neon-postgresql",
         properties: dbProperties.map(mapPropertyFromDb),
-        owners: dbOwners.map((o) => ({
-          id: o.id,
-          name: o.name,
-          email: "", // Never expose owner email publicly
-          bio: o.bio ?? undefined,
-          area: o.area ?? undefined,
-          maskedPhone: o.maskedPhone,
-          whatsappRef: o.whatsappRef,
-          verified: o.verified,
-          memberSince: o.memberSince.toISOString().slice(0, 10),
-          responseTimeLabel: o.responseTimeLabel,
-          responseRatePercent: o.responseRatePercent,
-          propertiesCount: o._count.properties,
-          status: o.status,
-        })),
+        owners: dbOwners.map((o) => {
+          const digits = (o.whatsappRef ?? "").replace(/\D/g, "");
+          return {
+            id: o.id,
+            name: o.name,
+            email: "", // Never expose owner email publicly
+            bio: o.bio ?? undefined,
+            area: o.area ?? undefined,
+            maskedPhone: o.maskedPhone,
+            hasWhatsapp: digits.length >= 10, // Never expose raw whatsappRef digits publicly
+            verified: o.verified,
+            memberSince: o.memberSince.toISOString().slice(0, 10),
+            responseTimeLabel: o.responseTimeLabel,
+            responseRatePercent: o.responseRatePercent,
+            propertiesCount: o._count.properties,
+            status: o.status,
+          };
+        }),
         locations: dbLocations.map(mapLocationFromDb),
       },
       { headers: { "Cache-Control": "no-store" } }

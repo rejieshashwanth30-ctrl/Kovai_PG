@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireRole } from "@/lib/auth-server";
 import {
@@ -9,6 +8,9 @@ import {
   mapReportFromDb,
   mapStudentFromDb,
 } from "@/lib/prisma-mappers";
+import { handleApiError, privateJson } from "@/lib/api-error";
+
+const OVERVIEW_LIMIT = 200;
 
 export async function GET() {
   const auth = await requireRole(["admin"]);
@@ -16,7 +18,22 @@ export async function GET() {
 
   try {
     const prisma = await getDb();
-    const [properties, owners, students, locations, enquiries, reports] = await Promise.all([
+    const [
+      properties,
+      owners,
+      students,
+      locations,
+      enquiries,
+      reports,
+      totalProperties,
+      totalOwners,
+      totalStudents,
+      totalEnquiries,
+      totalReports,
+      pendingVerifications,
+      openReports,
+      contactMessagesNew,
+    ] = await Promise.all([
       prisma.property.findMany({
         include: {
           rooms: true,
@@ -25,18 +42,42 @@ export async function GET() {
           reviews: true,
         },
         orderBy: { createdAt: "desc" },
+        take: OVERVIEW_LIMIT,
       }),
       prisma.owner.findMany({
         include: { _count: { select: { properties: true } } },
-        orderBy: { memberSince: "asc" },
+        orderBy: { memberSince: "desc" },
+        take: OVERVIEW_LIMIT,
       }),
-      prisma.student.findMany({ orderBy: { joinedAt: "asc" } }),
-      prisma.location.findMany({ orderBy: { name: "asc" } }),
-      prisma.enquiry.findMany({ include: { timeline: true }, orderBy: { createdAt: "desc" } }),
-      prisma.listingReport.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.student.findMany({ orderBy: { joinedAt: "desc" }, take: OVERVIEW_LIMIT }),
+      prisma.location.findMany({ orderBy: { name: "asc" }, take: 200 }),
+      prisma.enquiry.findMany({
+        include: { timeline: true },
+        orderBy: { createdAt: "desc" },
+        take: OVERVIEW_LIMIT,
+      }),
+      prisma.listingReport.findMany({ orderBy: { createdAt: "desc" }, take: OVERVIEW_LIMIT }),
+      prisma.property.count(),
+      prisma.owner.count(),
+      prisma.student.count(),
+      prisma.enquiry.count(),
+      prisma.listingReport.count(),
+      prisma.property.count({ where: { verificationStatus: { in: ["pending", "changes_requested"] } } }),
+      prisma.listingReport.count({ where: { status: { in: ["open", "investigating"] } } }),
+      prisma.contactMessage.count({ where: { status: "new" } }),
     ]);
 
-    return NextResponse.json({
+    return privateJson({
+      counts: {
+        properties: totalProperties,
+        owners: totalOwners,
+        students: totalStudents,
+        enquiries: totalEnquiries,
+        reports: totalReports,
+        pendingVerifications,
+        openReports,
+        contactMessagesNew,
+      },
       properties: properties.map(mapPropertyFromDb),
       owners: owners.map(mapOwnerFromDb),
       students: students.map(mapStudentFromDb),
@@ -45,7 +86,6 @@ export async function GET() {
       reports: reports.map(mapReportFromDb),
     });
   } catch (err) {
-    console.error("GET /api/admin/overview failed:", err);
-    return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
+    return handleApiError("GET /api/admin/overview", err);
   }
 }

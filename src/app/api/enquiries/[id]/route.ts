@@ -1,10 +1,18 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { requireRole } from "@/lib/auth-server";
+import { requireActiveAccount } from "@/lib/auth-server";
 import { enquiryPatchSchema } from "@/lib/validation";
 import { mapEnquiryFromDb } from "@/lib/prisma-mappers";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson, safeId } from "@/lib/api-error";
 
 type Params = Promise<{ id: string }>;
+
+const ALLOWED_TRANSITIONS: Record<string, Set<string>> = {
+  sent: new Set(["sent", "viewed", "contacted", "closed"]),
+  viewed: new Set(["viewed", "contacted", "closed"]),
+  contacted: new Set(["contacted", "closed"]),
+  closed: new Set(["closed"]),
+};
 
 function getStudentEnquiryNotificationCopy(
   status: "sent" | "viewed" | "contacted" | "closed",
@@ -36,7 +44,10 @@ function getStudentEnquiryNotificationCopy(
 }
 
 export async function PATCH(request: Request, { params }: { params: Params }) {
-  const auth = await requireRole(["owner", "admin"]);
+  const limited = checkRateLimit(request, "enquiries:update", 30, 60_000);
+  if (limited) return limited;
+
+  const auth = await requireActiveAccount(["owner", "admin"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
@@ -44,7 +55,7 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
     const raw = await request.json();
     const parsed = enquiryPatchSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid status update." }, { status: 400 });
+      return privateJson({ error: "Invalid status update." }, { status: 400 });
     }
 
     const prisma = await getDb();
@@ -60,12 +71,20 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       },
     });
     if (!existing) {
-      return NextResponse.json({ error: "Enquiry not found." }, { status: 404 });
+      return privateJson({ error: "Enquiry not found." }, { status: 404 });
     }
 
     // Strict IDOR protection: Owner can only update enquiries for their own properties
     if (auth.ctx.role !== "admin" && existing.ownerId !== auth.ctx.user.id) {
-      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      return privateJson({ error: "Forbidden." }, { status: 403 });
+    }
+
+    const allowedNext = ALLOWED_TRANSITIONS[existing.status] ?? new Set();
+    if (!allowedNext.has(parsed.data.status)) {
+      return privateJson(
+        { error: `Cannot move enquiry from '${existing.status}' back to '${parsed.data.status}'.` },
+        { status: 400 }
+      );
     }
 
     const shouldNotifyStudent =
@@ -91,13 +110,13 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
             },
           },
         },
-        include: { timeline: true },
+        include: { timeline: true, student: { select: { phone: true } } },
       });
 
       if (notifCopy) {
         await tx.notification.create({
           data: {
-            id: `notif-stu-enq-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            id: safeId("notif-stu-enq"),
             role: "student",
             recipientId: existing.studentId,
             kind: "enquiry",
@@ -112,9 +131,8 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       return enq;
     });
 
-    return NextResponse.json(mapEnquiryFromDb(updated));
+    return privateJson(mapEnquiryFromDb(updated));
   } catch (err) {
-    console.error("PATCH /api/enquiries/[id] failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("PATCH /api/enquiries/[id]", err);
   }
 }

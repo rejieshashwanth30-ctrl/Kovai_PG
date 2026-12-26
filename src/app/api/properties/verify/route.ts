@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireRole } from "@/lib/auth-server";
 import { propertyVerifySchema } from "@/lib/validation";
 import { mapPropertyFromDb } from "@/lib/prisma-mappers";
+import { handleApiError, privateJson, safeId } from "@/lib/api-error";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function GET() {
   const auth = await requireRole(["admin"]);
@@ -15,25 +16,21 @@ export async function GET() {
       take: 50,
       include: { property: { select: { name: true, area: true } } },
     });
-    return NextResponse.json(
-      {
-        verifications: logs.map((l) => ({
-          id: l.id,
-          propertyId: l.propertyId,
-          propertyName: l.property.name,
-          area: l.property.area,
-          adminId: l.adminId,
-          status: l.status,
-          notes: l.notes,
-          createdAt: l.createdAt.toISOString(),
-          updatedAt: l.updatedAt.toISOString(),
-        })),
-      },
-      { headers: { "Cache-Control": "private, no-store" } }
-    );
+    return privateJson({
+      verifications: logs.map((l) => ({
+        id: l.id,
+        propertyId: l.propertyId,
+        propertyName: l.property.name,
+        area: l.property.area,
+        adminId: l.adminId,
+        status: l.status,
+        notes: l.notes,
+        createdAt: l.createdAt.toISOString(),
+        updatedAt: l.updatedAt.toISOString(),
+      })),
+    });
   } catch (err) {
-    console.error("GET /api/properties/verify failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("GET /api/properties/verify", err);
   }
 }
 
@@ -42,6 +39,9 @@ export async function GET() {
  * Owners cannot verify their own listings.
  */
 export async function POST(request: Request) {
+  const limited = checkRateLimit(request, "properties:verify", 30, 60_000);
+  if (limited) return limited;
+
   const auth = await requireRole(["admin"]);
   if (auth.errorResponse) return auth.errorResponse;
 
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     const raw = await request.json();
     const parsed = propertyVerifySchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Invalid verification request.", details: parsed.error.flatten().fieldErrors },
         { status: 400 }
       );
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     const prisma = await getDb();
     const existing = await prisma.property.findUnique({ where: { id: parsed.data.propertyId } });
     if (!existing) {
-      return NextResponse.json({ error: "Property not found." }, { status: 404 });
+      return privateJson({ error: "Property not found." }, { status: 404 });
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
 
       await tx.propertyVerification.create({
         data: {
-          id: `ver-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: safeId("ver"),
           propertyId: existing.id,
           adminId: auth.ctx.user.id,
           status: parsed.data.status,
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
 
       await tx.notification.create({
         data: {
-          id: `notif-ver-${Date.now()}`,
+          id: safeId("notif-ver"),
           role: "owner",
           recipientId: existing.ownerId,
           kind: "verification",
@@ -107,12 +107,8 @@ export async function POST(request: Request) {
       return prop;
     });
 
-    return NextResponse.json(
-      { property: mapPropertyFromDb(updated) },
-      { headers: { "Cache-Control": "private, no-store" } }
-    );
+    return privateJson({ property: mapPropertyFromDb(updated) });
   } catch (err) {
-    console.error("POST /api/properties/verify failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("POST /api/properties/verify", err);
   }
 }

@@ -1,0 +1,192 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { isAllowedPropertyImageUrl, propertyCreateSchema, propertyPatchSchema } from "../src/lib/validation";
+import { getSiteUrl } from "../src/lib/site-url";
+import { sanitizePostAuthPath } from "../src/lib/auth-errors";
+import { escapeHtml, safeRedirectPath, sanitizeImageUrl } from "../src/lib/security";
+import { bucketAnalyticsEvents } from "../src/lib/analytics-buckets";
+import { getPrismaErrorCode, safeId } from "../src/lib/api-error";
+
+describe("SEO site URL normalization (AUD-005)", () => {
+  it("strips trailing slashes so sitemap URLs never contain double slashes", () => {
+    const prev = process.env.NEXT_PUBLIC_SITE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SITE_URL = "https://kovaipg.vercel.app///";
+      assert.equal(getSiteUrl(), "https://kovaipg.vercel.app");
+      assert.equal(`${getSiteUrl()}/explore`, "https://kovaipg.vercel.app/explore");
+
+      process.env.NEXT_PUBLIC_SITE_URL = "https://kovaipg.in/";
+      assert.equal(getSiteUrl(), "https://kovaipg.in");
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+      else process.env.NEXT_PUBLIC_SITE_URL = prev;
+    }
+  });
+});
+
+describe("Property image URL restriction (AUD-015)", () => {
+  it("allows Supabase property-images bucket URLs and relative paths", () => {
+    const prev = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = "https://zbtbbqzjqcdjdqmthxql.supabase.co";
+      assert.equal(
+        isAllowedPropertyImageUrl(
+          "https://zbtbbqzjqcdjdqmthxql.supabase.co/storage/v1/object/public/property-images/owner-1/abc.webp"
+        ),
+        true
+      );
+      assert.equal(isAllowedPropertyImageUrl("/brand/kovaipg-logo.png"), true);
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      else process.env.NEXT_PUBLIC_SUPABASE_URL = prev;
+    }
+  });
+
+  it("rejects javascript:, data:, http://, protocol-relative, and arbitrary external hosts", () => {
+    const prev = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = "https://zbtbbqzjqcdjdqmthxql.supabase.co";
+      assert.equal(isAllowedPropertyImageUrl("javascript:alert(1)"), false);
+      assert.equal(isAllowedPropertyImageUrl("data:image/png;base64,abc"), false);
+      assert.equal(isAllowedPropertyImageUrl("http://zbtbbqzjqcdjdqmthxql.supabase.co/storage/v1/object/public/property-images/a.png"), false);
+      assert.equal(isAllowedPropertyImageUrl("//evil.example/a.png"), false);
+      assert.equal(isAllowedPropertyImageUrl("https://evil.example/tracker.png"), false);
+      assert.equal(isAllowedPropertyImageUrl("https://otherproject.supabase.co/storage/v1/object/public/property-images/a.png"), false);
+      assert.equal(isAllowedPropertyImageUrl("https://zbtbbqzjqcdjdqmthxql.supabase.co/storage/v1/object/public/other-bucket/a.png"), false);
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      else process.env.NEXT_PUBLIC_SUPABASE_URL = prev;
+    }
+  });
+});
+
+describe("Property validation & room updates (AUD-011, AUD-015)", () => {
+  it("accepts valid roomUpdates and rejects negative/overflow beds", () => {
+    assert.equal(
+      propertyPatchSchema.safeParse({
+        roomUpdates: [{ roomId: "r-1", availableBeds: 2 }],
+      }).success,
+      true
+    );
+    assert.equal(
+      propertyPatchSchema.safeParse({
+        roomUpdates: [{ roomId: "r-1", availableBeds: -1 }],
+      }).success,
+      false
+    );
+  });
+
+  it("rejects availableBeds > totalBeds on creation and enforces Coimbatore bounds", () => {
+    const base = {
+      name: "Test Hostel",
+      type: "PG",
+      gender: "Boys",
+      description: "Clean accommodation near campus",
+      location: {
+        address: "12 Avinashi Road",
+        area: "Peelamedu",
+        city: "Coimbatore",
+        state: "Tamil Nadu",
+        pincode: "641004",
+        coordinates: { lat: 11.02, lng: 77.0 },
+      },
+      rooms: [
+        {
+          label: "2 Sharing",
+          sharing: 2,
+          monthlyRent: 6500,
+          deposit: 10000,
+          totalBeds: 4,
+          availableBeds: 2,
+          attachedBathroom: true,
+          ac: false,
+        },
+      ],
+      facilities: ["wifi"],
+      images: [],
+    };
+
+    assert.equal(propertyCreateSchema.safeParse(base).success, true);
+    assert.equal(
+      propertyCreateSchema.safeParse({
+        ...base,
+        rooms: [{ ...base.rooms[0], availableBeds: 5 }],
+      }).success,
+      false
+    );
+    assert.equal(
+      propertyCreateSchema.safeParse({
+        ...base,
+        location: { ...base.location, coordinates: { lat: 13.08, lng: 80.27 } },
+      }).success,
+      false
+    );
+    assert.equal(
+      propertyCreateSchema.safeParse({
+        ...base,
+        images: [{ url: "https://tracker.evil/img.png", alt: "Tracker", category: "room" }],
+      }).success,
+      false
+    );
+  });
+});
+
+describe("Auth redirect & RBAC path protection (AUD-024)", () => {
+  it("blocks open redirects, auth bounce loops, and cross-role portal targets", () => {
+    assert.equal(sanitizePostAuthPath("//evil.com", "student"), "/");
+    assert.equal(sanitizePostAuthPath("\\evil", "owner"), "/");
+    assert.equal(sanitizePostAuthPath("/admin/verification", "owner"), "/");
+    assert.equal(sanitizePostAuthPath("/owner/dashboard", "student"), "/");
+    assert.equal(sanitizePostAuthPath("/student/saved", "owner"), "/");
+    assert.equal(sanitizePostAuthPath("/login", "student"), "/");
+    assert.equal(sanitizePostAuthPath("/admin", "admin"), "/admin");
+    assert.equal(sanitizePostAuthPath("/owner/properties/new", "owner"), "/owner/properties/new");
+    assert.equal(sanitizePostAuthPath("/saved", "owner"), "/saved");
+  });
+
+  it("safeRedirectPath rejects external/protocol-relative URLs", () => {
+    assert.equal(safeRedirectPath("https://evil.com", "/"), "/");
+    assert.equal(safeRedirectPath("//evil.com", "/"), "/");
+    assert.equal(safeRedirectPath("/explore?area=Peelamedu", "/"), "/explore?area=Peelamedu");
+  });
+});
+
+describe("XSS & error helpers (AUD-022)", () => {
+  it("escapes HTML and blocks unsafe image URLs in map popups", () => {
+    assert.equal(escapeHtml(`<script>"'&`), "&lt;script&gt;&quot;&#39;&amp;");
+    assert.equal(sanitizeImageUrl("javascript:alert(1)"), "");
+    assert.equal(sanitizeImageUrl("https://example.com/a.jpg"), "https://example.com/a.jpg");
+  });
+
+  it("generates collision-resistant UUID IDs and extracts Prisma codes safely", () => {
+    const a = safeId("notif");
+    const b = safeId("notif");
+    assert.notEqual(a, b);
+    assert.ok(a.startsWith("notif-"));
+    assert.equal(getPrismaErrorCode({ code: "P2002" }), "P2002");
+    assert.equal(getPrismaErrorCode(new Error("boom")), null);
+  });
+});
+
+describe("Analytics bucketing across ranges (AUD-026)", () => {
+  it("does not truncate >14 distinct dates on 30d, 90d, or all", () => {
+    const events: Array<{ type: string; createdAt: Date }> = [];
+    for (let i = 0; i < 20; i++) {
+      const d = new Date(Date.UTC(2026, 10, 1 + i, 12, 0, 0));
+      events.push({ type: "PROPERTY_VIEW", createdAt: d });
+    }
+    const daily = bucketAnalyticsEvents(events, "30d");
+    assert.equal(daily.length, 20);
+
+    const multiMonth = [
+      { type: "PROPERTY_VIEW", createdAt: new Date("2026-01-10T12:00:00Z") },
+      { type: "ENQUIRY_SENT", createdAt: new Date("2026-01-20T12:00:00Z") },
+      { type: "PROPERTY_VIEW", createdAt: new Date("2026-06-15T12:00:00Z") },
+    ];
+    const monthly = bucketAnalyticsEvents(multiMonth, "all");
+    assert.equal(monthly.length, 2);
+    assert.equal(monthly[0].views, 1);
+    assert.equal(monthly[0].enquiries, 1);
+    assert.equal(monthly[1].views, 1);
+  });
+});

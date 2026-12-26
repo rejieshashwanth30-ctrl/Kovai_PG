@@ -39,7 +39,13 @@ export function checkRateLimit(
     const retryAfterSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
     return NextResponse.json(
       { error: "Too many requests. Please wait a moment and try again." },
-      { status: 429, headers: { "Retry-After": String(retryAfterSec) } }
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(retryAfterSec),
+          "Cache-Control": "private, no-store",
+        },
+      }
     );
   }
 

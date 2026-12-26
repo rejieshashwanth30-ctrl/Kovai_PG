@@ -25,7 +25,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Select, Textarea } from "@/components/ui/input";
-import { buildWhatsAppEnquiryUrl, formatINR, formatShortDate } from "@/lib/utils";
+import { formatINR, formatShortDate } from "@/lib/utils";
 import { formatDistance } from "@/lib/distance";
 import { calculateMonthlyCost, getStartingRent } from "@/lib/property-utils";
 import { getGenderDisplayLabel } from "@/components/property/accommodation-badge";
@@ -39,7 +39,6 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
     enquiries,
     session,
     markViewed,
-    trackPropertyEvent,
     submitReport,
     submitReview,
     replyToReview,
@@ -103,12 +102,10 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
     .filter((p) => p.location.area === property.location.area || p.gender === property.gender)
     .slice(0, 3);
 
-  const whatsappUrl = buildWhatsAppEnquiryUrl({
-    whatsappRef: owner?.whatsappRef,
-    propertyName: property.name,
-    roomLabel: primaryRoom?.label,
-    area: property.location.area,
-  });
+  const whatsappHref = session.isAuthenticated
+    ? `/api/contact/owner/${encodeURIComponent(property.id)}?room=${encodeURIComponent(primaryRoom?.label ?? "")}`
+    : `/login?next=${encodeURIComponent(`/property/${property.id}`)}`;
+  const whatsappAvailable = owner?.hasWhatsapp !== false;
 
   async function handleReportSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -588,16 +585,21 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
         >
           I&apos;m Interested
         </Button>
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => trackPropertyEvent(property.id, "WHATSAPP_CLICK")}
-          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
-        >
-          <MessageCircle className="h-4 w-4" />
-          WhatsApp
-        </a>
+        {whatsappAvailable ? (
+          <a
+            href={whatsappHref}
+            target={session.isAuthenticated ? "_blank" : undefined}
+            rel={session.isAuthenticated ? "noopener noreferrer" : undefined}
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
+          >
+            <MessageCircle className="h-4 w-4" />
+            {session.isAuthenticated ? "WhatsApp" : "Sign in"}
+          </a>
+        ) : (
+          <Button size="md" className="flex-1" onClick={() => setEnquiryOpen(true)}>
+            Contact
+          </Button>
+        )}
       </div>
 
       {/* Report Modal */}

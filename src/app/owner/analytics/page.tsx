@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Sparkles, TrendingUp, BarChart3, ShieldCheck } from "lucide-react";
+import { Sparkles, TrendingUp, BarChart3, ShieldCheck } from "lucide-react";
 import { OwnerShell } from "@/components/owner/owner-shell";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TrendChart } from "@/components/dashboard/trend-chart";

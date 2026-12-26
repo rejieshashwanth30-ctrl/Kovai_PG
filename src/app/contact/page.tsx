@@ -14,12 +14,63 @@ export default function ContactPage() {
   const [email, setEmail] = useState("");
   const [topic, setTopic] = useState("Student enquiry support");
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setSent(true);
-    showToast({ title: "Message sent", description: "We'll reply within one business day.", variant: "success" });
+    if (submitting) return;
+    setError("");
+
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    const cleanMessage = message.trim();
+
+    if (cleanName.length < 2) {
+      setError("Please enter your name.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (cleanMessage.length < 10) {
+      setError("Please enter at least 10 characters describing your question.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          topic,
+          message: cleanMessage,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Could not submit your message. Please try again.");
+        return;
+      }
+      setSent(true);
+      setName("");
+      setEmail("");
+      setMessage("");
+      showToast({
+        title: "Message saved",
+        description: "Our Coimbatore team has received your request.",
+        variant: "success",
+      });
+    } catch {
+      setError("Network error. Please check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -51,16 +102,16 @@ export default function ContactPage() {
             {sent ? (
               <div className="rounded-xl border border-success-border bg-success-subtle p-8 text-center space-y-3">
                 <CheckCircle2 className="h-8 w-8 text-success mx-auto" />
-                <h2 className="text-lg font-semibold text-foreground">Thanks for reaching out</h2>
+                <h2 className="text-lg font-semibold text-foreground">Message received</h2>
                 <p className="text-sm text-secondary-text">
-                  Our Coimbatore support team has logged your message and will respond shortly.
+                  Your message has been saved for our Coimbatore support team. We will review it and follow up at your email address.
                 </p>
                 <Button variant="outline" size="sm" onClick={() => setSent(false)}>
                   Send another message
                 </Button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-6 space-y-4">
+              <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-6 space-y-4" noValidate>
                 <Input label="Your name" value={name} onChange={(e) => setName(e.target.value)} required />
                 <Input type="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
                 <Select label="Topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
@@ -70,8 +121,13 @@ export default function ContactPage() {
                   <option>General feedback</option>
                 </Select>
                 <Textarea label="Message" value={message} onChange={(e) => setMessage(e.target.value)} required />
-                <Button type="submit" size="lg" className="w-full">
-                  Send Message
+                {error && (
+                  <p role="alert" className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs font-medium text-danger">
+                    {error}
+                  </p>
+                )}
+                <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={submitting}>
+                  {submitting ? "Sending..." : "Send Message"}
                 </Button>
               </form>
             )}

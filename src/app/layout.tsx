@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const inter = Inter({
@@ -10,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://kovaipg.in"),
+  metadataBase: new URL(getSiteUrl()),
   title: {
     default: "Kovai PG — Find PGs, Hostels & Rooms in Coimbatore",
     template: "%s | Kovai PG",

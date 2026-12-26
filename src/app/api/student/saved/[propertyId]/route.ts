@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { requireAuth } from "@/lib/auth-server";
+import { requireActiveAccount } from "@/lib/auth-server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson } from "@/lib/api-error";
 
 type Params = Promise<{ propertyId: string }>;
 
@@ -9,17 +9,16 @@ export async function DELETE(request: Request, { params }: { params: Params }) {
   const limited = checkRateLimit(request, "student:saved:remove", 30, 60_000);
   if (limited) return limited;
 
-  const auth = await requireAuth();
+  const auth = await requireActiveAccount();
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
     const { propertyId } = await params;
     if (!propertyId || propertyId.length > 80) {
-      return NextResponse.json({ error: "Invalid property ID." }, { status: 400 });
+      return privateJson({ error: "Invalid property ID." }, { status: 400 });
     }
 
     const prisma = await getDb();
-    // Strictly scoped to authenticated user's own shortlist
     const studentId = auth.ctx.user.id;
 
     await prisma.$transaction(async (tx) => {
@@ -44,9 +43,8 @@ export async function DELETE(request: Request, { params }: { params: Params }) {
       }
     });
 
-    return NextResponse.json({ ok: true, propertyId, saved: false });
+    return privateJson({ ok: true, propertyId, saved: false });
   } catch (err) {
-    console.error("DELETE /api/student/saved/[propertyId] failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("DELETE /api/student/saved/[propertyId]", err);
   }
 }

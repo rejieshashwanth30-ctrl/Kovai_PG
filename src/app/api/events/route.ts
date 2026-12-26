@@ -2,24 +2,27 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { eventSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError } from "@/lib/api-error";
 
-// Short-term per-IP+property view deduplication so rapid refreshes don't inflate analytics
-const recentViews = new Map<string, number>();
-const VIEW_DEDUPE_MS = 10 * 60_000;
+// Short-term per-IP+property+type deduplication so rapid refreshes/clicks don't inflate analytics
+const recentEvents = new Map<string, number>();
+const DEDUPE_MS = 10 * 60_000;
+const DEDUPED_TYPES = new Set(["PROPERTY_VIEW", "WHATSAPP_CLICK", "PHONE_CLICK", "DIRECTIONS_CLICK"]);
 
-function shouldCountView(request: Request, propertyId: string): boolean {
+function shouldCountEvent(request: Request, propertyId: string, type: string): boolean {
+  if (!DEDUPED_TYPES.has(type)) return true;
   const forwarded = request.headers.get("x-forwarded-for");
   const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
-  const key = `${ip}:${propertyId}`;
+  const key = `${ip}:${propertyId}:${type}`;
   const now = Date.now();
-  if (recentViews.size > 5000) {
-    for (const [k, exp] of recentViews.entries()) {
-      if (exp <= now) recentViews.delete(k);
+  if (recentEvents.size > 5000) {
+    for (const [k, exp] of recentEvents.entries()) {
+      if (exp <= now) recentEvents.delete(k);
     }
   }
-  const expiresAt = recentViews.get(key);
+  const expiresAt = recentEvents.get(key);
   if (expiresAt && expiresAt > now) return false;
-  recentViews.set(key, now + VIEW_DEDUPE_MS);
+  recentEvents.set(key, now + DEDUPE_MS);
   return true;
 }
 
@@ -35,7 +38,7 @@ export async function POST(request: Request) {
     }
 
     const { propertyId, type } = parsed.data;
-    if (type === "PROPERTY_VIEW" && !shouldCountView(request, propertyId)) {
+    if (!shouldCountEvent(request, propertyId, type)) {
       return NextResponse.json({ ok: true, deduped: true });
     }
 
@@ -72,7 +75,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("POST /api/events failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("POST /api/events", err);
   }
 }

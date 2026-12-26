@@ -15,15 +15,46 @@ function redirectWithCookies(url: URL, source: NextResponse): NextResponse {
 }
 
 export async function updateSession(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  // Protected private route boundaries enforced before rendering
+  const isOwnerPublicAuth = pathname === "/owner/login" || pathname === "/owner/register";
+  const isOwnerPrivate =
+    pathname === "/owner" || (pathname.startsWith("/owner/") && !isOwnerPublicAuth);
+  const isAdminPublicAuth =
+    pathname === "/admin/login" ||
+    pathname === "/admin/manifest.webmanifest" ||
+    pathname === "/admin/sw.js" ||
+    pathname === "/admin/offline.html";
+  const isAdminPrivate =
+    pathname === "/admin" || (pathname.startsWith("/admin/") && !isAdminPublicAuth);
+  const isStudentPrivate =
+    pathname === "/student" ||
+    pathname.startsWith("/student/") ||
+    pathname === "/profile" ||
+    pathname === "/enquiries";
+
+  const isPrivateRoute = isOwnerPrivate || isAdminPrivate || isStudentPrivate;
+
+  // Fail CLOSED for private routes if Supabase auth configuration is missing
+  if (!supabaseUrl || !supabaseKey) {
+    if (isPrivateRoute) {
+      return new NextResponse("Authentication service is temporarily unavailable.", {
+        status: 503,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "private, no-store",
+        },
+      });
+    }
+    return NextResponse.next({ request: { headers: request.headers } });
+  }
+
   let supabaseResponse = NextResponse.next({
     request: {
       headers: request.headers,
     },
   });
-
-  if (!supabaseUrl || !supabaseKey) {
-    return supabaseResponse;
-  }
 
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
     cookies: {
@@ -45,26 +76,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-
-  // Protected private route boundaries enforced before rendering
-  const isOwnerPublicAuth = pathname === "/owner/login" || pathname === "/owner/register";
-  const isOwnerPrivate =
-    pathname === "/owner" || (pathname.startsWith("/owner/") && !isOwnerPublicAuth);
-  const isAdminPublicAuth =
-    pathname === "/admin/login" ||
-    pathname === "/admin/manifest.webmanifest" ||
-    pathname === "/admin/sw.js" ||
-    pathname === "/admin/offline.html";
-  const isAdminPrivate =
-    pathname === "/admin" || (pathname.startsWith("/admin/") && !isAdminPublicAuth);
-  const isStudentPrivate =
-    pathname === "/student" ||
-    pathname.startsWith("/student/") ||
-    pathname === "/profile" ||
-    pathname === "/enquiries";
-
-  if (isOwnerPrivate || isAdminPrivate || isStudentPrivate) {
+  if (isPrivateRoute) {
     if (!user) {
       const loginTarget = isAdminPrivate
         ? "/admin/login"

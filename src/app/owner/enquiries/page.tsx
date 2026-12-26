@@ -11,8 +11,15 @@ import { useMarketplace } from "@/context/marketplace-context";
 import { formatRelativeTime, formatShortDate } from "@/lib/utils";
 import type { EnquiryStatus } from "@/types/domain";
 
+function normalizeStudentPhone(raw: string | null | undefined): string | null {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  if (digits.length === 10) return `91${digits}`;
+  return digits.slice(0, 15);
+}
+
 export default function OwnerEnquiriesPage() {
-  const { currentOwner, enquiries, updateEnquiryStatus, showToast } = useMarketplace();
+  const { currentOwner, enquiries, updateEnquiryStatus } = useMarketplace();
   const [filter, setFilter] = useState<"all" | EnquiryStatus>("all");
   const ownerId = currentOwner.id;
   const all = enquiries.filter((e) => e.ownerId === ownerId);
@@ -49,9 +56,12 @@ export default function OwnerEnquiriesPage() {
         ) : (
           <div className="space-y-4">
             {list.map((enq) => {
-              const waHref = `https://wa.me/?text=${encodeURIComponent(
-                `Hi ${enq.studentName}, thanks for your enquiry on Kovai PG about ${enq.roomTypeLabel} at ${enq.propertyName}.`
-              )}`;
+              const phoneDigits = normalizeStudentPhone(enq.studentPhone);
+              const waHref = phoneDigits
+                ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(
+                    `Hi ${enq.studentName}, thanks for your enquiry on Kovai PG about ${enq.roomTypeLabel} at ${enq.propertyName}.`
+                  )}`
+                : null;
               return (
                 <article key={enq.id} className="rounded-xl border border-border bg-card p-5 space-y-3">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -106,28 +116,40 @@ export default function OwnerEnquiriesPage() {
                     &ldquo;{enq.message}&rdquo;
                   </p>
 
+                  {!phoneDigits && (
+                    <p className="text-[11px] text-muted-foreground">
+                      This student has not added a phone number yet. Use <strong>Mark Contacted</strong> to send an in-app update.
+                    </p>
+                  )}
+
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        showToast({
-                          title: "Call relay triggered",
-                          description: `Masked student callback ready for ${enq.studentName}.`,
-                          variant: "default",
-                        })
-                      }
-                    >
-                      <Phone className="h-3.5 w-3.5" /> Call
-                    </Button>
-                    <a
-                      href={waHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-background px-3 text-xs font-medium hover:bg-surface"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                    </a>
+                    {phoneDigits ? (
+                      <a
+                        href={`tel:+${phoneDigits}`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-background px-3 text-xs font-medium hover:bg-surface"
+                      >
+                        <Phone className="h-3.5 w-3.5" /> Call Student
+                      </a>
+                    ) : null}
+                    {waHref ? (
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-background px-3 text-xs font-medium hover:bg-surface"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> WhatsApp Student
+                      </a>
+                    ) : null}
+                    {enq.status === "sent" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => updateEnquiryStatus(enq.id, "viewed", "Enquiry viewed by owner")}
+                      >
+                        Mark Viewed
+                      </Button>
+                    )}
                     {enq.status !== "contacted" && enq.status !== "closed" && (
                       <Button
                         size="sm"

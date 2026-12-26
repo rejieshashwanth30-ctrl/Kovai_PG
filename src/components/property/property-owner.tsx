@@ -16,7 +16,7 @@ import { useMarketplace } from "@/context/marketplace-context";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { buildWhatsAppEnquiryUrl, formatINR } from "@/lib/utils";
+import { formatINR } from "@/lib/utils";
 import { getStartingRent } from "@/lib/property-utils";
 import { getGenderDisplayLabel } from "@/components/property/accommodation-badge";
 
@@ -61,12 +61,10 @@ export function PropertyOwnerCard({
   const [submitted, setSubmitted] = useState(false);
   const [callOpen, setCallOpen] = useState(false);
 
-  const whatsappUrl = buildWhatsAppEnquiryUrl({
-    whatsappRef: owner?.whatsappRef,
-    propertyName: property.name,
-    roomLabel: selectedRoom,
-    area: property.location.area,
-  });
+  const whatsappHref = session.isAuthenticated
+    ? `/api/contact/owner/${encodeURIComponent(property.id)}?room=${encodeURIComponent(selectedRoom)}`
+    : `/login?next=${encodeURIComponent(`/property/${property.id}`)}`;
+  const whatsappAvailable = owner?.hasWhatsapp !== false;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -188,16 +186,21 @@ export function PropertyOwnerCard({
           </Button>
 
           <div className="grid grid-cols-2 gap-2">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackPropertyEvent(property.id, "WHATSAPP_CLICK")}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-background px-3 text-xs font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
-            >
-              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              WhatsApp Owner
-            </a>
+            {whatsappAvailable ? (
+              <a
+                href={whatsappHref}
+                target={session.isAuthenticated ? "_blank" : undefined}
+                rel={session.isAuthenticated ? "noopener noreferrer" : undefined}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-background px-3 text-xs font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+              >
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                {session.isAuthenticated ? "WhatsApp Owner" : "Sign in to Chat"}
+              </a>
+            ) : (
+              <Button variant="outline" size="md" className="text-xs font-semibold px-3" disabled>
+                No WhatsApp
+              </Button>
+            )}
             <Button variant="outline" size="md" className="text-xs font-semibold px-3" onClick={handleCallOwner}>
               <Phone className="h-3.5 w-3.5" aria-hidden="true" />
               Call Owner
@@ -234,16 +237,21 @@ export function PropertyOwnerCard({
             <Button variant="outline" className="flex-1" onClick={() => setCallOpen(false)}>
               Close
             </Button>
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackPropertyEvent(property.id, "WHATSAPP_CLICK")}
-              className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
-            >
-              <MessageCircle className="h-4 w-4" />
-              WhatsApp Instead
-            </a>
+            {whatsappAvailable ? (
+              <a
+                href={whatsappHref}
+                target={session.isAuthenticated ? "_blank" : undefined}
+                rel={session.isAuthenticated ? "noopener noreferrer" : undefined}
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {session.isAuthenticated ? "WhatsApp Instead" : "Sign in for WhatsApp"}
+              </a>
+            ) : (
+              <Button className="flex-1" onClick={() => { setCallOpen(false); onOpenEnquiry(); }}>
+                Send Enquiry
+              </Button>
+            )}
           </div>
         </div>
       </Modal>

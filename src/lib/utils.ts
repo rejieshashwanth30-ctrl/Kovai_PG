@@ -50,19 +50,6 @@ export function formatShortDate(isoDate: string): string {
   });
 }
 
-export function buildWhatsAppEnquiryUrl(options: {
-  whatsappRef?: string;
-  propertyName: string;
-  roomLabel?: string;
-  area: string;
-}): string {
-  const target = (options.whatsappRef ?? "").replace(/\D/g, "") || "919840000000";
-  const normalizedTarget = target.length === 10 ? `91${target}` : target;
-  const roomPart = options.roomLabel ? `the ${options.roomLabel} room` : "a room";
-  const message = `Hi, I found your property "${options.propertyName}" (${options.area}) on Kovai PG. I am interested in ${roomPart}. Is it currently available?`;
-  return `https://wa.me/${normalizedTarget}?text=${encodeURIComponent(message)}`;
-}
-
 export function maskPhoneNumber(lastDigits = "412"): string {
   return `+91 ••••• ••${lastDigits}`;
 }

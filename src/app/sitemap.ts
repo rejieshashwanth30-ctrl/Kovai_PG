@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
 import { getDb } from "@/lib/db";
+import { getSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://kovaipg.vercel.app";
+  const base = getSiteUrl();
   const staticRoutes: MetadataRoute.Sitemap = [
     "",
     "/explore",

@@ -1,10 +1,30 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { getAuthenticatedContext, requireRole } from "@/lib/auth-server";
+import { getAuthenticatedContext, requireActiveAccount } from "@/lib/auth-server";
 import { getFirstValidationMessage, propertyPatchSchema } from "@/lib/validation";
 import { mapPropertyFromDb, toDbAccommodationType, toDbGender } from "@/lib/prisma-mappers";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson, safeId } from "@/lib/api-error";
+import { createAdminClient, isSupabaseAdminConfigured } from "@/lib/supabase-admin";
+import { createClient as createSupabaseServerClient } from "@/utils/supabase/server";
 
 type Params = Promise<{ id: string }>;
+
+const STORAGE_PUBLIC_MARKER = "/storage/v1/object/public/property-images/";
+
+function extractOwnedStoragePath(url: string, ownerId: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const idx = parsed.pathname.indexOf(STORAGE_PUBLIC_MARKER);
+    if (idx === -1) return null;
+    const rawPath = decodeURIComponent(parsed.pathname.slice(idx + STORAGE_PUBLIC_MARKER.length));
+    // Strictly confine deletion to the owning owner's folder to prevent cross-owner deletion
+    if (!rawPath.startsWith(`${ownerId}/`) || rawPath.includes("..")) return null;
+    return rawPath;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(_request: Request, { params }: { params: Params }) {
   try {
@@ -32,20 +52,22 @@ export async function GET(_request: Request, { params }: { params: Params }) {
       const canInspectUnapproved =
         ctx && (ctx.role === "admin" || ctx.user.id === property.ownerId);
       if (!canInspectUnapproved) {
-        return NextResponse.json({ error: "Property not found." }, { status: 404 });
+        return privateJson({ error: "Property not found." }, { status: 404 });
       }
     }
     return NextResponse.json(mapPropertyFromDb(property), {
       headers: { "Cache-Control": isPubliclyVisible ? "no-store" : "private, no-store" },
     });
   } catch (err) {
-    console.error("GET /api/properties/[id] failed:", err);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("GET /api/properties/[id]", err);
   }
 }
 
 export async function PATCH(request: Request, { params }: { params: Params }) {
-  const auth = await requireRole(["owner", "admin"]);
+  const limited = checkRateLimit(request, "properties:update", 30, 60_000);
+  if (limited) return limited;
+
+  const auth = await requireActiveAccount(["owner", "admin"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
@@ -61,7 +83,7 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
           message: i.message,
         })),
       });
-      return NextResponse.json(
+      return privateJson(
         {
           error: getFirstValidationMessage(parsed.error, "Invalid update payload."),
           details: parsed.error.flatten().fieldErrors,
@@ -72,62 +94,125 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
 
     const body = parsed.data;
     const prisma = await getDb();
-    const existing = await prisma.property.findUnique({ where: { id } });
+    const existing = await prisma.property.findUnique({
+      where: { id },
+      include: { rooms: { orderBy: { id: "asc" } } },
+    });
     if (!existing) {
-      return NextResponse.json({ error: "Property not found." }, { status: 404 });
+      return privateJson({ error: "Property not found." }, { status: 404 });
     }
 
     // Strict IDOR protection: Owner can only modify their OWN property
     const isAdmin = auth.ctx.role === "admin";
     if (!isAdmin && existing.ownerId !== auth.ctx.user.id) {
-      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      return privateJson({ error: "Forbidden." }, { status: 403 });
     }
 
     // Only Admin can verify, reject, request changes, or suspend a listing
     if ((body.verificationStatus !== undefined || body.verificationNote !== undefined) && !isAdmin) {
-      return NextResponse.json({ error: "Only administrators can modify verification status." }, { status: 403 });
+      return privateJson({ error: "Only administrators can modify verification status." }, { status: 403 });
     }
     if (body.listingStatus === "suspended" && !isAdmin) {
-      return NextResponse.json({ error: "Only administrators can suspend listings." }, { status: 403 });
+      return privateJson({ error: "Only administrators can suspend listings." }, { status: 403 });
+    }
+
+    // Validate room-level updates before opening transaction
+    if (body.roomUpdates && body.roomUpdates.length > 0) {
+      const roomMap = new Map(existing.rooms.map((r) => [r.id, r]));
+      for (const upd of body.roomUpdates) {
+        const room = roomMap.get(upd.roomId);
+        if (!room) {
+          return privateJson({ error: "Invalid room specified for this property." }, { status: 400 });
+        }
+        if (upd.availableBeds > room.totalBeds) {
+          return privateJson(
+            { error: `Available beds for ${room.label} cannot exceed total beds (${room.totalBeds}).` },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {
       const data: Record<string, unknown> = {};
+      let availabilityChanged = false;
+      let nextAvailableBeds = existing.availableBeds;
+      let nextTotalBeds = existing.totalBeds;
 
-      if (typeof body.availableBeds === "number") {
-        // Prevent availableBeds exceeding totalBeds
-        const bounded = Math.max(0, Math.min(existing.totalBeds, body.availableBeds));
-        const nextStatus = bounded === 0 ? "full" : bounded <= 2 ? "limited" : "available";
-        data.availableBeds = bounded;
+      if (body.roomUpdates && body.roomUpdates.length > 0) {
+        availabilityChanged = true;
+        const roomOverrides = new Map(body.roomUpdates.map((u) => [u.roomId, u.availableBeds]));
+        let totalSum = 0;
+        let availSum = 0;
+
+        for (const room of existing.rooms) {
+          const newAvail = roomOverrides.has(room.id)
+            ? roomOverrides.get(room.id)!
+            : room.availableBeds;
+          if (roomOverrides.has(room.id)) {
+            await tx.room.update({
+              where: { id: room.id },
+              data: { availableBeds: newAvail },
+            });
+          }
+          totalSum += room.totalBeds;
+          availSum += newAvail;
+        }
+        nextTotalBeds = totalSum;
+        nextAvailableBeds = availSum;
+      } else if (typeof body.availableBeds === "number") {
+        // Keep room-level availability strictly synchronized with property aggregate
+        availabilityChanged = true;
+        const totalFromRooms = existing.rooms.reduce((s, r) => s + r.totalBeds, 0);
+        const bounded = Math.max(0, Math.min(totalFromRooms || existing.totalBeds, body.availableBeds));
+        let remaining = bounded;
+        for (const room of existing.rooms) {
+          const assigned = bounded === 0 ? 0 : Math.min(room.totalBeds, remaining);
+          remaining -= assigned;
+          if (assigned !== room.availableBeds) {
+            await tx.room.update({
+              where: { id: room.id },
+              data: { availableBeds: assigned },
+            });
+          }
+        }
+        nextTotalBeds = totalFromRooms || existing.totalBeds;
+        nextAvailableBeds = existing.rooms.length > 0 ? bounded : bounded;
+      }
+
+      if (availabilityChanged) {
+        const nextStatus = nextAvailableBeds === 0 ? "full" : nextAvailableBeds <= 2 ? "limited" : "available";
+        data.totalBeds = nextTotalBeds;
+        data.availableBeds = nextAvailableBeds;
         data.availabilityStatus = nextStatus;
         data.availabilityUpdatedAt = new Date();
         data.availabilityUpdatedBy = isAdmin ? "admin" : "owner";
-        if (bounded === 0) data.listingStatus = "full";
+        if (nextAvailableBeds === 0) data.listingStatus = "full";
         else if (existing.listingStatus === "full") data.listingStatus = "active";
 
         await tx.availabilityUpdate.create({
           data: {
             propertyId: id,
             previousBeds: existing.availableBeds,
-            newBeds: bounded,
+            newBeds: nextAvailableBeds,
             updatedBy: isAdmin ? "admin" : "owner",
           },
         });
 
-        if (existing.availableBeds === 0 && bounded > 0) {
+        if (existing.availableBeds === 0 && nextAvailableBeds > 0) {
           const savedRows = await tx.savedProperty.findMany({
             where: { propertyId: id },
             select: { studentId: true },
           });
           if (savedRows.length > 0) {
             await tx.notification.createMany({
-              data: savedRows.map((row, idx) => ({
-                id: `notif-avail-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+              data: savedRows.map((row) => ({
+                id: safeId("notif-avail"),
                 role: "student" as const,
                 recipientId: row.studentId,
                 kind: "availability_alert" as const,
                 title: "A PG you saved is now available.",
-                description: `${existing.name} in ${existing.area} now has ${bounded} open ${bounded === 1 ? "bed" : "beds"}.`,
+                description: `${existing.name} in ${existing.area} now has ${nextAvailableBeds} open ${nextAvailableBeds === 1 ? "bed" : "beds"}.`,
                 href: `/property/${id}`,
                 read: false,
               })),
@@ -141,7 +226,7 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
         data.verificationStatus = body.verificationStatus;
         await tx.propertyVerification.create({
           data: {
-            id: `ver-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            id: safeId("ver"),
             propertyId: id,
             adminId: auth.ctx.user.id,
             status: body.verificationStatus,
@@ -165,8 +250,6 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       if (body.otherMonthlyCharge !== undefined) data.otherMonthlyCharge = body.otherMonthlyCharge;
       if (body.otherChargeLabel !== undefined) data.otherChargeLabel = body.otherChargeLabel;
 
-      // Material edits by an Owner on a verified listing MUST return to pending for re-verification.
-      // Non-material availability updates (availableBeds / active|paused|full) keep verification intact.
       const hasMaterialEdit =
         body.name !== undefined ||
         body.description !== undefined ||
@@ -187,7 +270,7 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
         data.verificationNote = null;
         await tx.notification.create({
           data: {
-            id: `notif-admin-reverify-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            id: safeId("notif-admin-reverify"),
             role: "admin",
             kind: "verification",
             title: "Verified listing edited — re-verification needed",
@@ -210,32 +293,68 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       });
     });
 
-    return NextResponse.json(mapPropertyFromDb(updated));
+    return privateJson(mapPropertyFromDb(updated));
   } catch (err) {
-    console.error("PATCH /api/properties/[id] failed:", err);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("PATCH /api/properties/[id]", err);
   }
 }
 
-export async function DELETE(_request: Request, { params }: { params: Params }) {
-  const auth = await requireRole(["owner", "admin"]);
+export async function DELETE(request: Request, { params }: { params: Params }) {
+  const limited = checkRateLimit(request, "properties:delete", 15, 60_000);
+  if (limited) return limited;
+
+  const auth = await requireActiveAccount(["owner", "admin"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
     const { id } = await params;
     const prisma = await getDb();
-    const existing = await prisma.property.findUnique({ where: { id }, select: { ownerId: true } });
+    const existing = await prisma.property.findUnique({
+      where: { id },
+      select: {
+        ownerId: true,
+        images: { select: { url: true } },
+      },
+    });
     if (!existing) {
-      return NextResponse.json({ error: "Property not found." }, { status: 404 });
+      return privateJson({ error: "Property not found." }, { status: 404 });
     }
     if (auth.ctx.role !== "admin" && existing.ownerId !== auth.ctx.user.id) {
-      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      return privateJson({ error: "Forbidden." }, { status: 403 });
     }
 
+    const storagePaths = existing.images
+      .map((img) => extractOwnedStoragePath(img.url, existing.ownerId))
+      .filter((p): p is string => Boolean(p));
+
     await prisma.property.delete({ where: { id } });
-    return NextResponse.json({ ok: true });
+
+    // Best-effort cleanup of corresponding Supabase Storage objects (never fails already-deleted DB record)
+    let storageCleanupWarning = false;
+    if (storagePaths.length > 0) {
+      try {
+        const client =
+          auth.ctx.role === "admin" && isSupabaseAdminConfigured()
+            ? createAdminClient()
+            : await createSupabaseServerClient();
+        const { error: rmError } = await client.storage
+          .from("property-images")
+          .remove(storagePaths);
+        if (rmError) {
+          storageCleanupWarning = true;
+          console.error("DELETE /api/properties/[id] storage cleanup failed:", rmError.name);
+        }
+      } catch (storageErr) {
+        storageCleanupWarning = true;
+        console.error(
+          "DELETE /api/properties/[id] storage cleanup exception:",
+          storageErr instanceof Error ? storageErr.name : "ERROR"
+        );
+      }
+    }
+
+    return privateJson({ ok: true, storageCleanupWarning });
   } catch (err) {
-    console.error("DELETE /api/properties/[id] failed:", err);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("DELETE /api/properties/[id]", err);
   }
 }

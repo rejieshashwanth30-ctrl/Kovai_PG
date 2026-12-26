@@ -3,7 +3,7 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/server";
 
 function getSafeNext(nextParam: string | null): string {
-  if (!nextParam) return "/student/dashboard";
+  if (!nextParam) return "/";
   const trimmed = nextParam.trim();
   if (
     !trimmed.startsWith("/") ||
@@ -11,7 +11,7 @@ function getSafeNext(nextParam: string | null): string {
     trimmed.includes("\\") ||
     /[\u0000-\u001f]/.test(trimmed)
   ) {
-    return "/student/dashboard";
+    return "/";
   }
   return trimmed;
 }

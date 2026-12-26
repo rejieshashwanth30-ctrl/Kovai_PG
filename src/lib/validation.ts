@@ -1,12 +1,37 @@
 import { z } from "zod";
+import { getAllowedStorageOrigin } from "@/lib/site-url";
+
+/**
+ * Allows only relative same-origin paths (not protocol-relative //) or HTTPS URLs
+ * belonging to the project's Supabase Storage property-images bucket.
+ * Blocks javascript:, data:, http://, and arbitrary external tracking URLs.
+ */
+export function isAllowedPropertyImageUrl(val: string): boolean {
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\\")) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return false;
+    const configuredOrigin = getAllowedStorageOrigin();
+    const isSupabasePropertyBucket =
+      parsed.pathname.startsWith("/storage/v1/object/public/property-images/") &&
+      (configuredOrigin ? parsed.origin === configuredOrigin : parsed.hostname.endsWith(".supabase.co"));
+    return isSupabasePropertyBucket;
+  } catch {
+    return false;
+  }
+}
 
 const safeUrlSchema = z
   .string()
   .trim()
   .max(500)
   .refine(
-    (val) => (val.startsWith("/") && !val.startsWith("//")) || val.startsWith("https://"),
-    "Image URL must be a relative path or HTTPS URL."
+    isAllowedPropertyImageUrl,
+    "Image URL must come from Kovai PG property storage."
   );
 
 export const MIN_PROPERTY_NAME_LENGTH = 3;
@@ -150,6 +175,15 @@ export function getFirstValidationMessage(
 
 export const propertyPatchSchema = z.object({
   availableBeds: z.number().int().min(0).max(500).optional(),
+  roomUpdates: z
+    .array(
+      z.object({
+        roomId: z.string().trim().min(1).max(80),
+        availableBeds: z.number().int().min(0).max(500),
+      })
+    )
+    .max(20)
+    .optional(),
   listingStatus: z.enum(["active", "paused", "full", "draft", "suspended"]).optional(),
   verificationStatus: z.enum(["verified", "pending", "changes_requested", "rejected"]).optional(),
   verificationNote: z.string().trim().max(500).optional(),

@@ -7,14 +7,19 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import { Button } from "@/components/ui/button";
+import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/input";
 import { PropertyImage } from "@/components/ui/property-image";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
 
+type QueueTab = "pending" | "changes_requested" | "rejected" | "verified";
+
 export default function AdminVerificationPage() {
   const { properties, owners, verifyProperty } = useMarketplace();
+  const [activeTab, setActiveTab] = useState<QueueTab>("pending");
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [history, setHistory] = useState<
     Array<{ id: string; propertyName: string; area: string; status: string; notes: string | null; createdAt: string }>
   >([]);
@@ -35,7 +40,29 @@ export default function AdminVerificationPage() {
     void loadHistory();
   }, []);
 
-  const queue = properties.filter((p) => p.verificationStatus !== "verified");
+  const counts = {
+    pending: properties.filter((p) => p.verificationStatus === "pending").length,
+    changes_requested: properties.filter((p) => p.verificationStatus === "changes_requested").length,
+    rejected: properties.filter((p) => p.verificationStatus === "rejected").length,
+    verified: properties.filter((p) => p.verificationStatus === "verified").length,
+  };
+
+  const queue = properties.filter((p) => p.verificationStatus === activeTab);
+
+  async function handleAction(
+    propertyId: string,
+    status: "verified" | "changes_requested" | "rejected",
+    note: string
+  ) {
+    if (busyId) return;
+    setBusyId(propertyId);
+    try {
+      const res = await verifyProperty(propertyId, status, note);
+      if (res.ok) await loadHistory();
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <AdminShell>
@@ -49,17 +76,37 @@ export default function AdminVerificationPage() {
           </p>
         </header>
 
+        <Tabs
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { value: "pending", label: "Pending", count: counts.pending },
+            { value: "changes_requested", label: "Changes Requested", count: counts.changes_requested },
+            { value: "rejected", label: "Rejected", count: counts.rejected },
+            { value: "verified", label: "Verified", count: counts.verified },
+          ]}
+        />
+
         {queue.length === 0 ? (
           <EmptyState
             icon={<ShieldCheck className="h-6 w-6 text-success" />}
-            title="Verification queue is clear"
-            description="Every submitted property has been verified."
+            title={
+              activeTab === "pending"
+                ? "Pending queue is clear"
+                : `No ${activeTab.replace("_", " ")} listings`
+            }
+            description={
+              activeTab === "pending"
+                ? "New owner submissions awaiting review will appear here."
+                : "Listings moved to this verification state will appear here."
+            }
           />
         ) : (
           <div className="space-y-5">
             {queue.map((p) => {
               const owner = owners.find((o) => o.id === p.ownerId);
               const note = notes[p.id] ?? p.verificationNote ?? "";
+              const isBusy = busyId === p.id;
               return (
                 <article
                   key={p.id}
@@ -71,7 +118,13 @@ export default function AdminVerificationPage() {
                         <h2 className="text-lg font-semibold text-foreground">{p.name}</h2>
                         <AccommodationBadge gender={p.gender} type={p.type} />
                         <Badge
-                          variant={p.verificationStatus === "rejected" ? "danger" : "warning"}
+                          variant={
+                            p.verificationStatus === "verified"
+                              ? "success"
+                              : p.verificationStatus === "rejected"
+                                ? "danger"
+                                : "warning"
+                          }
                           className="capitalize"
                         >
                           {p.verificationStatus.replace("_", " ")}
@@ -105,44 +158,55 @@ export default function AdminVerificationPage() {
                   />
 
                   <div className="flex flex-wrap gap-2.5 border-t border-border pt-4">
-                    <Button
-                      variant="success"
-                      size="sm"
-                      onClick={async () => {
-                        await verifyProperty(p.id, "verified", note || "Approved by Kovai PG verification team.");
-                        await loadHistory();
-                      }}
-                    >
-                      <BadgeCheck className="h-4 w-4" /> Verify
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={async () => {
-                        await verifyProperty(
-                          p.id,
-                          "changes_requested",
-                          note || "Please upload clearer room and exterior photos matching your address."
-                        );
-                        await loadHistory();
-                      }}
-                    >
-                      <AlertTriangle className="h-4 w-4 text-warning" /> Request Changes
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={async () => {
-                        await verifyProperty(
-                          p.id,
-                          "rejected",
-                          note || "Listing did not meet verification requirements."
-                        );
-                        await loadHistory();
-                      }}
-                    >
-                      <XCircle className="h-4 w-4" /> Reject
-                    </Button>
+                    {p.verificationStatus !== "verified" && (
+                      <Button
+                        variant="success"
+                        size="sm"
+                        loading={isBusy}
+                        disabled={isBusy}
+                        onClick={() =>
+                          void handleAction(
+                            p.id,
+                            "verified",
+                            note || "Approved by Kovai PG verification team."
+                          )
+                        }
+                      >
+                        <BadgeCheck className="h-4 w-4" /> Verify
+                      </Button>
+                    )}
+                    {p.verificationStatus !== "changes_requested" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void handleAction(
+                            p.id,
+                            "changes_requested",
+                            note || "Please upload clearer room and exterior photos matching your address."
+                          )
+                        }
+                      >
+                        <AlertTriangle className="h-4 w-4 text-warning" /> Request Changes
+                      </Button>
+                    )}
+                    {p.verificationStatus !== "rejected" && (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void handleAction(
+                            p.id,
+                            "rejected",
+                            note || "Listing did not meet verification requirements."
+                          )
+                        }
+                      >
+                        <XCircle className="h-4 w-4" /> Reject
+                      </Button>
+                    )}
                   </div>
                 </article>
               );

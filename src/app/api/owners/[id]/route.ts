@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { mapPropertyFromDb } from "@/lib/prisma-mappers";
+import { handleApiError } from "@/lib/api-error";
 
 type Params = Promise<{ id: string }>;
 
@@ -87,10 +88,6 @@ export async function GET(_request: Request, { params }: { params: Params }) {
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
-    console.error("GET /api/owners/[id] failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json(
-      { error: "Owner profile temporarily unavailable." },
-      { status: 500, headers: { "Cache-Control": "no-store" } }
-    );
+    return handleApiError("GET /api/owners/[id]", err, "Owner profile temporarily unavailable.");
   }
 }

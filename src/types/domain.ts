@@ -84,12 +84,16 @@ export interface Owner {
   bio?: string;
   area?: string;
   maskedPhone: string;
-  /** Server-side reference token; raw phone is never rendered in public UI */
-  whatsappRef: string;
+  /** Server-only reference; NEVER returned by public marketplace API */
+  whatsappRef?: string;
+  /** Public boolean indicating WhatsApp contact is configured */
+  hasWhatsapp?: boolean;
   verified: boolean;
   memberSince: string; // ISO date
   responseTimeLabel: string;
   responseRatePercent: number;
+  enquiryAlerts?: boolean;
+  staleReminders?: boolean;
   propertiesCount: number;
   status: "active" | "pending" | "suspended";
 }
@@ -252,6 +256,8 @@ export interface Enquiry {
   studentId: string;
   studentName: string;
   studentEmail: string;
+  /** Shared only with the specific listing owner the student enquired with */
+  studentPhone?: string | null;
   ownerId: string;
   roomTypeLabel: string;
   budget?: number | null;

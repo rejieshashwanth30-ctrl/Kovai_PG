@@ -1,22 +1,21 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { requireRole } from "@/lib/auth-server";
+import { requireActiveAccount } from "@/lib/auth-server";
 import { getFirstValidationMessage, propertyCreateSchema } from "@/lib/validation";
 import { mapPropertyFromDb, toDbAccommodationType, toDbGender } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson, safeId } from "@/lib/api-error";
 
 export async function POST(request: Request) {
   const limited = checkRateLimit(request, "properties:create", 10, 60_000);
   if (limited) return limited;
 
-  const auth = await requireRole(["owner", "admin"]);
+  const auth = await requireActiveAccount(["owner", "admin"]);
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
     const raw = await request.json();
     const parsed = propertyCreateSchema.safeParse(raw);
     if (!parsed.success) {
-      // Safe server-side diagnostics (never logs secrets, cookies, or tokens)
       console.warn("POST /api/properties validation failed", {
         ownerId: auth.ctx.user.id,
         issues: parsed.error.issues.map((i) => ({
@@ -25,7 +24,7 @@ export async function POST(request: Request) {
           message: i.message,
         })),
       });
-      return NextResponse.json(
+      return privateJson(
         {
           error: getFirstValidationMessage(parsed.error, "Invalid property data."),
           details: parsed.error.flatten().fieldErrors,
@@ -37,23 +36,39 @@ export async function POST(request: Request) {
     const body = parsed.data;
     const prisma = await getDb();
 
-    // NEVER trust client-supplied ownerId — derive strictly from verified server session & require provisioned Owner row
+    // NEVER trust client-supplied ownerId — derive strictly from verified server session
     const ownerId = auth.ctx.user.id;
     const ownerRecord = await prisma.owner.findUnique({
       where: { id: ownerId },
       select: { id: true, status: true },
     });
     if (!ownerRecord) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Your Owner account is not fully provisioned. Please contact Kovai PG administration." },
         { status: 403 }
       );
     }
     if (ownerRecord.status === "suspended") {
-      return NextResponse.json(
+      return privateJson(
         { error: "This owner account is currently suspended." },
         { status: 403 }
       );
+    }
+
+    // Validate nearbyColleges IDs exist so invalid IDs return 400 rather than P2003 -> 500
+    const requestedColleges = body.nearbyColleges ?? [];
+    if (requestedColleges.length > 0) {
+      const uniqueIds = Array.from(new Set(requestedColleges.map((nc) => nc.collegeId)));
+      const foundColleges = await prisma.college.findMany({
+        where: { id: { in: uniqueIds } },
+        select: { id: true },
+      });
+      if (foundColleges.length !== uniqueIds.length) {
+        return privateJson(
+          { error: "One or more selected colleges are invalid." },
+          { status: 400 }
+        );
+      }
     }
 
     const loc = await prisma.location.findFirst({
@@ -65,115 +80,105 @@ export async function POST(request: Request) {
     const availabilityStatus =
       availableBeds === 0 ? "full" : availableBeds <= 2 ? "limited" : "available";
 
-    const propId = `prop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    const slug = `${body.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${propId.slice(-5)}`;
+    const propId = safeId("prop");
+    const slugBase = body.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "property";
+    const slug = `${slugBase}-${propId.slice(-8)}`;
 
-    const created = await prisma.property.create({
-      data: {
-        id: propId,
-        slug,
-        name: body.name,
-        type: toDbAccommodationType(body.type),
-        gender: toDbGender(body.genderCategory ?? body.gender ?? "Boys"),
-        description: body.description,
-        highlights: body.highlights ?? [],
-        houseRules: body.houseRules ?? [],
-        noticePeriodDays: body.noticePeriodDays ?? 30,
-        foodCharge: body.foodCharge ?? null,
-        foodIncluded: Boolean(body.foodIncluded),
-        electricityCharge: body.electricityCharge ?? null,
-        electricityIncluded: Boolean(body.electricityIncluded),
-        maintenanceCharge: body.maintenanceCharge ?? null,
-        maintenanceIncluded: Boolean(body.maintenanceIncluded),
-        otherMonthlyCharge: body.otherMonthlyCharge ?? null,
-        otherChargeLabel: body.otherChargeLabel ?? null,
-        address: body.location.address,
-        area: body.location.area,
-        city: body.location.city,
-        state: body.location.state,
-        pincode: body.location.pincode,
-        placeId: body.location.placeId ?? null,
-        lat: body.location.coordinates.lat,
-        lng: body.location.coordinates.lng,
-        locationId: loc?.id ?? null,
-        facilities: body.facilities,
-        totalBeds,
-        availableBeds,
-        availabilityStatus,
-        availabilityUpdatedAt: new Date(),
-        availabilityUpdatedBy: "owner",
-        ownerId,
-        verificationStatus: "pending", // Always pending until ADMIN approves
-        listingStatus: availableBeds === 0 ? "full" : "active",
-        isNew: true,
-        rooms: {
-          create: body.rooms.map((r, i) => ({
-            id: `${propId}-r-${i}`,
-            label: r.label,
-            sharing: r.sharing,
-            monthlyRent: r.monthlyRent,
-            deposit: r.deposit,
-            totalBeds: r.totalBeds,
-            availableBeds: r.availableBeds,
-            attachedBathroom: r.attachedBathroom,
-            ac: r.ac,
-          })),
+    const created = await prisma.$transaction(async (tx) => {
+      const prop = await tx.property.create({
+        data: {
+          id: propId,
+          slug,
+          name: body.name,
+          type: toDbAccommodationType(body.type),
+          gender: toDbGender(body.genderCategory ?? body.gender ?? "Boys"),
+          description: body.description,
+          highlights: body.highlights ?? [],
+          houseRules: body.houseRules ?? [],
+          noticePeriodDays: body.noticePeriodDays ?? 30,
+          foodCharge: body.foodCharge ?? null,
+          foodIncluded: Boolean(body.foodIncluded),
+          electricityCharge: body.electricityCharge ?? null,
+          electricityIncluded: Boolean(body.electricityIncluded),
+          maintenanceCharge: body.maintenanceCharge ?? null,
+          maintenanceIncluded: Boolean(body.maintenanceIncluded),
+          otherMonthlyCharge: body.otherMonthlyCharge ?? null,
+          otherChargeLabel: body.otherChargeLabel ?? null,
+          address: body.location.address,
+          area: body.location.area,
+          city: body.location.city,
+          state: body.location.state,
+          pincode: body.location.pincode,
+          placeId: body.location.placeId ?? null,
+          lat: body.location.coordinates.lat,
+          lng: body.location.coordinates.lng,
+          locationId: loc?.id ?? null,
+          facilities: body.facilities,
+          totalBeds,
+          availableBeds,
+          availabilityStatus,
+          availabilityUpdatedAt: new Date(),
+          availabilityUpdatedBy: "owner",
+          ownerId,
+          verificationStatus: "pending", // Always pending until ADMIN approves
+          listingStatus: availableBeds === 0 ? "full" : "active",
+          isNew: true,
+          rooms: {
+            create: body.rooms.map((r, i) => ({
+              id: `${propId}-r-${i}`,
+              label: r.label,
+              sharing: r.sharing,
+              monthlyRent: r.monthlyRent,
+              deposit: r.deposit,
+              totalBeds: r.totalBeds,
+              availableBeds: r.availableBeds,
+              attachedBathroom: r.attachedBathroom,
+              ac: r.ac,
+            })),
+          },
+          images: {
+            create: body.images.map((img, i) => ({
+              id: `${propId}-img-${i}`,
+              url: img.url,
+              alt: img.alt,
+              category: img.category,
+              isPrimary: Boolean(img.isPrimary) || i === 0,
+              sortOrder: i,
+            })),
+          },
+          nearbyColleges: {
+            create: requestedColleges.map((nc) => ({
+              id: `${propId}__${nc.collegeId}`,
+              collegeId: nc.collegeId,
+              distanceKm: nc.distanceKm,
+            })),
+          },
         },
-        images: {
-          create: body.images.map((img, i) => ({
-            id: `${propId}-img-${i}`,
-            url: img.url,
-            alt: img.alt,
-            category: img.category,
-            isPrimary: Boolean(img.isPrimary) || i === 0,
-            sortOrder: i,
-          })),
+        include: {
+          rooms: true,
+          images: true,
+          nearbyColleges: { include: { college: true } },
+          reviews: true,
         },
-        nearbyColleges: {
-          create: (body.nearbyColleges ?? []).map((nc) => ({
-            id: `${propId}__${nc.collegeId}`,
-            collegeId: nc.collegeId,
-            distanceKm: nc.distanceKm,
-          })),
+      });
+
+      await tx.notification.create({
+        data: {
+          id: safeId("notif-admin-prop"),
+          role: "admin",
+          kind: "verification",
+          title: "New property submitted for verification",
+          description: `${prop.name} in ${prop.area} is awaiting review.`,
+          href: "/admin/verification",
+          read: false,
         },
-      },
-      include: {
-        rooms: true,
-        images: true,
-        nearbyColleges: { include: { college: true } },
-        reviews: true,
-      },
+      });
+
+      return prop;
     });
 
-    await prisma.notification.create({
-      data: {
-        id: `notif-admin-prop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        role: "admin",
-        kind: "verification",
-        title: "New property submitted for verification",
-        description: `${created.name} in ${created.area} is awaiting review.`,
-        href: "/admin/verification",
-        read: false,
-      },
-    });
-
-    return NextResponse.json(mapPropertyFromDb(created), { status: 201 });
+    return privateJson(mapPropertyFromDb(created), { status: 201 });
   } catch (err) {
-    const isUniqueConflict =
-      typeof err === "object" &&
-      err !== null &&
-      "code" in err &&
-      (err as { code?: unknown }).code === "P2002";
-    if (isUniqueConflict) {
-      return NextResponse.json(
-        { error: "A similar property listing already exists. Please try again." },
-        { status: 409 }
-      );
-    }
-    console.error("POST /api/properties failed:", err instanceof Error ? err.name : "ERROR");
-    return NextResponse.json(
-      { error: "Could not create property. Please try again." },
-      { status: 500 }
-    );
+    return handleApiError("POST /api/properties", err, "Could not create property. Please try again.");
   }
 }

@@ -1,10 +1,14 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { requireRole } from "@/lib/auth-server";
 import { locationCreateSchema } from "@/lib/validation";
 import { mapLocationFromDb } from "@/lib/prisma-mappers";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { handleApiError, privateJson, safeId } from "@/lib/api-error";
 
 export async function POST(request: Request) {
+  const limited = checkRateLimit(request, "locations:create", 20, 60_000);
+  if (limited) return limited;
+
   const auth = await requireRole(["admin"]);
   if (auth.errorResponse) return auth.errorResponse;
 
@@ -12,7 +16,7 @@ export async function POST(request: Request) {
     const raw = await request.json();
     const parsed = locationCreateSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Invalid location details.", details: parsed.error.flatten().fieldErrors },
         { status: 400 }
       );
@@ -21,14 +25,15 @@ export async function POST(request: Request) {
     const prisma = await getDb();
     const existing = await prisma.location.findFirst({
       where: { OR: [{ slug: parsed.data.slug }, { name: parsed.data.name }] },
+      select: { id: true },
     });
     if (existing) {
-      return NextResponse.json({ error: "Location already exists." }, { status: 409 });
+      return privateJson({ error: "Location already exists." }, { status: 409 });
     }
 
     const created = await prisma.location.create({
       data: {
-        id: `loc-${Date.now().toString(36)}`,
+        id: safeId("loc"),
         name: parsed.data.name,
         slug: parsed.data.slug,
         city: parsed.data.city,
@@ -39,9 +44,8 @@ export async function POST(request: Request) {
         active: parsed.data.active,
       },
     });
-    return NextResponse.json(mapLocationFromDb(created), { status: 201 });
+    return privateJson(mapLocationFromDb(created), { status: 201 });
   } catch (err) {
-    console.error("POST /api/locations failed:", err);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return handleApiError("POST /api/locations", err);
   }
 }
