@@ -10,6 +10,7 @@ import {
   X,
   Navigation,
   History,
+  LocateFixed,
 } from "lucide-react";
 import { buildSearchSuggestions, type SearchSuggestion } from "@/lib/search";
 import { DEMO_COLLEGES } from "@/data/locations";
@@ -27,6 +28,7 @@ interface LocationSearchProps {
   size?: "md" | "lg";
   onSelectSuggestion?: (suggestion: SearchSuggestion) => void;
   onSubmitQuery?: (query: string) => void;
+  onUseMyLocation?: () => void;
   className?: string;
   autoNavigate?: boolean;
 }
@@ -78,12 +80,13 @@ function categoryLabelForKind(kind: SearchSuggestion["kind"]): string {
 
 export function LocationSearch({
   initialQuery = "",
-  placeholder = "Search area, college or locality",
+  placeholder = "Search PGs, areas or colleges",
   label,
   submitLabel = "Search",
   size = "lg",
   onSelectSuggestion,
   onSubmitQuery,
+  onUseMyLocation,
   className,
   autoNavigate = true,
 }: LocationSearchProps) {
@@ -285,37 +288,45 @@ export function LocationSearch({
         role="search"
         aria-label="Search PGs in Coimbatore"
         className={cn(
-          "group/search rounded-2xl border border-border-strong bg-background transition-all duration-200",
-          "shadow-[0_2px_12px_rgb(15_23_42/0.06)]",
-          "hover:border-primary/45 hover:shadow-[0_6px_22px_rgb(36_66_173/0.10)]",
-          "focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/12 focus-within:shadow-[0_10px_28px_rgb(36_66_173/0.14)]",
+          "group/search flex items-center bg-background border border-border transition-all duration-200",
           isLarge
-            ? "flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center sm:gap-2 sm:p-2"
-            : "flex items-center gap-1.5 rounded-xl p-1"
+            ? [
+                "min-h-[58px] sm:min-h-[68px] gap-1.5 sm:gap-2 p-1.5 pl-3.5 sm:p-2 sm:pl-5",
+                "rounded-2xl sm:rounded-full",
+                "shadow-[0_6px_28px_rgb(15_23_42/0.07),0_1px_2px_rgb(15_23_42/0.04)]",
+                "hover:border-border-strong hover:shadow-[0_10px_34px_rgb(15_23_42/0.10),0_2px_4px_rgb(15_23_42/0.05)]",
+                "focus-within:border-primary/55 focus-within:ring-4 focus-within:ring-primary/10 focus-within:shadow-[0_12px_36px_rgb(36_66_173/0.12)]",
+              ]
+            : [
+                "gap-1.5 rounded-xl p-1 border-border-strong",
+                "shadow-[0_2px_10px_rgb(15_23_42/0.05)]",
+                "hover:border-primary/45",
+                "focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10",
+              ]
         )}
       >
         <div
           className={cn(
             "flex flex-1 items-center min-w-0",
-            isLarge ? "gap-3 pl-2 pr-1 pt-0.5 sm:pl-3.5 sm:pt-0" : "gap-2 pl-2.5 pr-1"
+            isLarge ? "gap-2.5 sm:gap-3" : "gap-2 pl-2 pr-1"
           )}
         >
-          <span
+          <Search
             className={cn(
-              "flex shrink-0 items-center justify-center rounded-xl transition-colors duration-200",
-              isLarge
-                ? "h-10 w-10 bg-surface text-secondary-text group-focus-within/search:bg-primary-subtle group-focus-within/search:text-primary"
-                : "text-muted-foreground group-focus-within/search:text-primary"
+              "shrink-0 text-muted-foreground transition-colors duration-200 group-focus-within/search:text-primary",
+              isLarge ? "h-[18px] w-[18px] sm:h-5 sm:w-5" : "h-4 w-4"
             )}
-          >
-            <Search className={isLarge ? "h-5 w-5" : "h-4 w-4"} aria-hidden="true" />
-          </span>
+            aria-hidden="true"
+          />
 
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 py-0.5">
             {label && (
               <label
                 htmlFor={inputId}
-                className="block text-xs font-semibold text-foreground leading-tight mb-0.5"
+                className={cn(
+                  "block text-[11px] font-semibold tracking-tight text-foreground leading-tight",
+                  isLarge ? "sr-only sm:not-sr-only sm:mb-0.5" : "mb-0.5"
+                )}
               >
                 {label}
               </label>
@@ -333,6 +344,7 @@ export function LocationSearch({
               onFocus={() => setOpen(true)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
+              aria-label={label ? undefined : placeholder}
               autoComplete="off"
               role="combobox"
               aria-expanded={showDropdown}
@@ -341,7 +353,7 @@ export function LocationSearch({
               aria-activedescendant={activeOptionId}
               className={cn(
                 "w-full bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none truncate",
-                isLarge ? "text-[15px] sm:text-base h-7" : "text-sm h-9"
+                isLarge ? "text-[14px] sm:text-[15px] h-11 sm:h-6 leading-snug" : "text-sm h-9"
               )}
             />
           </div>
@@ -356,25 +368,57 @@ export function LocationSearch({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+              className={cn(
+                "inline-flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer",
+                isLarge ? "h-8 w-8" : "h-7 w-7"
+              )}
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
 
+        {isLarge && onUseMyLocation && (
+          <>
+            <span
+              className="hidden sm:block h-7 w-px shrink-0 bg-border"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              onClick={onUseMyLocation}
+              aria-label="Use my current location"
+              title="Near me"
+              className={cn(
+                "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer",
+                "text-secondary-text transition-colors duration-150 hover:bg-surface hover:text-primary",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                "h-10 w-10 rounded-xl sm:h-11 sm:w-auto sm:rounded-full sm:px-3.5 text-xs font-semibold"
+              )}
+            >
+              <LocateFixed className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="hidden sm:inline">Near me</span>
+            </button>
+          </>
+        )}
+
         <button
           type="submit"
+          aria-label={submitLabel}
           className={cn(
-            "inline-flex shrink-0 items-center justify-center font-semibold text-white bg-primary cursor-pointer",
-            "transition-all duration-150 hover:bg-primary-hover hover:shadow-[0_4px_12px_rgb(36_66_173/0.25)] active:scale-[0.985]",
+            "inline-flex shrink-0 items-center justify-center gap-2 font-semibold text-white bg-primary cursor-pointer",
+            "transition-all duration-150 hover:bg-primary-hover active:scale-[0.98]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
             isLarge
-              ? "h-11 sm:h-[52px] w-full sm:w-auto rounded-xl px-6 text-sm sm:text-[15px]"
+              ? [
+                  "h-11 w-11 rounded-xl sm:h-[50px] sm:w-auto sm:rounded-full sm:px-6 text-sm",
+                  "shadow-[0_4px_14px_rgb(36_66_173/0.26)] hover:shadow-[0_6px_18px_rgb(36_66_173/0.34)]",
+                ]
               : "h-9 rounded-lg px-4 text-sm"
           )}
         >
-          {submitLabel}
+          {isLarge && <Search className="h-4 w-4 sm:h-[17px] sm:w-[17px]" aria-hidden="true" />}
+          <span className={isLarge ? "hidden sm:inline" : undefined}>{submitLabel}</span>
         </button>
       </form>
 
@@ -383,7 +427,7 @@ export function LocationSearch({
           id={listboxId}
           role="listbox"
           aria-label="Search suggestions"
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-border bg-background shadow-[0_16px_40px_rgb(15_23_42/0.12)] animate-fade-in"
+          className="absolute left-0 right-0 top-[calc(100%+10px)] z-50 overflow-hidden rounded-2xl border border-border bg-background shadow-[0_20px_50px_rgb(15_23_42/0.14)] animate-fade-in"
         >
           {visibleRecents.length > 0 && (
             <div className="border-b border-border">

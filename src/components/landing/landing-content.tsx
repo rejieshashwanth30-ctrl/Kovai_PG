@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Clock,
   Building2,
-  LocateFixed,
   AlertCircle,
   Heart,
   Bell,
@@ -139,30 +138,28 @@ export function LandingContent() {
               </p>
             </div>
 
-            {/* Search box + Use my location */}
-            <div className="mx-auto max-w-2xl space-y-3 pt-1 text-left">
+            {/* Unified Search Module */}
+            <div className="mx-auto max-w-[680px] space-y-3.5 pt-2 text-left">
               <LocationSearch
                 label="Where do you want to stay?"
-                placeholder="Search area, college or locality"
-                submitLabel="Search PGs"
+                placeholder="Search PGs, areas or colleges"
+                submitLabel="Search"
                 size="lg"
+                onUseMyLocation={handleUseMyLocation}
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={handleUseMyLocation}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
-                  Use my location
-                </button>
-                {activeProperties.length > 0 && (
-                  <Link href="/explore" className="text-xs font-medium text-muted-foreground hover:text-foreground">
-                    Browse all {activeProperties.length} {activeProperties.length === 1 ? "listing" : "listings"} →
+              {activeProperties.length > 0 && (
+                <div className="flex items-center justify-center">
+                  <Link
+                    href="/explore"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+                  >
+                    Browse all {activeProperties.length}{" "}
+                    {activeProperties.length === 1 ? "listing" : "listings"}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Popular in Kovai quick chips */}
               <div className="pt-2 space-y-2 text-center">
