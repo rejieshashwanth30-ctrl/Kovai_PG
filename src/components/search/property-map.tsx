@@ -25,6 +25,8 @@ interface PropertyMapProps {
  * Interactive map adapter built with Leaflet + OpenStreetMap.
  * All marker popup content is HTML-escaped and sanitized; no private owner/student data is exposed.
  */
+const MAX_MAP_MARKERS = 150;
+
 export default function PropertyMap({
   properties,
   activePropertyId = null,
@@ -37,6 +39,7 @@ export default function PropertyMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const lastViewportKeyRef = useRef<string>("");
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -86,7 +89,8 @@ export default function PropertyMap({
         .addTo(layer);
     }
 
-    properties.forEach((property) => {
+    const visibleProperties = properties.slice(0, MAX_MAP_MARKERS);
+    visibleProperties.forEach((property) => {
       const { lat, lng } = property.location.coordinates;
       bounds.push([lat, lng]);
       const rent = getStartingRent(property);
@@ -147,12 +151,17 @@ export default function PropertyMap({
       marker.addTo(layer);
     });
 
-    if (focusCoords) {
-      map.setView([focusCoords.lat, focusCoords.lng], 14, { animate: true });
-    } else if (userCoords) {
-      map.setView([userCoords.lat, userCoords.lng], 13, { animate: true });
-    } else if (bounds.length > 0) {
-      map.fitBounds(bounds as L.LatLngBoundsExpression, { padding: [36, 36], maxZoom: 14 });
+    // Only re-center/fitBounds when result set or explicit focus changes — NOT on card hover!
+    const viewportKey = `${focusCoords?.lat ?? ""},${focusCoords?.lng ?? ""}|${userCoords?.lat ?? ""},${userCoords?.lng ?? ""}|${visibleProperties.map((p) => p.id).join(",")}`;
+    if (lastViewportKeyRef.current !== viewportKey) {
+      lastViewportKeyRef.current = viewportKey;
+      if (focusCoords) {
+        map.setView([focusCoords.lat, focusCoords.lng], 14, { animate: true });
+      } else if (userCoords) {
+        map.setView([userCoords.lat, userCoords.lng], 13, { animate: true });
+      } else if (bounds.length > 0) {
+        map.fitBounds(bounds as L.LatLngBoundsExpression, { padding: [36, 36], maxZoom: 14 });
+      }
     }
   }, [properties, activePropertyId, focusCoords, userCoords, onSelectProperty]);
 

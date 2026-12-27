@@ -213,6 +213,29 @@ export const propertyPatchSchema = z.object({
   maintenanceIncluded: z.boolean().optional(),
   otherMonthlyCharge: z.number().int().min(0).max(50000).nullable().optional(),
   otherChargeLabel: z.string().trim().max(80).nullable().optional(),
+  location: z
+    .object({
+      address: z.string().trim().min(5, "Street address must be at least 5 characters.").max(300),
+      area: z.string().trim().min(2, "Please select an area or locality.").max(80),
+      city: z.string().trim().min(2).max(60).default("Coimbatore"),
+      state: z.string().trim().min(2).max(60).default("Tamil Nadu"),
+      pincode: z.string().regex(/^\d{6}$/, "Pincode must be a 6-digit number."),
+      placeId: z.string().max(120).optional(),
+      coordinates: z.object({
+        lat: z.number().min(10.7, "Property must be within Coimbatore service bounds.").max(11.35, "Property must be within Coimbatore service bounds."),
+        lng: z.number().min(76.65, "Property must be within Coimbatore service bounds.").max(77.3, "Property must be within Coimbatore service bounds."),
+      }),
+    })
+    .optional(),
+  nearbyColleges: z
+    .array(
+      z.object({
+        collegeId: z.string().min(1).max(80),
+        distanceKm: z.number().min(0).max(100),
+      })
+    )
+    .max(10)
+    .optional(),
   facilities: z.array(facilityEnum).max(10).optional(),
 });
 

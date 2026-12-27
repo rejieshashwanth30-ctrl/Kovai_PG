@@ -116,6 +116,25 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       return privateJson({ error: "Only administrators can suspend listings." }, { status: 403 });
     }
 
+    // Validate nearbyColleges IDs exist when updating location
+    if (body.nearbyColleges && body.nearbyColleges.length > 0) {
+      const uniqueIds = Array.from(new Set(body.nearbyColleges.map((nc) => nc.collegeId)));
+      const foundColleges = await prisma.college.findMany({
+        where: { id: { in: uniqueIds } },
+        select: { id: true },
+      });
+      if (foundColleges.length !== uniqueIds.length) {
+        return privateJson({ error: "One or more selected colleges are invalid." }, { status: 400 });
+      }
+    }
+
+    const matchedLocation = body.location
+      ? await prisma.location.findFirst({
+          where: { name: { equals: body.location.area, mode: "insensitive" }, active: true },
+          select: { id: true },
+        })
+      : null;
+
     // Validate room-level updates before opening transaction
     if (body.roomUpdates && body.roomUpdates.length > 0) {
       const roomMap = new Map(existing.rooms.map((r) => [r.id, r]));
@@ -249,12 +268,38 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       if (body.maintenanceIncluded !== undefined) data.maintenanceIncluded = body.maintenanceIncluded;
       if (body.otherMonthlyCharge !== undefined) data.otherMonthlyCharge = body.otherMonthlyCharge;
       if (body.otherChargeLabel !== undefined) data.otherChargeLabel = body.otherChargeLabel;
+      if (body.location) {
+        data.address = body.location.address;
+        data.area = body.location.area;
+        data.city = body.location.city;
+        data.state = body.location.state;
+        data.pincode = body.location.pincode;
+        data.placeId = body.location.placeId ?? null;
+        data.lat = body.location.coordinates.lat;
+        data.lng = body.location.coordinates.lng;
+        data.locationId = matchedLocation?.id ?? null;
+
+        if (body.nearbyColleges) {
+          await tx.propertyCollegeDistance.deleteMany({ where: { propertyId: id } });
+          if (body.nearbyColleges.length > 0) {
+            await tx.propertyCollegeDistance.createMany({
+              data: body.nearbyColleges.map((nc) => ({
+                id: `${id}__${nc.collegeId}`,
+                propertyId: id,
+                collegeId: nc.collegeId,
+                distanceKm: nc.distanceKm,
+              })),
+            });
+          }
+        }
+      }
 
       const hasMaterialEdit =
         body.name !== undefined ||
         body.description !== undefined ||
         body.type !== undefined ||
         nextGender !== undefined ||
+        body.location !== undefined ||
         body.facilities !== undefined ||
         body.foodCharge !== undefined ||
         body.foodIncluded !== undefined ||

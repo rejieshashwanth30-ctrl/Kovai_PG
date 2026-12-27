@@ -32,11 +32,28 @@ const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
 ];
 
+const supabaseHostname = (() => {
+  try {
+    return process.env.NEXT_PUBLIC_SUPABASE_URL
+      ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
+      : "zbtbbqzjqcdjdqmthxql.supabase.co";
+  } catch {
+    return "zbtbbqzjqcdjdqmthxql.supabase.co";
+  }
+})();
+
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/client", "pg", "@prisma/adapter-pg"],
   images: {
     unoptimized: false,
     formats: ["image/avif", "image/webp"],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: supabaseHostname,
+        pathname: "/storage/v1/object/public/property-images/**",
+      },
+    ],
   },
   async headers() {
     return [

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -10,8 +11,16 @@ import {
   Trash2,
   Star,
   MapPin,
+  LocateFixed,
   Upload,
 } from "lucide-react";
+import type { PickedLocation } from "@/components/owner/location-picker-modal";
+import { compressPropertyImage } from "@/lib/image-compress";
+
+const LocationPickerModal = dynamic(
+  () => import("@/components/owner/location-picker-modal"),
+  { ssr: false }
+);
 import type {
   AccommodationType,
   FacilityKey,
@@ -88,12 +97,23 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
   const [gender, setGender] = useState<GenderPreference | "">(existingProperty?.gender ?? "");
   const [description, setDescription] = useState(existingProperty?.description ?? "");
 
-  // Step 2
+  // Step 2 — coordinates stay internal; owner picks via interactive map or GPS
   const [address, setAddress] = useState(existingProperty?.location.address ?? "");
   const [area, setArea] = useState(existingProperty?.location.area ?? "Peelamedu");
   const [pincode, setPincode] = useState(existingProperty?.location.pincode ?? "641004");
-  const [lat, setLat] = useState(String(existingProperty?.location.coordinates.lat ?? 11.0282));
-  const [lng, setLng] = useState(String(existingProperty?.location.coordinates.lng ?? 77.0029));
+  const [coords, setCoords] = useState<{ lat: number; lng: number }>({
+    lat: existingProperty?.location.coordinates.lat ?? 11.0282,
+    lng: existingProperty?.location.coordinates.lng ?? 77.0029,
+  });
+  const [locationSource, setLocationSource] = useState<"existing" | "area" | "map" | "gps" | "unconfirmed">(
+    existingProperty ? "existing" : "unconfirmed"
+  );
+  const [locationLabel, setLocationLabel] = useState<string>(
+    existingProperty?.location.area ?? ""
+  );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [gpsBusy, setGpsBusy] = useState(false);
+  const [gpsNotice, setGpsNotice] = useState<{ type: "error" | "info"; text: string } | null>(null);
 
   // Step 3
   const [rooms, setRooms] = useState<Room[]>(() =>
@@ -127,9 +147,68 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     const match = locations.find((l) => l.name === nextArea);
     if (match) {
       setPincode(match.pincode);
-      setLat(String(match.coordinates.lat));
-      setLng(String(match.coordinates.lng));
+      setCoords({ lat: match.coordinates.lat, lng: match.coordinates.lng });
+      setLocationLabel(match.name);
+      if (locationSource !== "map" && locationSource !== "gps") {
+        setLocationSource("area");
+      }
+      setGpsNotice(null);
     }
+  }
+
+  function handleConfirmMapLocation(picked: PickedLocation) {
+    setCoords({ lat: picked.lat, lng: picked.lng });
+    setLocationSource(picked.source);
+    setLocationLabel(picked.label || area);
+    setGpsNotice(null);
+    setError("");
+    setPickerOpen(false);
+  }
+
+  function handleUseCurrentLocation() {
+    if (gpsBusy) return;
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setGpsNotice({
+        type: "error",
+        text: "Location access is unavailable on this device. Please choose your location on the map instead.",
+      });
+      return;
+    }
+    setGpsBusy(true);
+    setGpsNotice(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsBusy(false);
+        const { latitude, longitude } = pos.coords;
+        if (latitude < 10.7 || latitude > 11.35 || longitude < 76.65 || longitude > 77.3) {
+          setGpsNotice({
+            type: "error",
+            text: "Your current location is outside Coimbatore bounds. Please choose your PG location on the map.",
+          });
+          return;
+        }
+        setCoords({
+          lat: Number(latitude.toFixed(6)),
+          lng: Number(longitude.toFixed(6)),
+        });
+        setLocationSource("gps");
+        setLocationLabel(`${area} (GPS pin set)`);
+        setError("");
+        setGpsNotice({
+          type: "info",
+          text: "Current location captured. Tap Choose Location on Map anytime to adjust the pin.",
+        });
+      },
+      (geoErr) => {
+        setGpsBusy(false);
+        const text =
+          geoErr.code === geoErr.PERMISSION_DENIED
+            ? "Location permission denied. You can still select your property using Choose Location on Map."
+            : "Could not detect your current location. Please use Choose Location on Map instead.";
+        setGpsNotice({ type: "error", text });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
   }
 
   function addRoomRow() {
@@ -176,7 +255,8 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     setUploadError("");
     setUploading(true);
     try {
-      for (const file of files) {
+      for (const rawFile of files) {
+        const file = await compressPropertyImage(rawFile);
         const formData = new FormData();
         formData.append("file", file);
         const res = await fetch("/api/uploads", {
@@ -242,17 +322,15 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       if (!/^\d{6}$/.test(pincode.trim())) {
         return "Pincode must be a 6-digit number.";
       }
-      const parsedLat = Number(lat);
-      const parsedLng = Number(lng);
       if (
-        !Number.isFinite(parsedLat) ||
-        !Number.isFinite(parsedLng) ||
-        parsedLat < 10.7 ||
-        parsedLat > 11.35 ||
-        parsedLng < 76.65 ||
-        parsedLng > 77.3
+        !Number.isFinite(coords.lat) ||
+        !Number.isFinite(coords.lng) ||
+        coords.lat < 10.7 ||
+        coords.lat > 11.35 ||
+        coords.lng < 76.65 ||
+        coords.lng > 77.3
       ) {
-        return "Property coordinates must be within Coimbatore service bounds.";
+        return "Please choose a valid property location in Coimbatore using the map picker.";
       }
     }
     if (targetStep === 2) {
@@ -303,7 +381,6 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       return;
     }
 
-    const coords = { lat: Number(lat), lng: Number(lng) };
     const nearbyColleges = DEMO_COLLEGES.map((c) => ({
       collegeId: c.id,
       distanceKm: haversineKm(coords, c.coordinates),
@@ -384,6 +461,20 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
             description: createPayload.description,
             type: createPayload.type,
             gender,
+            location: {
+              ...createPayload.location,
+              city: "Coimbatore",
+              state: "Tamil Nadu",
+            },
+            nearbyColleges: nearbyColleges.map((nc) => {
+              const col = DEMO_COLLEGES.find((c) => c.id === nc.collegeId);
+              return {
+                collegeId: nc.collegeId,
+                collegeName: col?.name ?? "",
+                shortName: col?.shortName ?? "",
+                distanceKm: nc.distanceKm,
+              };
+            }),
             facilities: createPayload.facilities,
             foodCharge: createPayload.foodCharge,
             foodIncluded: createPayload.foodIncluded,
@@ -517,13 +608,6 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
         {/* Step 2: Location */}
         {step === 1 && (
           <div className="space-y-4">
-            <Input
-              label="Street address"
-              placeholder="e.g. 24, GV Residency Cross Street"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              required
-            />
             <div className="grid gap-4 sm:grid-cols-2">
               <Select label="Area / Locality" value={area} onChange={(e) => handleAreaChange(e.target.value)}>
                 {locations.filter((l) => l.active).map((loc) => (
@@ -534,14 +618,102 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
               </Select>
               <Input label="Pincode" inputMode="numeric" maxLength={6} value={pincode} onChange={(e) => setPincode(e.target.value)} required />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Latitude" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} hint="Auto-filled from locality" />
-              <Input label="Longitude" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} hint="Editable pin position" />
+
+            <Input
+              label="Address / Nearby Landmark"
+              placeholder="e.g. 24, GV Residency Cross Street, near PSG Tech gate"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              required
+            />
+
+            <div className="rounded-xl border border-border bg-surface/60 p-4 space-y-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-foreground">Map Pin Location</p>
+                  <p className="text-xs text-muted-foreground">
+                    Drop the pin at your building entrance — no need to know latitude or longitude.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={() => setPickerOpen(true)}
+                  className="flex-1 gap-1.5"
+                >
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
+                  Choose Location on Map
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  loading={gpsBusy}
+                  disabled={gpsBusy}
+                  onClick={handleUseCurrentLocation}
+                  className="flex-1 gap-1.5"
+                >
+                  <LocateFixed className="h-4 w-4 text-primary" aria-hidden="true" />
+                  {gpsBusy ? "Detecting..." : "Use My Current Location"}
+                </Button>
+              </div>
+
+              {gpsNotice && (
+                <p
+                  role={gpsNotice.type === "error" ? "alert" : "status"}
+                  className={
+                    gpsNotice.type === "error"
+                      ? "rounded-lg border border-warning-border bg-warning-subtle px-3 py-2 text-xs text-warning"
+                      : "rounded-lg border border-primary-border bg-primary-subtle px-3 py-2 text-xs text-primary"
+                  }
+                >
+                  {gpsNotice.text}
+                </p>
+              )}
+
+              <div
+                className={cn(
+                  "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs",
+                  locationSource === "unconfirmed"
+                    ? "border-border bg-background text-muted-foreground"
+                    : "border-success-border bg-success-subtle text-success"
+                )}
+              >
+                {locationSource === "unconfirmed" ? (
+                  <>
+                    <MapPin className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span>
+                      Defaulted to <strong className="text-foreground">{area}</strong>. Tap{" "}
+                      <strong className="text-foreground">Choose Location on Map</strong> to set your exact pin.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="font-medium">
+                      Location selected — {locationLabel || area}
+                      {address.trim() ? ` · ${address.trim()}` : ""}
+                      {locationSource === "area" ? " (tap map to fine-tune)" : ""}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
-            <p className="flex items-start gap-2 rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">
-              <MapPin className="h-4 w-4 shrink-0 text-primary mt-0.5" />
-              Interactive Google Maps / Mapbox pin picker will connect directly to these latitude & longitude fields in production.
-            </p>
+
+            {pickerOpen && (
+              <LocationPickerModal
+                open={pickerOpen}
+                onClose={() => setPickerOpen(false)}
+                initialCoords={coords}
+                areaName={locationLabel || area}
+                locations={locations}
+                onConfirm={handleConfirmMapLocation}
+              />
+            )}
           </div>
         )}
 

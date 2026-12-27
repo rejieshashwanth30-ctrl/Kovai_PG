@@ -47,6 +47,11 @@ export async function GET(request: Request) {
     );
   }
 
+  const limitRaw = Number(searchParams.get("limit") ?? "150");
+  const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 150 ? limitRaw : 150;
+  const offsetRaw = Number(searchParams.get("offset") ?? "0");
+  const offset = Number.isInteger(offsetRaw) && offsetRaw >= 0 && offsetRaw <= 10000 ? offsetRaw : 0;
+
   try {
     const prisma = await getDb();
 
@@ -62,9 +67,11 @@ export async function GET(request: Request) {
           rooms: true,
           images: true,
           nearbyColleges: { include: { college: true } },
-          reviews: true,
+          reviews: { orderBy: { createdAt: "desc" }, take: 20 },
         },
         orderBy: { createdAt: "desc" },
+        take: limit,
+        skip: offset,
       }),
       prisma.owner.findMany({
         where: { status: "active" },
@@ -129,7 +136,12 @@ export async function GET(request: Request) {
         }),
         locations: dbLocations.map(mapLocationFromDb),
       },
-      { headers: { "Cache-Control": "no-store" } }
+      {
+        headers: {
+          // Public catalog only — brief edge cache accelerates mobile browsing while propagating approvals quickly
+          "Cache-Control": "public, s-maxage=15, stale-while-revalidate=45",
+        },
+      }
     );
   } catch (err) {
     console.error("GET /api/marketplace failed:", err instanceof Error ? err.name : "ERROR");

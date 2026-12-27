@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -56,6 +56,7 @@ export function ExploreClient() {
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locationMessage, setLocationMessage] = useState<string>("");
   const [serverGenderProperties, setServerGenderProperties] = useState<Property[] | null>(null);
+  const genderCacheRef = useRef<Map<string, Property[]>>(new Map());
 
   const [filters, setFilters] = useState<SearchFilters>(() => {
     const q = searchParams.get("q") ?? "";
@@ -206,24 +207,34 @@ export function ExploreClient() {
     );
   }
 
-  // Server-side gender filtering via /api/marketplace?gender=BOYS|GIRLS|MIXED
+  // Server-side gender filtering via /api/marketplace?gender=BOYS|GIRLS|MIXED (cached + abortable)
   useEffect(() => {
     if (!filters.gender) {
       setServerGenderProperties(null);
       return;
     }
-    let cancelled = false;
     const code = toGenderCategoryCode(filters.gender);
-    fetch(`/api/marketplace?gender=${encodeURIComponent(code)}`, { cache: "no-store" })
+    const cached = genderCacheRef.current.get(code);
+    if (cached) {
+      setServerGenderProperties(cached);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(`/api/marketplace?gender=${encodeURIComponent(code)}`, {
+      signal: controller.signal,
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((json: { properties?: Property[] } | null) => {
-        if (!cancelled && json?.properties) setServerGenderProperties(json.properties);
+        if (json?.properties) {
+          genderCacheRef.current.set(code, json.properties);
+          setServerGenderProperties(json.properties);
+        }
       })
       .catch(() => {
-        if (!cancelled) setServerGenderProperties(null);
+        // Ignore abort / transient error — client catalog fallback remains intact
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [filters.gender]);
 

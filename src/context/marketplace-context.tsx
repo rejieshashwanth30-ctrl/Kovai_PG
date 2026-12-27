@@ -546,9 +546,13 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     const expectedUserId = session.userId;
     let lastTotal: number | null = null;
     let lastEnq: number | null = null;
+    let lastCheckAt = 0;
 
     async function checkUnreadSummary() {
       if (cancelled || document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastCheckAt < 5_000) return;
+      lastCheckAt = now;
       try {
         const res = await fetch("/api/notifications/summary", { cache: "no-store" });
         if (!res.ok || cancelled) return;
@@ -580,7 +584,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
     const intervalId = window.setInterval(() => {
       void checkUnreadSummary();
-    }, 15_000);
+    }, 30_000);
 
     const onFocus = () => {
       void checkUnreadSummary();
@@ -1059,6 +1063,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             description: updates.description,
             type: updates.type,
             gender: updates.gender,
+            location: updates.location,
+            nearbyColleges: updates.nearbyColleges?.map((nc) => ({
+              collegeId: nc.collegeId,
+              distanceKm: nc.distanceKm,
+            })),
             facilities: updates.facilities,
             foodCharge: updates.foodCharge,
             foodIncluded: updates.foodIncluded,

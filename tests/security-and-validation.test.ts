@@ -76,6 +76,30 @@ describe("Property validation & room updates (AUD-011, AUD-015)", () => {
     );
   });
 
+  it("validates location coordinates on edit-property PATCH payloads", () => {
+    const validLoc = {
+      address: "15 Avinashi Road, near PSG",
+      area: "Peelamedu",
+      city: "Coimbatore",
+      state: "Tamil Nadu",
+      pincode: "641004",
+      coordinates: { lat: 11.024, lng: 77.003 },
+    };
+    assert.equal(propertyPatchSchema.safeParse({ location: validLoc }).success, true);
+    assert.equal(
+      propertyPatchSchema.safeParse({
+        location: { ...validLoc, coordinates: { lat: 13.08, lng: 80.27 } },
+      }).success,
+      false
+    );
+    assert.equal(
+      propertyPatchSchema.safeParse({
+        location: { ...validLoc, coordinates: { lat: "bad", lng: 77.003 } },
+      }).success,
+      false
+    );
+  });
+
   it("rejects availableBeds > totalBeds on creation and enforces Coimbatore bounds", () => {
     const base = {
       name: "Test Hostel",
