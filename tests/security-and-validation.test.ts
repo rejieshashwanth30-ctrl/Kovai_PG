@@ -6,6 +6,7 @@ import { sanitizePostAuthPath } from "../src/lib/auth-errors";
 import { escapeHtml, safeRedirectPath, sanitizeImageUrl } from "../src/lib/security";
 import { bucketAnalyticsEvents } from "../src/lib/analytics-buckets";
 import { getPrismaErrorCode, handleApiError, safeId } from "../src/lib/api-error";
+import { buildGoogleMapsDirectionsUrl } from "../src/lib/location-links";
 
 describe("SEO site URL normalization (AUD-005)", () => {
   it("strips trailing slashes so sitemap URLs never contain double slashes", () => {
@@ -220,5 +221,27 @@ describe("Analytics bucketing across ranges (AUD-026)", () => {
     assert.equal(monthly[0].views, 1);
     assert.equal(monthly[0].enquiries, 1);
     assert.equal(monthly[1].views, 1);
+  });
+});
+
+describe("Google Maps directions link builder", () => {
+  it("builds valid Google Maps directions URL using only property coordinates", () => {
+    const urlA = buildGoogleMapsDirectionsUrl({ lat: 11.0282, lng: 77.0029 });
+    const urlB = buildGoogleMapsDirectionsUrl({ lat: 11.0168, lng: 76.9558 });
+    assert.equal(urlA, "https://www.google.com/maps/dir/?api=1&destination=11.0282,77.0029");
+    assert.equal(urlB, "https://www.google.com/maps/dir/?api=1&destination=11.0168,76.9558");
+    assert.notEqual(urlA, urlB);
+    assert.equal(new URL(urlA!).searchParams.size, 2); // api + destination only
+  });
+
+  it("returns null for missing, NaN, (0,0), or out-of-range coordinates", () => {
+    assert.equal(buildGoogleMapsDirectionsUrl(null), null);
+    assert.equal(buildGoogleMapsDirectionsUrl(undefined), null);
+    assert.equal(buildGoogleMapsDirectionsUrl({ lat: undefined, lng: 77.0 }), null);
+    assert.equal(buildGoogleMapsDirectionsUrl({ lat: Number.NaN, lng: 77.0 }), null);
+    assert.equal(buildGoogleMapsDirectionsUrl({ lat: 0, lng: 0 }), null);
+    assert.equal(buildGoogleMapsDirectionsUrl({ lat: 95, lng: 77.0 }), null);
+    assert.equal(buildGoogleMapsDirectionsUrl({ lat: 11.0, lng: 200 }), null);
+    assert.equal(buildGoogleMapsDirectionsUrl({ lat: "11.0", lng: "77.0" }), null);
   });
 });
