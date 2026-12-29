@@ -393,7 +393,7 @@ export function LocationSearch({
                 "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer",
                 "text-secondary-text transition-colors duration-150 hover:bg-surface hover:text-primary",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                "h-10 w-10 rounded-xl sm:h-11 sm:w-auto sm:rounded-full sm:px-3.5 text-xs font-semibold"
+                "h-11 w-11 rounded-xl sm:h-11 sm:w-auto sm:rounded-full sm:px-3.5 text-xs font-semibold"
               )}
             >
               <LocateFixed className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -469,7 +469,7 @@ export function LocationSearch({
                         type="button"
                         onMouseDown={(e) => removeRecentSearch(e, term)}
                         aria-label={`Remove ${term} from recent searches`}
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>

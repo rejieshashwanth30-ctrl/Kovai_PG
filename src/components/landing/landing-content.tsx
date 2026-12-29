@@ -122,24 +122,24 @@ export function LandingContent() {
     <>
       {/* Hero Section */}
       <section className="border-b border-border bg-background">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
-          <div className="mx-auto max-w-3xl space-y-6 text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-secondary-text">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+          <div className="mx-auto max-w-3xl space-y-6 sm:space-y-7 text-center">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-secondary-text shadow-[var(--shadow-subtle)]">
               <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
               Find. Compare. Stay. — Coimbatore
             </div>
 
-            <div className="space-y-4">
-              <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[52px] leading-[1.08]">
+            <div className="space-y-3.5 sm:space-y-4">
+              <h1 className="text-balance text-[32px] font-semibold tracking-tight text-foreground leading-[1.12] sm:text-5xl sm:leading-[1.08] lg:text-[52px]">
                 Find your perfect PG in Kovai.
               </h1>
-              <p className="mx-auto max-w-2xl text-base sm:text-lg leading-relaxed text-secondary-text">
+              <p className="mx-auto max-w-2xl text-[15px] sm:text-lg leading-relaxed text-secondary-text">
                 Discover PGs, hostels and shared rooms near your college, workplace or preferred area — with rent, facilities, availability and location all in one place.
               </p>
             </div>
 
             {/* Unified Search Module */}
-            <div className="mx-auto max-w-[680px] space-y-3.5 pt-2 text-left">
+            <div className="mx-auto max-w-[680px] space-y-4 pt-1 text-left">
               <LocationSearch
                 label="Where do you want to stay?"
                 placeholder="Search PGs, areas or colleges"
@@ -152,24 +152,29 @@ export function LandingContent() {
                 <div className="flex items-center justify-center">
                   <Link
                     href="/explore"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+                    className="group inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
                   >
-                    Browse all {activeProperties.length}{" "}
-                    {activeProperties.length === 1 ? "listing" : "listings"}
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      Browse all {activeProperties.length}{" "}
+                      {activeProperties.length === 1 ? "listing" : "listings"}
+                    </span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </div>
               )}
 
               {/* Popular in Kovai quick chips */}
-              <div className="pt-2 space-y-2 text-center">
-                <p className="text-xs font-semibold text-foreground">Popular in Kovai</p>
+              <div className="pt-1.5 space-y-2.5 text-center">
+                <p className="text-xs font-semibold tracking-tight text-foreground">Popular in Kovai</p>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   {popularLocations.map((loc) => (
                     <Link
                       key={loc.id}
                       href={`/explore?area=${encodeURIComponent(loc.name)}`}
-                      className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground hover:border-primary hover:bg-primary-subtle hover:text-primary transition-colors"
+                      className="inline-flex min-h-[36px] items-center rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-foreground shadow-[var(--shadow-subtle)] transition-colors duration-150 hover:border-primary/60 hover:bg-primary-subtle hover:text-primary"
                     >
                       {loc.name}
                     </Link>
@@ -183,47 +188,47 @@ export function LandingContent() {
 
       {/* Why Kovai PG Exists */}
       <section className="border-b border-border bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <div className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
             <div className="lg:col-span-5 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
                 Why Kovai PG Exists
               </p>
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+              <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
                 Finding a PG shouldn&apos;t be this difficult.
               </h2>
-              <p className="text-sm leading-relaxed text-secondary-text">
+              <p className="text-sm sm:text-[15px] leading-relaxed text-secondary-text">
                 Students moving to Coimbatore end up chasing fragmented information across too many channels — wasting days calling places that are already full.
               </p>
             </div>
 
             <div className="lg:col-span-7 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-border bg-background p-5 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="rounded-xl border border-border bg-background p-5 sm:p-6 shadow-[var(--shadow-subtle)] space-y-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   What students deal with today
                 </p>
-                <ul className="space-y-2 text-sm text-secondary-text">
+                <ul className="space-y-2.5 text-sm leading-snug text-secondary-text">
                   {PROBLEM_POINTS.map((item) => (
-                    <li key={item} className="flex items-start gap-2">
+                    <li key={item} className="flex items-start gap-2.5">
                       <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-border-strong shrink-0" />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="rounded-xl border border-primary-border bg-primary-subtle/40 p-5 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+              <div className="rounded-xl border border-primary-border bg-primary-subtle/40 p-5 sm:p-6 shadow-[var(--shadow-subtle)] flex flex-col space-y-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
                   This usually results in
                 </p>
-                <ul className="space-y-2 text-sm text-foreground">
+                <ul className="space-y-2.5 text-sm leading-snug text-foreground">
                   {CONSEQUENCE_POINTS.map((item) => (
-                    <li key={item} className="flex items-start gap-2">
+                    <li key={item} className="flex items-start gap-2.5">
                       <AlertCircle className="h-4 w-4 mt-0.5 text-warning shrink-0" />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
-                <p className="border-t border-primary-border pt-3 text-sm font-semibold text-primary">
+                <p className="mt-auto border-t border-primary-border/80 pt-3.5 text-sm font-semibold text-primary">
                   Kovai PG brings it all together.
                 </p>
               </div>
@@ -233,29 +238,32 @@ export function LandingContent() {
       </section>
 
       {/* Featured Verified PGs */}
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
               Stays near Coimbatore campuses
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
               Listings with verified status indicators, transparent rent, and owner-updated bed counts.
             </p>
           </div>
           <Link
             href="/explore"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline shrink-0"
+            className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline shrink-0"
           >
-            Explore all listings
-            <ArrowRight className="h-4 w-4" />
+            <span>Explore all listings</span>
+            <ArrowRight
+              className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </Link>
         </div>
 
         {featured.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-12 text-center space-y-2">
+          <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-12 sm:py-14 text-center space-y-2">
             <p className="text-base font-semibold text-foreground">No PGs available yet</p>
-            <p className="mx-auto max-w-md text-sm text-muted-foreground">
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
               We&apos;re bringing real PGs, hostels and shared rooms across Coimbatore to Kovai PG. Please check back soon.
             </p>
           </div>
@@ -270,12 +278,12 @@ export function LandingContent() {
 
       {/* Browse by College */}
       <section className="border-y border-border bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-          <div className="max-w-xl mb-5 sm:mb-8">
-            <h2 className="text-[22px] sm:text-2xl font-semibold tracking-tight text-foreground">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <div className="max-w-xl mb-6 sm:mb-8">
+            <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
               Find a PG near your college
             </h2>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
               Select your campus to compare hostels and rooms sorted by distance from the gate.
             </p>
           </div>
@@ -289,14 +297,14 @@ export function LandingContent() {
                 <Link
                   key={college.id}
                   href={`/explore?college=${encodeURIComponent(college.id)}&sort=distance`}
-                  className="group flex min-w-0 min-h-[152px] sm:min-h-[164px] flex-col rounded-xl border border-border bg-background p-3.5 sm:p-4 hover:border-primary hover:shadow-[var(--shadow-subtle)] active:scale-[0.985] active:bg-surface/80 transition-all duration-150"
+                  className="group flex min-w-0 min-h-[152px] sm:min-h-[164px] flex-col rounded-xl border border-border bg-background p-3.5 sm:p-4 shadow-[var(--shadow-subtle)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-card-hover)] active:scale-[0.985] active:bg-surface/80"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
                       <GraduationCap className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <ArrowRight
-                      className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-muted-foreground group-hover:text-primary transition-colors"
+                      className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-muted-foreground transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-primary"
                       aria-hidden="true"
                     />
                   </div>
@@ -334,16 +342,25 @@ export function LandingContent() {
       </section>
 
       {/* Platform Features Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-5 sm:mb-8">
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
           <div className="max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">Features</p>
-            <h2 className="mt-1 text-[22px] sm:text-2xl font-semibold tracking-tight text-foreground">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
+              Features
+            </p>
+            <h2 className="mt-1.5 text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
               Everything you need to find the right stay.
             </h2>
           </div>
-          <Link href="/features" className="text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0">
-            View all features <ArrowRight className="h-4 w-4" />
+          <Link
+            href="/features"
+            className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline shrink-0"
+          >
+            <span>View all features</span>
+            <ArrowRight
+              className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </Link>
         </div>
 
@@ -353,10 +370,10 @@ export function LandingContent() {
             return (
               <div
                 key={f.title}
-                className="flex min-w-0 h-full items-start gap-3.5 rounded-xl border border-border bg-card p-4 sm:p-5"
+                className="flex min-w-0 h-full items-start gap-3.5 rounded-xl border border-border bg-card p-4 sm:p-5 shadow-[var(--shadow-subtle)] transition-all duration-200 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 space-y-1">
                   <h3 className="text-[15px] font-semibold leading-snug text-foreground">{f.title}</h3>
@@ -370,13 +387,15 @@ export function LandingContent() {
 
       {/* About & Trust Section */}
       <section className="border-y border-border bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 grid gap-10 lg:grid-cols-12 lg:items-start">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
           <div className="lg:col-span-6 space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">About Kovai PG</p>
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
+              About Kovai PG
+            </p>
+            <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
               Built for students. Designed for better stays.
             </h2>
-            <p className="text-sm sm:text-base leading-relaxed text-secondary-text">
+            <p className="text-sm sm:text-[15px] leading-relaxed text-secondary-text">
               Kovai PG is a student-focused accommodation discovery platform built to make finding a PG in Coimbatore simpler, faster and more transparent. Help students spend less time searching and more time settling into the right place.
             </p>
             <div className="pt-1">
@@ -386,17 +405,19 @@ export function LandingContent() {
             </div>
           </div>
 
-          <div className="lg:col-span-6 rounded-xl border border-border bg-background p-6 space-y-4">
-            <h3 className="text-base font-semibold text-foreground">
+          <div className="lg:col-span-6 rounded-xl border border-border bg-background p-5 sm:p-7 shadow-[var(--shadow-subtle)] space-y-4">
+            <h3 className="text-base font-semibold tracking-tight text-foreground">
               Why students can trust Kovai PG
             </h3>
             <ul className="grid gap-3 sm:grid-cols-2 text-sm text-secondary-text">
               {TRUST_PRINCIPLES.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <li key={item.label} className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
+                  <li key={item.label} className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="leading-snug">{item.label}</span>
                   </li>
                 );
               })}
@@ -406,21 +427,21 @@ export function LandingContent() {
       </section>
 
       {/* Public For Owners Section (NOT in navbar — leads to owner login/onboarding) */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-border bg-background p-8 sm:p-10 lg:p-12">
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+        <div className="rounded-2xl border border-border bg-surface/60 p-6 sm:p-10 lg:p-12 shadow-[var(--shadow-subtle)]">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-8 space-y-4">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
                 <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                 For Property Owners
               </div>
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+              <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
                 Have a PG in Coimbatore?
               </h2>
-              <p className="text-sm sm:text-base text-secondary-text">
+              <p className="text-sm sm:text-[15px] leading-relaxed text-secondary-text">
                 Reach students who are actively looking for a place to stay.
               </p>
-              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs font-medium text-foreground pt-1">
+              <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-[13px] font-medium text-foreground pt-1">
                 {[
                   "List your property",
                   "Add photos",
@@ -431,8 +452,8 @@ export function LandingContent() {
                   "Manage multiple properties",
                   "Build trust through verification",
                 ].map((benefit) => (
-                  <li key={benefit} className="flex items-center gap-1.5">
-                    <Check className="h-3.5 w-3.5 text-success shrink-0" />
+                  <li key={benefit} className="flex items-center gap-2">
+                    <Check className="h-3.5 w-3.5 text-success shrink-0" aria-hidden="true" />
                     <span>{benefit}</span>
                   </li>
                 ))}
@@ -442,7 +463,7 @@ export function LandingContent() {
               <Link href="/owner/login" className={buttonStyles("primary", "lg", "w-full justify-center")}>
                 List Your PG
               </Link>
-              <Link href="/owner/login" className={buttonStyles("outline", "md", "w-full justify-center")}>
+              <Link href="/owner/login" className={buttonStyles("outline", "lg", "w-full justify-center bg-background")}>
                 Owner Login
               </Link>
             </div>

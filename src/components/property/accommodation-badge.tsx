@@ -38,10 +38,10 @@ export function AccommodationBadge({
 
   const tone =
     label === "Girls"
-      ? "bg-pink-50 text-pink-800 border-pink-200"
+      ? "bg-pink-50 text-pink-800 border-pink-200/90"
       : label === "Mixed"
-        ? "bg-purple-50 text-purple-800 border-purple-200"
-        : "bg-blue-50 text-blue-800 border-blue-200";
+        ? "bg-purple-50 text-purple-800 border-purple-200/90"
+        : "bg-blue-50 text-blue-800 border-blue-200/90";
 
   const dotColor =
     label === "Girls"
@@ -53,8 +53,8 @@ export function AccommodationBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border font-semibold whitespace-nowrap shrink-0",
-        size === "md" ? "px-3 py-1 text-xs" : "px-2 py-0.5 text-[11px]",
+        "inline-flex items-center gap-1.5 rounded-full border font-semibold leading-tight tracking-[0.01em] whitespace-nowrap shrink-0",
+        size === "md" ? "px-3 py-1 text-xs" : "px-2.5 py-0.5 text-[11px]",
         tone,
         className
       )}

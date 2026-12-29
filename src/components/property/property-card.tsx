@@ -92,10 +92,10 @@ export function PropertyCard({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        "group flex flex-col overflow-hidden rounded-xl border bg-card transition-all duration-150",
+        "group flex flex-col overflow-hidden rounded-xl border bg-card transition-all duration-200",
         highlighted
           ? "border-primary ring-2 ring-primary/15 shadow-[var(--shadow-card-hover)]"
-          : "border-border hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]"
+          : "border-border shadow-[var(--shadow-subtle)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]"
       )}
     >
       {/* Image area with carousel */}
@@ -110,7 +110,7 @@ export function PropertyCard({
         </Link>
 
         {/* Top badges */}
-        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
+        <div className="pointer-events-none absolute left-2.5 top-2.5 flex max-w-[calc(100%-4.25rem)] sm:max-w-[calc(100%-5.75rem)] flex-wrap gap-1.5">
           {property.verificationStatus === "verified" && (
             <Badge variant="solid-dark" className="gap-1">
               <BadgeCheck className="h-3 w-3 text-emerald-300" aria-hidden="true" />
@@ -129,7 +129,7 @@ export function PropertyCard({
           onClick={handleToggleSave}
           aria-label={isSaved ? `Remove ${property.name} from saved` : `Save ${property.name}`}
           aria-pressed={isSaved}
-          className="absolute right-2.5 top-2.5 inline-flex h-8 items-center gap-1 rounded-full bg-background/95 px-2.5 text-xs font-semibold text-foreground shadow-sm transition hover:bg-background cursor-pointer"
+          className="absolute right-2.5 top-2.5 inline-flex h-9 w-9 sm:h-8 sm:w-auto items-center justify-center gap-1 rounded-full bg-background/95 sm:px-2.5 text-xs font-semibold text-foreground shadow-sm backdrop-blur-[2px] transition hover:bg-background cursor-pointer"
         >
           <Heart
             className={cn("h-3.5 w-3.5 transition-colors", isSaved ? "fill-danger text-danger" : "text-slate-700")}
@@ -145,7 +145,7 @@ export function PropertyCard({
               type="button"
               onClick={prevImg}
               aria-label="Previous photo"
-              className="absolute left-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shadow-sm cursor-pointer"
+              className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 h-7 w-7 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shadow-sm cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -153,17 +153,21 @@ export function PropertyCard({
               type="button"
               onClick={nextImg}
               aria-label="Next photo"
-              className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shadow-sm cursor-pointer"
+              className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shadow-sm cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-slate-950/35 via-slate-950/10 to-transparent"
+              aria-hidden="true"
+            />
             <div className="pointer-events-none absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1">
               {images.slice(0, 5).map((img, i) => (
                 <span
                   key={img.id}
                   className={cn(
                     "h-1.5 rounded-full transition-all",
-                    i === imgIndex ? "w-3.5 bg-white" : "w-1.5 bg-white/60"
+                    i === imgIndex ? "w-3.5 bg-white" : "w-1.5 bg-white/65"
                   )}
                 />
               ))}
@@ -173,7 +177,7 @@ export function PropertyCard({
       </div>
 
       {/* Card body — compact mobile rhythm */}
-      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+      <div className="flex flex-1 flex-col p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <AccommodationBadge gender={property.gender} type={property.type} />
         </div>
@@ -181,18 +185,18 @@ export function PropertyCard({
           <div className="min-w-0">
             <Link
               href={`/property/${property.id}`}
-              className="block truncate text-[15px] font-semibold text-foreground hover:text-primary transition-colors"
+              className="block truncate text-[15px] sm:text-base font-semibold tracking-tight leading-snug text-foreground hover:text-primary transition-colors"
             >
               {property.name}
             </Link>
             <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
               <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{property.location.area}, {property.location.city}</span>
+              <span className="truncate">{property.location.area}, {property.location.city}</span>
             </p>
           </div>
           <div className="shrink-0 text-right">
             {property.rating !== null ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-surface border border-border px-1.5 py-0.5 text-xs font-semibold text-foreground">
+              <span className="inline-flex items-center gap-1 rounded-md bg-surface border border-border px-1.5 py-0.5 text-xs font-semibold text-foreground tabular-nums">
                 <Star className="h-3 w-3 fill-amber-500 text-amber-500" aria-hidden="true" />
                 {property.rating.toFixed(1)}
               </span>
@@ -208,28 +212,28 @@ export function PropertyCard({
         {distValue !== null && distRef && (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary-text">
             <span className="inline-flex items-center gap-1 font-medium text-foreground">
-              <Navigation className="h-3 w-3 text-primary" aria-hidden="true" />
+              <Navigation className="h-3 w-3 text-primary shrink-0" aria-hidden="true" />
               {formatDistance(distValue)} from {distRef}
             </span>
           </div>
         )}
 
         {/* Price + sharing */}
-        <div className="mt-3 flex items-baseline justify-between gap-2">
-          <div>
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="min-w-0">
             {startingRent > 0 ? (
               <>
-                <span className="text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                <span className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
                   {formatINR(startingRent)}
                 </span>
-                <span className="text-xs text-muted-foreground"> / month</span>
+                <span className="text-xs font-medium text-muted-foreground"> / mo</span>
               </>
             ) : (
               <span className="text-sm font-medium text-muted-foreground">Rent not specified</span>
             )}
           </div>
           {primarySharing && (
-            <span className="text-xs font-medium text-secondary-text">
+            <span className="shrink-0 whitespace-nowrap rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-secondary-text">
               {primarySharing.label}
             </span>
           )}
@@ -237,21 +241,25 @@ export function PropertyCard({
 
         {/* Facilities line */}
         {topFacilities.length > 0 && (
-          <p className="mt-2 truncate text-xs text-muted-foreground">
+          <p className="mt-2.5 truncate text-xs text-muted-foreground">
             {topFacilities.join(" · ")}
           </p>
         )}
 
         {/* Freshness & stale warning */}
         {stale ? (
-          <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-warning">
+          <p className="mt-2 flex min-w-0 items-center gap-1 text-[11px] font-medium text-warning">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-            Availability may have changed · Updated {formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt)}
+            <span className="truncate">
+              Availability may have changed · Updated {formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt)}
+            </span>
           </p>
         ) : (
-          <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+          <p className="mt-2 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-            Updated {formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt)}
+            <span className="truncate">
+              Updated {formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt)}
+            </span>
           </p>
         )}
 
@@ -260,7 +268,7 @@ export function PropertyCard({
           <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 text-xs font-semibold",
+                "inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold",
                 property.availability.status === "full"
                   ? "text-danger"
                   : property.availability.status === "limited"
@@ -270,7 +278,7 @@ export function PropertyCard({
             >
               <span
                 className={cn(
-                  "h-1.5 w-1.5 rounded-full",
+                  "h-1.5 w-1.5 shrink-0 rounded-full",
                   property.availability.status === "full"
                     ? "bg-danger"
                     : property.availability.status === "limited"
@@ -279,20 +287,20 @@ export function PropertyCard({
                 )}
                 aria-hidden="true"
               />
-              {availabilityText}
+              <span className="truncate">{availabilityText}</span>
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
               {isOwnListing && (
                 <Link
                   href={`/owner/properties/${property.id}/edit`}
-                  className="rounded-lg border border-primary-border bg-primary-subtle px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+                  className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-primary-border bg-primary-subtle px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
                 >
                   Edit
                 </Link>
               )}
               <Link
                 href={`/property/${property.id}`}
-                className="rounded-lg border border-border-strong bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+                className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-border-strong bg-background px-3.5 text-xs font-semibold text-foreground hover:border-primary hover:bg-primary-subtle/50 hover:text-primary transition-colors"
               >
                 View Details
               </Link>
