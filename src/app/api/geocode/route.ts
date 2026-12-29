@@ -1,6 +1,7 @@
 import { requireActiveAccount } from "@/lib/auth-server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { privateJson } from "@/lib/api-error";
+import { getSiteUrl } from "@/lib/site-url";
 
 interface NominatimHit {
   place_id?: number;
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
 
     const res = await fetch(url.toString(), {
       headers: {
-        "User-Agent": "KovaiPG-LocationPicker/1.0 (+https://kovaipg.vercel.app)",
+        "User-Agent": `KovaiPG-LocationPicker/1.0 (+${getSiteUrl()})`,
         Accept: "application/json",
       },
       signal: AbortSignal.timeout(5000),

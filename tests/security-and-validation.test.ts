@@ -9,9 +9,16 @@ import { getPrismaErrorCode, handleApiError, safeId } from "../src/lib/api-error
 import { buildGoogleMapsDirectionsUrl } from "../src/lib/location-links";
 
 describe("SEO site URL normalization (AUD-005)", () => {
-  it("strips trailing slashes so sitemap URLs never contain double slashes", () => {
+  it("defaults to https://www.kovaipg.site and strips trailing slashes so sitemap URLs never contain double slashes", () => {
     const prev = process.env.NEXT_PUBLIC_SITE_URL;
     try {
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+      assert.equal(getSiteUrl(), "https://www.kovaipg.site");
+
+      process.env.NEXT_PUBLIC_SITE_URL = "https://www.kovaipg.site///";
+      assert.equal(getSiteUrl(), "https://www.kovaipg.site");
+      assert.equal(`${getSiteUrl()}/explore`, "https://www.kovaipg.site/explore");
+
       process.env.NEXT_PUBLIC_SITE_URL = "https://kovaipg.vercel.app///";
       assert.equal(getSiteUrl(), "https://kovaipg.vercel.app");
       assert.equal(`${getSiteUrl()}/explore`, "https://kovaipg.vercel.app/explore");

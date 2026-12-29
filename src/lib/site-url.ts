@@ -3,7 +3,7 @@
  * Strips trailing slashes so `${getSiteUrl()}/path` never produces `//path`.
  */
 export function getSiteUrl(): string {
-  const raw = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://kovaipg.vercel.app").trim();
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.kovaipg.site").trim();
   const normalized = raw.replace(/\/+$/, "");
   try {
     const parsed = new URL(normalized);
@@ -13,7 +13,7 @@ export function getSiteUrl(): string {
   } catch {
     // Fall back safely to default production origin
   }
-  return "https://kovaipg.vercel.app";
+  return "https://www.kovaipg.site";
 }
 
 export function getAllowedStorageOrigin(): string | null {
