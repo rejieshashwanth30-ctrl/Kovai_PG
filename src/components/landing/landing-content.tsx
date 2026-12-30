@@ -562,8 +562,8 @@ export function LandingContent() {
         </div>
       </section>
 
-      {/* Featured Verified PGs */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      {/* Featured Verified PGs (desktop/tablet only — mobile stays focused on discovery) */}
+      <section className="hidden md:block mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
           <div>
             <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
@@ -602,7 +602,7 @@ export function LandingContent() {
       </section>
 
       {/* Browse by College */}
-      <section className="border-y border-border bg-surface">
+      <section className="border-b border-border md:border-t bg-surface">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="max-w-xl mb-6 sm:mb-8">
             <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
