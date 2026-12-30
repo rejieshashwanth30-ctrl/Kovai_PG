@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { requireActiveAccount } from "@/lib/auth-server";
-import { getFirstValidationMessage, propertyCreateSchema } from "@/lib/validation";
+import { getFirstValidationMessage, isOwnedPropertyImageUrl, propertyCreateSchema } from "@/lib/validation";
 import { mapPropertyFromDb, toDbAccommodationType, toDbGender } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { handleApiError, privateJson, safeId } from "@/lib/api-error";
@@ -53,6 +53,17 @@ export async function POST(request: Request) {
         { error: "This owner account is currently suspended." },
         { status: 403 }
       );
+    }
+
+    // Prevent cross-owner image hijacking: non-admin owners can only attach images inside their own folder
+    if (auth.ctx.role !== "admin") {
+      const invalidImage = body.images.find((img) => !isOwnedPropertyImageUrl(img.url, ownerId));
+      if (invalidImage) {
+        return privateJson(
+          { error: "Images must be uploaded under your own owner account." },
+          { status: 403 }
+        );
+      }
     }
 
     // Validate nearbyColleges IDs exist so invalid IDs return 400 rather than P2003 -> 500

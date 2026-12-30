@@ -23,6 +23,13 @@ export async function POST(request: Request) {
     }
 
     const body = parsed.data;
+    const moveInDate = new Date(`${body.preferredMoveInDate}T00:00:00.000Z`);
+    if (
+      Number.isNaN(moveInDate.getTime()) ||
+      moveInDate.toISOString().slice(0, 10) !== body.preferredMoveInDate
+    ) {
+      return privateJson({ error: "Please select a valid move-in date." }, { status: 400 });
+    }
     const prisma = await getDb();
     const property = await prisma.property.findUnique({
       where: { id: body.propertyId },
@@ -127,7 +134,7 @@ export async function POST(request: Request) {
           occupants: body.occupants ?? 1,
           foodPreference: body.foodPreference ?? null,
           acPreference: body.acPreference ?? null,
-          preferredMoveInDate: new Date(body.preferredMoveInDate),
+          preferredMoveInDate: moveInDate,
           message: fallbackMessage,
           status: "sent",
           timeline: {

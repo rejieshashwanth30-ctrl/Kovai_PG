@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getAuthenticatedContext, requireActiveAccount } from "@/lib/auth-server";
 import { getFirstValidationMessage, propertyPatchSchema } from "@/lib/validation";
-import { mapPropertyFromDb, toDbAccommodationType, toDbGender } from "@/lib/prisma-mappers";
+import { mapPropertyFromDb, toDbAccommodationType, toDbGender, toPublicProperty } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { handleApiError, privateJson, safeId } from "@/lib/api-error";
 import { createAdminClient, isSupabaseAdminConfigured } from "@/lib/supabase-admin";
@@ -19,7 +19,14 @@ function extractOwnedStoragePath(url: string, ownerId: string): string | null {
     if (idx === -1) return null;
     const rawPath = decodeURIComponent(parsed.pathname.slice(idx + STORAGE_PUBLIC_MARKER.length));
     // Strictly confine deletion to the owning owner's folder to prevent cross-owner deletion
-    if (!rawPath.startsWith(`${ownerId}/`) || rawPath.includes("..")) return null;
+    if (
+      !rawPath.startsWith(`${ownerId}/`) ||
+      rawPath.includes("..") ||
+      rawPath.includes("\\") ||
+      rawPath.includes("\0")
+    ) {
+      return null;
+    }
     return rawPath;
   } catch {
     return null;
@@ -29,6 +36,9 @@ function extractOwnedStoragePath(url: string, ownerId: string): string | null {
 export async function GET(_request: Request, { params }: { params: Params }) {
   try {
     const { id } = await params;
+    if (!id || id.length > 100) {
+      return NextResponse.json({ error: "Invalid property ID." }, { status: 400 });
+    }
     const prisma = await getDb();
     const property = await prisma.property.findUnique({
       where: { id },
@@ -47,16 +57,17 @@ export async function GET(_request: Request, { params }: { params: Params }) {
       (property.listingStatus === "active" || property.listingStatus === "full") &&
       property.verificationStatus === "verified";
 
-    if (!isPubliclyVisible) {
-      const ctx = await getAuthenticatedContext();
-      const canInspectUnapproved =
-        ctx && (ctx.role === "admin" || ctx.user.id === property.ownerId);
-      if (!canInspectUnapproved) {
-        return privateJson({ error: "Property not found." }, { status: 404 });
-      }
+    const ctx = await getAuthenticatedContext();
+    const isOwnerOrAdmin =
+      Boolean(ctx) && (ctx!.role === "admin" || ctx!.user.id === property.ownerId);
+
+    if (!isPubliclyVisible && !isOwnerOrAdmin) {
+      return privateJson({ error: "Property not found." }, { status: 404 });
     }
-    return NextResponse.json(mapPropertyFromDb(property), {
-      headers: { "Cache-Control": isPubliclyVisible ? "no-store" : "private, no-store" },
+
+    const mapped = mapPropertyFromDb(property);
+    return NextResponse.json(isOwnerOrAdmin ? mapped : toPublicProperty(mapped), {
+      headers: { "Cache-Control": isOwnerOrAdmin ? "private, no-store" : "no-store" },
     });
   } catch (err) {
     return handleApiError("GET /api/properties/[id]", err);
@@ -72,6 +83,9 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
 
   try {
     const { id } = await params;
+    if (!id || id.length > 100) {
+      return privateJson({ error: "Invalid property ID." }, { status: 400 });
+    }
     const raw = await request.json();
     const parsed = propertyPatchSchema.safeParse(raw);
     if (!parsed.success) {
@@ -353,6 +367,9 @@ export async function DELETE(request: Request, { params }: { params: Params }) {
 
   try {
     const { id } = await params;
+    if (!id || id.length > 100) {
+      return privateJson({ error: "Invalid property ID." }, { status: 400 });
+    }
     const prisma = await getDb();
     const existing = await prisma.property.findUnique({
       where: { id },

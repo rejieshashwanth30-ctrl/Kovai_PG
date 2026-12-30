@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { requireActiveAccount, requireAuth } from "@/lib/auth-server";
-import { mapPropertyFromDb } from "@/lib/prisma-mappers";
+import { mapPropertyFromDb, toPublicProperty } from "@/lib/prisma-mappers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getPrismaErrorCode, handleApiError, privateJson } from "@/lib/api-error";
 
@@ -72,7 +72,12 @@ export async function GET() {
 
     return privateJson({
       savedIds: visible.map((r) => r.propertyId),
-      properties: visible.map((r) => mapPropertyFromDb(r.property)),
+      properties: visible.map((r) => {
+        const mapped = mapPropertyFromDb(r.property);
+        const canSeeInternal =
+          auth.ctx.role === "admin" || r.property.ownerId === auth.ctx.user.id;
+        return canSeeInternal ? mapped : toPublicProperty(mapped);
+      }),
     });
   } catch (err) {
     return handleApiError("GET /api/student/saved", err);

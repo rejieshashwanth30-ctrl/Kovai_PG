@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isAllowedPropertyImageUrl, propertyCreateSchema, propertyPatchSchema } from "../src/lib/validation";
+import {
+  isAllowedPropertyImageUrl,
+  isOwnedPropertyImageUrl,
+  propertyCreateSchema,
+  propertyPatchSchema,
+  reviewCreateSchema,
+} from "../src/lib/validation";
+import { mapOwnerFromDb, toPublicProperty } from "../src/lib/prisma-mappers";
+import type { Property } from "../src/types/domain";
 import { getSiteUrl } from "../src/lib/site-url";
 import { sanitizePostAuthPath } from "../src/lib/auth-errors";
 import { escapeHtml, safeRedirectPath, sanitizeImageUrl } from "../src/lib/security";
@@ -250,5 +258,87 @@ describe("Google Maps directions link builder", () => {
     assert.equal(buildGoogleMapsDirectionsUrl({ lat: 95, lng: 77.0 }), null);
     assert.equal(buildGoogleMapsDirectionsUrl({ lat: 11.0, lng: 200 }), null);
     assert.equal(buildGoogleMapsDirectionsUrl({ lat: "11.0", lng: "77.0" }), null);
+  });
+});
+
+describe("Final pre-launch security hardening", () => {
+  it("blocks cross-owner Supabase Storage image linking and path traversal", () => {
+    const prev = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    try {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = "https://zbtbbqzjqcdjdqmthxql.supabase.co";
+      const ownUrl =
+        "https://zbtbbqzjqcdjdqmthxql.supabase.co/storage/v1/object/public/property-images/owner-a/photo.webp";
+      const otherUrl =
+        "https://zbtbbqzjqcdjdqmthxql.supabase.co/storage/v1/object/public/property-images/owner-b/photo.webp";
+      const traversalUrl =
+        "https://zbtbbqzjqcdjdqmthxql.supabase.co/storage/v1/object/public/property-images/owner-a/%2e%2e/owner-b/photo.webp";
+      const backslashUrl =
+        "https://zbtbbqzjqcdjdqmthxql.supabase.co/storage/v1/object/public/property-images/owner-a\\..\\owner-b/photo.webp";
+
+      assert.equal(isOwnedPropertyImageUrl(ownUrl, "owner-a"), true);
+      assert.equal(isOwnedPropertyImageUrl(otherUrl, "owner-a"), false);
+      assert.equal(isOwnedPropertyImageUrl(traversalUrl, "owner-a"), false);
+      assert.equal(isOwnedPropertyImageUrl(backslashUrl, "owner-a"), false);
+      assert.equal(isOwnedPropertyImageUrl("/storage/v1/object/public/property-images/owner-b/x.webp", "owner-a"), false);
+      assert.equal(isOwnedPropertyImageUrl("/brand/kovaipg-logo.png", "owner-a"), true);
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      else process.env.NEXT_PUBLIC_SUPABASE_URL = prev;
+    }
+  });
+
+  it("strips private analytics counters and moderation notes in toPublicProperty()", () => {
+    const sample = {
+      id: "prop-1",
+      verificationNote: "Internal reviewer note",
+      viewsCount: 420,
+      savesCount: 35,
+      enquiriesCount: 12,
+      contactClicksCount: 9,
+      whatsappClicksCount: 6,
+      phoneClicksCount: 3,
+      directionsClicksCount: 14,
+    } as Property;
+
+    const pub = toPublicProperty(sample);
+    assert.equal(pub.verificationNote, undefined);
+    assert.equal(pub.viewsCount, 0);
+    assert.equal(pub.savesCount, 0);
+    assert.equal(pub.enquiriesCount, 0);
+    assert.equal(pub.contactClicksCount, 0);
+    assert.equal(pub.whatsappClicksCount, 0);
+    assert.equal(pub.phoneClicksCount, 0);
+    assert.equal(pub.directionsClicksCount, 0);
+  });
+
+  it("never exposes raw whatsappRef in mapOwnerFromDb()", () => {
+    const mapped = mapOwnerFromDb({
+      id: "own-1",
+      name: "Test Owner",
+      email: "owner@example.com",
+      maskedPhone: "+91 ••••• ••321",
+      whatsappRef: "919876543321",
+      verified: true,
+      memberSince: new Date("2026-12-01T00:00:00Z"),
+      responseTimeLabel: "Replies within 2 hrs",
+      responseRatePercent: 95,
+      status: "active",
+    });
+
+    assert.equal("whatsappRef" in mapped, false);
+    assert.equal(mapped.whatsappRef, undefined);
+    assert.equal(mapped.hasWhatsapp, true);
+  });
+
+  it("enforces integer ratings 1..5 in reviewCreateSchema", () => {
+    const base = {
+      action: "create" as const,
+      propertyId: "prop-1",
+      comment: "Clean hostel with good Wi-Fi and friendly owner.",
+    };
+    assert.equal(reviewCreateSchema.safeParse({ ...base, rating: 5 }).success, true);
+    assert.equal(reviewCreateSchema.safeParse({ ...base, rating: 4.5 }).success, false);
+    assert.equal(reviewCreateSchema.safeParse({ ...base, rating: 0 }).success, false);
+    assert.equal(reviewCreateSchema.safeParse({ ...base, rating: 6 }).success, false);
   });
 });

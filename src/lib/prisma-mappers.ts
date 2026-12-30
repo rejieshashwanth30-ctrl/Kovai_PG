@@ -243,7 +243,6 @@ export function mapOwnerFromDb(o: {
     bio: o.bio ?? undefined,
     area: o.area ?? undefined,
     maskedPhone: o.maskedPhone,
-    whatsappRef: o.whatsappRef,
     hasWhatsapp: digits.length >= 10,
     verified: o.verified,
     memberSince: o.memberSince.toISOString().slice(0, 10),
@@ -377,6 +376,24 @@ export function mapReportFromDb(r: {
     status: r.status,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * Strips private owner analytics counters and internal admin moderation notes
+ * before returning a Property record to unauthenticated users or non-owners.
+ */
+export function toPublicProperty(property: Property): Property {
+  return {
+    ...property,
+    verificationNote: undefined,
+    viewsCount: 0,
+    savesCount: 0,
+    enquiriesCount: 0,
+    contactClicksCount: 0,
+    whatsappClicksCount: 0,
+    phoneClicksCount: 0,
+    directionsClicksCount: 0,
   };
 }
 

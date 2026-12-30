@@ -8,11 +8,15 @@ import {
   mapReportFromDb,
   mapStudentFromDb,
 } from "@/lib/prisma-mappers";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { handleApiError, privateJson } from "@/lib/api-error";
 
 const OVERVIEW_LIMIT = 200;
 
-export async function GET() {
+export async function GET(request: Request) {
+  const limited = checkRateLimit(request, "admin:overview", 60, 60_000);
+  if (limited) return limited;
+
   const auth = await requireRole(["admin"]);
   if (auth.errorResponse) return auth.errorResponse;
 

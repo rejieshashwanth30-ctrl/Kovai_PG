@@ -25,6 +25,39 @@ export function isAllowedPropertyImageUrl(val: string): boolean {
   }
 }
 
+/**
+ * Verifies a Supabase Storage property-images URL belongs strictly to `ownerId`'s folder.
+ * Blocks cross-owner image hijacking and path-traversal encodings (e.g. `..`, `%2e`, `\`).
+ * Relative same-origin paths (not protocol-relative `//`) are permitted only if not targeting storage.
+ */
+export function isOwnedPropertyImageUrl(val: string, ownerId: string): boolean {
+  const trimmed = val.trim();
+  if (!trimmed || !ownerId) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\\")) {
+    return !trimmed.includes("/storage/v1/object/") && !trimmed.includes("..");
+  }
+  if (!isAllowedPropertyImageUrl(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const marker = "/storage/v1/object/public/property-images/";
+    const idx = parsed.pathname.indexOf(marker);
+    if (idx === -1) return false;
+    const rawSegment = parsed.pathname.slice(idx + marker.length);
+    const decoded = decodeURIComponent(rawSegment);
+    if (
+      decoded.includes("..") ||
+      decoded.includes("\\") ||
+      decoded.includes("\0") ||
+      !decoded.startsWith(`${ownerId}/`)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const safeUrlSchema = z
   .string()
   .trim()
@@ -335,7 +368,7 @@ export const locationPatchSchema = z.object({
 export const reviewCreateSchema = z.object({
   action: z.literal("create"),
   propertyId: z.string().min(1).max(80),
-  rating: z.number().min(1).max(5),
+  rating: z.number().int().min(1).max(5),
   comment: z.string().trim().min(10).max(1000),
   roomContext: z.string().trim().max(80).optional(),
 });
