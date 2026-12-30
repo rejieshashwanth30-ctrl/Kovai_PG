@@ -151,11 +151,11 @@ body {
   animation: kovai-slide-up 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Homepage hero restrained entrance & ambient drift */
+/* Homepage restrained entrance transitions */
 @keyframes kovai-hero-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -166,7 +166,7 @@ body {
 @keyframes kovai-hero-enter-media {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.985);
+    transform: translate3d(0, 10px, 0) scale(0.99);
   }
   to {
     opacity: 1;
@@ -174,69 +174,20 @@ body {
   }
 }
 
-@keyframes kovai-hero-drift-left {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(2px, -4px, 0) scale(1.02);
-  }
-}
-
-@keyframes kovai-hero-drift-right {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-3px, 4px, 0) scale(1.02);
-  }
-}
-
-@keyframes kovai-hero-drift-subtle {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(3px, 3px, 0) scale(1.015);
-  }
-}
-
 .hero-enter {
-  animation: kovai-hero-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: kovai-hero-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .hero-enter-media {
-  animation: kovai-hero-enter-media 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.hero-drift-left {
-  animation: kovai-hero-drift-left 18s ease-in-out infinite;
-  will-change: transform;
-}
-
-.hero-drift-right {
-  animation: kovai-hero-drift-right 21s ease-in-out infinite;
-  will-change: transform;
-}
-
-.hero-drift-subtle {
-  animation: kovai-hero-drift-subtle 24s ease-in-out infinite;
-  will-change: transform;
+  animation: kovai-hero-enter-media 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-enter,
-  .hero-enter-media,
-  .hero-drift-left,
-  .hero-drift-right,
-  .hero-drift-subtle {
+  .hero-enter-media {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
-    will-change: auto;
   }
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,12 +22,18 @@ import {
   Flag,
   Star,
   Check,
+  BedDouble,
+  DoorOpen,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { useMarketplace } from "@/context/marketplace-context";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { LocationSearch } from "@/components/search/location-search";
 import { PropertyCard } from "@/components/property/property-card";
+import { PropertyImage } from "@/components/ui/property-image";
 import { buttonStyles } from "@/components/ui/button";
+import { getPrimaryImage } from "@/lib/property-utils";
 import { cn } from "@/lib/utils";
 
 const PROBLEM_POINTS = [
@@ -79,20 +86,100 @@ const POPULAR_CHIP_NAMES = [
   "Sitra",
 ];
 
+const HERO_SLIDES = [
+  {
+    id: "pgs",
+    title: "Find your stay in Kovai",
+    subtitle: "PGs · Rooms · Hostels across Coimbatore",
+    ctaLabel: "Explore PGs",
+    href: "/explore?q=PG",
+    image: "/hero/pg-room.webp",
+    alt: "Clean modern PG room in Coimbatore with study desk, single bed, and natural daylight",
+  },
+  {
+    id: "rooms",
+    title: "Private & shared rooms",
+    subtitle: "Compare rent, sharing options, and availability",
+    ctaLabel: "Browse Rooms",
+    href: "/explore?q=Room",
+    image: "/hero/shared-room.webp",
+    alt: "Bright two-sharing student room in Coimbatore with wooden beds, wardrobe, and natural light",
+  },
+  {
+    id: "hostels",
+    title: "Hostels near your college",
+    subtitle: "Direct owner contact · No brokerage",
+    ctaLabel: "Explore Hostels",
+    href: "/explore?q=Hostel",
+    image: "/hero/hostel-exterior.webp",
+    alt: "Modern three-story student hostel building in a quiet Coimbatore neighbourhood",
+  },
+] as const;
+
+const STAY_CATEGORIES = [
+  {
+    id: "pgs",
+    title: "PGs",
+    desc: "Comfortable stays",
+    href: "/explore?q=PG",
+    icon: BedDouble,
+    iconClass: "bg-primary-subtle text-primary",
+  },
+  {
+    id: "rooms",
+    title: "Rooms",
+    desc: "Private & shared",
+    href: "/explore?q=Room",
+    icon: DoorOpen,
+    iconClass: "bg-amber-50 text-amber-700",
+  },
+  {
+    id: "hostels",
+    title: "Hostels",
+    desc: "Near campuses",
+    href: "/explore?q=Hostel",
+    icon: Building2,
+    iconClass: "bg-success-subtle text-success",
+  },
+] as const;
+
 export function LandingContent() {
   const router = useRouter();
   const { properties, locations, showToast } = useMarketplace();
+  const [activeSlide, setActiveSlide] = useState(0);
 
   const activeProperties = properties.filter(
     (p) => p.listingStatus !== "paused" && p.listingStatus !== "draft" && p.listingStatus !== "suspended"
   );
-  const featured = activeProperties
-    .filter((p) => p.verificationStatus === "verified" && p.availability.status !== "full")
+  const verifiedProperties = activeProperties.filter(
+    (p) => p.verificationStatus === "verified"
+  );
+  const featured = verifiedProperties
+    .filter((p) => p.availability.status !== "full")
     .slice(0, 6);
 
   const popularLocations = locations.filter(
     (l) => l.active && POPULAR_CHIP_NAMES.includes(l.name)
   );
+
+  // Only show a location card photo if a real verified listing in that locality has an image
+  const realImageByArea = new Map<string, { url: string; alt: string }>();
+  for (const prop of verifiedProperties) {
+    const areaKey = prop.location.area.toLowerCase();
+    if (realImageByArea.has(areaKey)) continue;
+    const primary = getPrimaryImage(prop);
+    if (primary?.url) {
+      realImageByArea.set(areaKey, { url: primary.url, alt: `${prop.location.area} stay` });
+    }
+  }
+
+  function prevSlide() {
+    setActiveSlide((prev) => (prev === 0 ? HERO_SLIDES.length - 1 : prev - 1));
+  }
+
+  function nextSlide() {
+    setActiveSlide((prev) => (prev === HERO_SLIDES.length - 1 ? 0 : prev + 1));
+  }
 
   function handleUseMyLocation() {
     if (!navigator.geolocation) {
@@ -121,130 +208,37 @@ export function LandingContent() {
 
   return (
     <>
-      {/* Hero Section — Real Accommodation Discovery Environment */}
-      <section className="relative border-b border-border bg-gradient-to-b from-surface/55 via-background to-background">
-        {/* Ambient layered accommodation photography (desktop/laptop only — overflow isolated so search dropdown never clips) */}
-        <div
-          className="pointer-events-none absolute inset-0 z-0 hidden overflow-hidden lg:block"
-          aria-hidden="true"
-        >
-          {/* Left primary: modern Indian PG bedroom */}
-          <div
-            className="hero-enter-media absolute left-[-96px] top-7 w-[240px] xl:left-[-12px] xl:w-[260px] 2xl:left-8 2xl:w-[305px]"
-            style={{ animationDelay: "120ms" }}
-          >
-            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/80 bg-muted shadow-[0_14px_40px_-20px_rgb(15_23_42/0.2)]">
-              <div className="hero-drift-left relative h-full w-full">
-                <Image
-                  src="/hero/pg-room.webp"
-                  alt=""
-                  fill
-                  sizes="(min-width: 1536px) 305px, (min-width: 1280px) 260px, 240px"
-                  loading="eager"
-                  className="object-cover"
-                />
+      {/* Mobile-First Accommodation Discovery Home */}
+      <section className="border-b border-border bg-background">
+        <div className="mx-auto max-w-7xl space-y-5 px-4 pb-8 pt-4 sm:space-y-6 sm:px-6 sm:pb-12 sm:pt-6 lg:space-y-8 lg:px-8 lg:pb-14 lg:pt-8">
+          {/* Compact heading + Search immediately accessible */}
+          <div className="relative z-20 space-y-3 sm:space-y-4">
+            <div className="hero-enter flex items-baseline justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[34px]">
+                  Find your perfect PG in Kovai.
+                </h1>
+                <p className="mt-0.5 hidden text-sm text-secondary-text sm:block">
+                  Discover PGs, hostels and shared rooms across Coimbatore.
+                </p>
               </div>
-              <div className="absolute inset-0 bg-gradient-to-l from-background/85 via-background/20 to-transparent" />
-              <div className="absolute bottom-3 left-3 hidden xl:flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/95 px-2.5 py-1 shadow-[var(--shadow-subtle)]">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-primary">
-                  PG
-                </span>
-                <span className="h-2.5 w-px bg-border-strong" />
-                <span className="text-[11px] font-medium text-secondary-text">
-                  Comfortable stays
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Left secondary: 2-sharing room (xl+ only for calm asymmetric depth) */}
-          <div
-            className="hero-enter-media absolute bottom-7 left-10 hidden w-[178px] xl:block 2xl:left-24 2xl:w-[200px]"
-            style={{ animationDelay: "300ms" }}
-          >
-            <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border/80 bg-muted opacity-[0.94] shadow-[0_12px_30px_-18px_rgb(15_23_42/0.2)]">
-              <div className="hero-drift-subtle relative h-full w-full">
-                <Image
-                  src="/hero/shared-room.webp"
-                  alt=""
-                  fill
-                  sizes="(min-width: 1536px) 200px, 178px"
-                  loading="lazy"
-                  className="object-cover"
-                />
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-l from-background/75 via-background/15 to-transparent" />
-              <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-md border border-border/80 bg-background/95 px-2 py-0.5 shadow-[var(--shadow-subtle)]">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.05em] text-primary">
-                  Shared Room
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right primary: Coimbatore student hostel exterior */}
-          <div
-            className="hero-enter-media absolute right-[-92px] top-1/2 w-[250px] -translate-y-1/2 xl:right-[-12px] xl:w-[270px] 2xl:right-8 2xl:w-[320px]"
-            style={{ animationDelay: "220ms" }}
-          >
-            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/80 bg-muted shadow-[0_16px_44px_-22px_rgb(15_23_42/0.22)]">
-              <div className="hero-drift-right relative h-full w-full">
-                <Image
-                  src="/hero/hostel-exterior.webp"
-                  alt=""
-                  fill
-                  sizes="(min-width: 1536px) 320px, (min-width: 1280px) 270px, 250px"
-                  loading="eager"
-                  className="object-cover"
-                />
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-r from-background/85 via-background/15 to-transparent" />
-              <div className="absolute bottom-3 right-3 hidden xl:flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/95 px-2.5 py-1 shadow-[var(--shadow-subtle)]">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-primary">
-                  Hostel
-                </span>
-                <span className="h-2.5 w-px bg-border-strong" />
-                <span className="text-[11px] font-medium text-secondary-text">
-                  Near your college
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Soft center radial fade guaranteeing crisp readability for headline & search */}
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_78%_at_50%_46%,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0.55)_56%,rgba(255,255,255,0)_100%)]" />
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-7xl px-4 pb-10 pt-8 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-          <div className="mx-auto max-w-2xl space-y-5 sm:space-y-6 lg:space-y-7 text-center">
-            <div
-              className="hero-enter inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-secondary-text shadow-[var(--shadow-subtle)]"
-              style={{ animationDelay: "220ms" }}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-              Find. Compare. Stay. — Coimbatore
-            </div>
-
-            <div className="space-y-3 sm:space-y-4">
-              <h1
-                className="hero-enter text-balance text-[32px] font-semibold tracking-tight text-foreground leading-[1.12] sm:text-5xl sm:leading-[1.08] lg:text-[52px]"
-                style={{ animationDelay: "340ms" }}
+              <Link
+                href="/explore"
+                className="group hidden shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline sm:inline-flex"
               >
-                Find your perfect PG in Kovai.
-              </h1>
-              <p
-                className="hero-enter mx-auto max-w-xl text-[15px] sm:text-lg leading-relaxed text-secondary-text"
-                style={{ animationDelay: "500ms" }}
-              >
-                Discover PGs, hostels and shared rooms near your college, workplace or preferred area — with rent, facilities, availability and location all in one place.
-              </p>
+                <span>
+                  {activeProperties.length > 0
+                    ? `Browse all ${activeProperties.length} ${activeProperties.length === 1 ? "listing" : "listings"}`
+                    : "Explore all"}
+                </span>
+                <ArrowRight
+                  className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
             </div>
 
-            {/* Unified Search Module */}
-            <div
-              className="hero-enter mx-auto max-w-[680px] space-y-3.5 sm:space-y-4 pt-1 text-left"
-              style={{ animationDelay: "660ms" }}
-            >
+            <div className="hero-enter max-w-3xl" style={{ animationDelay: "60ms" }}>
               <LocationSearch
                 label="Where do you want to stay?"
                 placeholder="Search PGs, areas or colleges"
@@ -252,101 +246,267 @@ export function LandingContent() {
                 size="lg"
                 onUseMyLocation={handleUseMyLocation}
               />
+            </div>
+          </div>
 
-              {activeProperties.length > 0 && (
-                <div
-                  className="hero-enter flex items-center justify-center"
-                  style={{ animationDelay: "780ms" }}
+          {/* Featured Accommodation Hero — native snap carousel on mobile, controlled slider on desktop */}
+          <div
+            className="hero-enter-media relative z-10"
+            style={{ animationDelay: "120ms" }}
+          >
+            {/* Mobile / Tablet: swipeable rounded image-led card strip with subtle peek */}
+            <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 no-scrollbar sm:mx-0 sm:px-0 lg:hidden">
+              {HERO_SLIDES.map((slide, idx) => (
+                <Link
+                  key={slide.id}
+                  href={slide.href}
+                  className="group relative aspect-[16/10] max-h-[228px] w-[88%] shrink-0 snap-start overflow-hidden rounded-[20px] border border-border/80 bg-muted shadow-[var(--shadow-subtle)] sm:max-h-[260px] sm:w-[76%]"
                 >
-                  <Link
-                    href="/explore"
-                    className="group inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
-                  >
-                    <span>
-                      Browse all {activeProperties.length}{" "}
-                      {activeProperties.length === 1 ? "listing" : "listings"}
+                  <Image
+                    src={slide.image}
+                    alt={slide.alt}
+                    fill
+                    sizes="(min-width: 640px) 76vw, 88vw"
+                    priority={idx === 0}
+                    loading={idx === 0 ? "eager" : "lazy"}
+                    className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+                  <div
+                    className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/40 to-transparent"
+                    aria-hidden="true"
+                  />
+                  <div className="absolute inset-0 flex flex-col justify-end p-5 text-white">
+                    <h2 className="text-xl font-semibold tracking-tight leading-tight sm:text-2xl">
+                      {slide.title}
+                    </h2>
+                    <p className="mt-1 max-w-[26ch] text-xs font-medium text-white/90 sm:text-sm">
+                      {slide.subtitle}
+                    </p>
+                    <span className="mt-3.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-900 shadow-sm">
+                      {slide.ctaLabel}
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
-                    <ArrowRight
-                      className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            {/* Desktop: clean full-width image-led hero carousel with prev/next + dots */}
+            <div className="relative hidden overflow-hidden rounded-[22px] border border-border bg-muted shadow-[var(--shadow-subtle)] lg:block">
+              <div
+                className="flex transition-transform duration-500 ease-out motion-reduce:transition-none"
+                style={{ transform: `translateX(-${activeSlide * 100}%)` }}
+              >
+                {HERO_SLIDES.map((slide, idx) => (
+                  <div
+                    key={slide.id}
+                    aria-hidden={idx !== activeSlide}
+                    className="relative aspect-[24/9] max-h-[380px] w-full shrink-0"
+                  >
+                    <Image
+                      src={slide.image}
+                      alt={slide.alt}
+                      fill
+                      sizes="(min-width: 1280px) 1216px, 95vw"
+                      priority={idx === 0}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      className="object-cover"
+                    />
+                    <div
+                      className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/38 to-slate-950/5"
+                      aria-hidden="true"
+                    />
+                    <div className="absolute inset-0 flex flex-col justify-center px-10 xl:px-14 text-white">
+                      <p className="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-[2px]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        Find. Compare. Stay. — Coimbatore
+                      </p>
+                      <h2 className="mt-3 max-w-lg text-3xl font-semibold tracking-tight leading-[1.12] xl:text-4xl">
+                        {slide.title}
+                      </h2>
+                      <p className="mt-2 max-w-md text-sm text-white/90 xl:text-base">
+                        {slide.subtitle}
+                      </p>
+                      <div className="mt-5">
+                        <Link
+                          href={slide.href}
+                          tabIndex={idx === activeSlide ? 0 : -1}
+                          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-surface"
+                        >
+                          {slide.ctaLabel}
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={prevSlide}
+                aria-label="Previous featured slide"
+                className="absolute left-3.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-slate-950/45 text-white backdrop-blur-[2px] transition-colors hover:bg-slate-950/70 cursor-pointer"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={nextSlide}
+                aria-label="Next featured slide"
+                className="absolute right-3.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-slate-950/45 text-white backdrop-blur-[2px] transition-colors hover:bg-slate-950/70 cursor-pointer"
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+
+              <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2">
+                {HERO_SLIDES.map((slide, idx) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    onClick={() => setActiveSlide(idx)}
+                    aria-label={`Show ${slide.ctaLabel}`}
+                    aria-current={idx === activeSlide ? "true" : undefined}
+                    className={cn(
+                      "h-2 rounded-full transition-all cursor-pointer",
+                      idx === activeSlide ? "w-6 bg-white" : "w-2 bg-white/55 hover:bg-white/80"
+                    )}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Accommodation Categories */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                Explore stays
+              </h2>
+              <Link
+                href="/explore"
+                className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline sm:hidden"
+              >
+                Browse all
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0">
+              {STAY_CATEGORIES.map((cat, idx) => {
+                const Icon = cat.icon;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={cat.href}
+                    style={{ animationDelay: `${160 + idx * 45}ms` }}
+                    className="hero-enter group flex min-h-[112px] w-[142px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-subtle)] transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-card-hover)] active:scale-[0.98] sm:w-auto sm:flex-row sm:items-center sm:justify-start sm:gap-4 sm:min-h-[88px]"
+                  >
+                    <span
+                      className={cn(
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                        cat.iconClass
+                      )}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold leading-tight text-foreground">
+                        {cat.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {cat.desc}
+                      </p>
+                    </div>
+                    <ChevronRight
+                      className="ml-auto hidden h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary sm:block"
                       aria-hidden="true"
                     />
                   </Link>
-                </div>
-              )}
+                );
+              })}
+            </div>
+          </div>
 
-              {/* Mobile & Tablet accommodation preview (keeps text sharp and search above the fold) */}
-              <div
-                className="hero-enter-media pt-1 lg:hidden"
-                style={{ animationDelay: "360ms" }}
+          {/* Popular Locations in Kovai (real data only — photos strictly from verified listings) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                Popular in Kovai
+              </h2>
+              <Link
+                href="/explore#locations"
+                className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
               >
-                <div className="mx-auto grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="relative aspect-[16/9] max-h-[188px] w-full overflow-hidden rounded-2xl border border-border bg-muted shadow-[var(--shadow-subtle)] sm:aspect-[4/3] sm:max-h-none">
-                    <Image
-                      src="/hero/pg-room.webp"
-                      alt="Clean modern PG room in Coimbatore with study desk, single bed, and natural daylight"
-                      fill
-                      sizes="(min-width: 640px) 280px, calc(100vw - 2rem)"
-                      priority
-                      className="object-cover"
-                    />
-                    <div
-                      className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-950/35 via-slate-950/10 to-transparent"
-                      aria-hidden="true"
-                    />
-                    <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-[var(--shadow-subtle)]">
-                      <span className="text-primary">PG</span>
-                      <span className="text-muted-foreground font-normal sm:hidden">
-                        · Hostels · Shared Rooms
-                      </span>
-                      <span className="hidden text-muted-foreground font-normal sm:inline">
-                        · Comfortable stays
-                      </span>
-                    </span>
-                  </div>
+                See all
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
 
-                  <div className="relative hidden aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-muted shadow-[var(--shadow-subtle)] sm:block">
-                    <Image
-                      src="/hero/hostel-exterior.webp"
-                      alt="Modern three-story student hostel building in a quiet Coimbatore neighbourhood"
-                      fill
-                      sizes="280px"
-                      loading="lazy"
-                      className="object-cover"
-                    />
-                    <div
-                      className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-950/35 via-slate-950/10 to-transparent"
-                      aria-hidden="true"
-                    />
-                    <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-[var(--shadow-subtle)]">
-                      <span className="text-primary">Hostel</span>
-                      <span className="text-muted-foreground font-normal">· Near your college</span>
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Popular in Kovai quick chips */}
-              <div className="pt-1.5 space-y-2.5 text-center">
-                <p
-                  className="hero-enter text-xs font-semibold tracking-tight text-foreground"
-                  style={{ animationDelay: "840ms" }}
-                >
-                  Popular in Kovai
+            {popularLocations.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border-strong bg-surface px-5 py-8 text-center">
+                <p className="text-sm font-medium text-foreground">No locations available yet.</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Coimbatore localities will appear here as listings go live.
                 </p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {popularLocations.map((loc, idx) => (
+              </div>
+            ) : (
+              <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 no-scrollbar md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0">
+                {popularLocations.map((loc) => {
+                  const realPhoto = realImageByArea.get(loc.name.toLowerCase());
+                  if (realPhoto) {
+                    return (
+                      <Link
+                        key={loc.id}
+                        href={`/explore?area=${encodeURIComponent(loc.name)}`}
+                        className="group relative aspect-[4/3] w-[166px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-muted shadow-[var(--shadow-subtle)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] sm:w-[192px] md:w-auto"
+                      >
+                        <PropertyImage
+                          src={realPhoto.url}
+                          alt={realPhoto.alt}
+                          sizes="(min-width: 768px) 25vw, 192px"
+                          className="transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                        <div
+                          className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent"
+                          aria-hidden="true"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 p-3.5 text-white">
+                          <p className="truncate text-sm font-semibold leading-tight">
+                            {loc.name}
+                          </p>
+                          <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-white/90">
+                            Explore stays
+                            <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  }
+
+                  return (
                     <Link
                       key={loc.id}
                       href={`/explore?area=${encodeURIComponent(loc.name)}`}
-                      style={{ animationDelay: `${880 + idx * 35}ms` }}
-                      className="hero-enter inline-flex min-h-[36px] items-center rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-foreground shadow-[var(--shadow-subtle)] transition-all duration-150 hover:-translate-y-px hover:border-primary/60 hover:bg-primary-subtle hover:text-primary active:translate-y-0"
+                      className="group flex aspect-[4/3] w-[166px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-border bg-surface/80 p-3.5 shadow-[var(--shadow-subtle)] transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-background hover:shadow-[var(--shadow-card-hover)] sm:w-[192px] md:w-auto md:p-4"
                     >
-                      {loc.name}
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-background text-primary">
+                        <MapPin className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold leading-tight text-foreground">
+                          {loc.name}
+                        </p>
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+                          Explore stays
+                          <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                        </p>
+                      </div>
                     </Link>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>
