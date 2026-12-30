@@ -74,7 +74,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center px-4 py-16">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-background p-8 text-center space-y-5 shadow-[var(--shadow-subtle)]">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-background p-6 sm:p-8 text-center space-y-5 shadow-[var(--shadow-subtle)]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-warning-border bg-warning-subtle text-warning">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
             </div>

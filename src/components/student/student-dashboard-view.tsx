@@ -5,6 +5,7 @@ import { ArrowRight, GraduationCap, MapPin, Heart, MessageSquare, Clock, Bell } 
 import { StudentShell } from "@/components/student/student-shell";
 import { PropertyCard } from "@/components/property/property-card";
 import { Badge } from "@/components/ui/badge";
+import { buttonStyles } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
 import { DEMO_COLLEGES } from "@/data/locations";
@@ -50,7 +51,7 @@ export function StudentDashboardView() {
                 ? `/explore?college=${encodeURIComponent(preferredCollege.id)}&sort=distance`
                 : "/explore"
             }
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover shrink-0"
+            className={buttonStyles("primary", "md", "shrink-0")}
           >
             Explore PGs <ArrowRight className="h-4 w-4" />
           </Link>
@@ -82,7 +83,7 @@ export function StudentDashboardView() {
         )}
 
         {/* Preferences summary */}
-        <section className="rounded-xl border border-border bg-card p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
               <GraduationCap className="h-4 w-4 text-primary" />
@@ -179,7 +180,7 @@ export function StudentDashboardView() {
               actionHref="/explore"
             />
           ) : (
-            <div className="divide-y divide-border rounded-xl border border-border bg-card">
+            <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
               {myEnquiries.map((enq) => (
                 <Link
                   key={enq.id}

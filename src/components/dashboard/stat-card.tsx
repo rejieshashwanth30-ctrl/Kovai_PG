@@ -20,7 +20,7 @@ export function StatCard({ label, value, subtext, icon, tone = "default" }: Stat
           : "bg-muted text-secondary-text border-border";
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)]">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <p className="text-xs font-medium text-muted-foreground">{label}</p>

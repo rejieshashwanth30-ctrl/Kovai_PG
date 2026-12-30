@@ -73,7 +73,7 @@ export default function OwnerAvailabilityPage() {
               );
 
               return (
-                <div key={p.id} className="rounded-xl border border-border bg-card p-5 space-y-4">
+                <div key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-4">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <h2 className="text-base font-semibold text-foreground">{p.name}</h2>
@@ -126,7 +126,7 @@ export default function OwnerAvailabilityPage() {
                                 aria-label={`Decrease available beds for ${p.name} ${r.label}`}
                                 onClick={() => setRoomValue(p.id, r.id, value - 1, r.totalBeds)}
                                 disabled={value <= 0}
-                                className="flex h-9 w-9 items-center justify-center hover:bg-muted disabled:opacity-40 cursor-pointer"
+                                className="flex h-10 w-10 items-center justify-center hover:bg-muted disabled:opacity-40 cursor-pointer"
                               >
                                 <Minus className="h-3.5 w-3.5" />
                               </button>
@@ -138,7 +138,7 @@ export default function OwnerAvailabilityPage() {
                                 aria-label={`Increase available beds for ${p.name} ${r.label}`}
                                 onClick={() => setRoomValue(p.id, r.id, value + 1, r.totalBeds)}
                                 disabled={value >= r.totalBeds}
-                                className="flex h-9 w-9 items-center justify-center hover:bg-muted disabled:opacity-40 cursor-pointer"
+                                className="flex h-10 w-10 items-center justify-center hover:bg-muted disabled:opacity-40 cursor-pointer"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                               </button>

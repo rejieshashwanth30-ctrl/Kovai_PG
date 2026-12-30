@@ -27,7 +27,7 @@ export default function AdminEnquiriesPage() {
             description="Student enquiries sent on verified listings will appear here."
           />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
                 <tr>

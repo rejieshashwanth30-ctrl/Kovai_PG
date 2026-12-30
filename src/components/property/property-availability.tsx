@@ -19,7 +19,7 @@ export function PropertyAvailability({ availability }: { availability: Availabil
         : CheckCircle2;
 
   return (
-    <section aria-labelledby="availability-heading" className="space-y-3 rounded-xl border border-border bg-card p-5">
+    <section aria-labelledby="availability-heading" className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="availability-heading" className="text-base font-semibold text-foreground">
@@ -57,7 +57,7 @@ export function PropertyAvailability({ availability }: { availability: Availabil
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <p className="font-semibold">Availability may have changed</p>
-            <p className="mt-0.5 text-amber-800">
+            <p className="mt-0.5 text-warning/90">
               Last updated {formatRelativeTime(availability.lastUpdatedAt)}. Please confirm directly with the owner before visiting.
             </p>
           </div>

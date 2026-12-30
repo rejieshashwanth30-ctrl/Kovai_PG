@@ -70,7 +70,7 @@ export default function OwnerSettingsPage() {
           </p>
         </header>
 
-        <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <div className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-[var(--shadow-subtle)] space-y-4">
           <label className="flex items-start justify-between gap-4 cursor-pointer">
             <div>
               <p className="text-sm font-medium text-foreground">Enquiry notifications</p>
@@ -81,7 +81,7 @@ export default function OwnerSettingsPage() {
               checked={enquiryAlerts}
               disabled={loading || saving}
               onChange={(e) => setEnquiryAlerts(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-primary"
+              className="mt-1 h-4 w-4 shrink-0 accent-primary"
             />
           </label>
           <label className="flex items-start justify-between gap-4 border-t border-border pt-4 cursor-pointer">
@@ -94,7 +94,7 @@ export default function OwnerSettingsPage() {
               checked={staleReminders}
               disabled={loading || saving}
               onChange={(e) => setStaleReminders(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-primary"
+              className="mt-1 h-4 w-4 shrink-0 accent-primary"
             />
           </label>
           {error && (

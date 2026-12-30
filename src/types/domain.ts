@@ -211,7 +211,7 @@ export interface Property {
   reviews: Review[];
   createdAt: string;
   updatedAt?: string;
-  /** Internal flag so mock data can be cleanly swapped with Prisma queries */
+  /** Origin of the property record */
   dataSource: "demo" | "database";
 }
 

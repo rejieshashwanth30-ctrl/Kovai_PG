@@ -58,8 +58,8 @@ export default function StudentSavedPage() {
           <>
             {/* Quick side-by-side comparison table */}
             {savedProperties.length >= 2 && (
-              <div className="overflow-x-auto rounded-xl border border-border bg-card">
-                <table className="w-full text-left text-sm">
+              <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
+                <table className="w-full min-w-[540px] text-left text-sm">
                   <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Property</th>
@@ -71,8 +71,12 @@ export default function StudentSavedPage() {
                   </thead>
                   <tbody className="divide-y divide-border">
                     {savedProperties.map((p) => (
-                      <tr key={p.id}>
-                        <td className="px-4 py-3 font-medium text-foreground whitespace-nowrap">{p.name}</td>
+                      <tr key={p.id} className="hover:bg-surface/40">
+                        <td className="px-4 py-3 font-medium text-foreground whitespace-nowrap">
+                          <Link href={`/property/${p.id}`} className="hover:text-primary hover:underline">
+                            {p.name}
+                          </Link>
+                        </td>
                         <td className="px-4 py-3 text-secondary-text whitespace-nowrap">{p.location.area}</td>
                         <td className="px-4 py-3 font-semibold tabular-nums whitespace-nowrap">
                           {formatINR(getStartingRent(p))}/mo

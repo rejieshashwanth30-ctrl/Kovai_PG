@@ -81,7 +81,7 @@ export function DashboardShell({
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center px-4 py-16">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-background p-8 text-center space-y-5 shadow-[var(--shadow-subtle)]">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-background p-6 sm:p-8 text-center space-y-5 shadow-[var(--shadow-subtle)]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-surface text-primary">
               <Lock className="h-5 w-5" />
             </div>
@@ -196,14 +196,20 @@ export function DashboardShell({
         <div className="flex items-center gap-1.5 shrink-0">
           {(role === "owner" || role === "student") && <NotificationBell />}
           {role === "admin" && <AdminInstallButton compact className="h-8 px-2" />}
-          <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text shrink-0">
-            {portalLabel === "Owner" ? "Owner Dashboard" : portalLabel}
+          <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-secondary-text shrink-0 whitespace-nowrap">
+            {portalLabel === "Owner" ? (
+              <>
+                Owner<span className="hidden min-[400px]:inline"> Dashboard</span>
+              </>
+            ) : (
+              portalLabel
+            )}
           </span>
           <button
             type="button"
             aria-label="Sign out"
             onClick={() => void handleSignOut()}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-danger cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-secondary-text hover:bg-muted hover:text-danger cursor-pointer"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -221,7 +227,7 @@ export function DashboardShell({
                 type="button"
                 onClick={() => setSidebarOpen(false)}
                 aria-label="Close menu"
-                className="p-1.5 rounded-lg hover:bg-muted cursor-pointer"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-muted cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -233,7 +239,7 @@ export function DashboardShell({
                   href={item.href}
                   onClick={() => setSidebarOpen(false)}
                   className={cn(
-                    "flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium",
+                    "flex min-h-[40px] items-center justify-between rounded-lg px-3 py-2 text-sm font-medium",
                     isActive(item.href)
                       ? "bg-primary-subtle text-primary"
                       : "text-secondary-text hover:bg-muted hover:text-foreground"

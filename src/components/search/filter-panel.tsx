@@ -124,7 +124,7 @@ export function FilterPanel({
                 type="button"
                 onClick={() => onChange({ ...filters, maxDistanceKm: active ? null : km })}
                 className={cn(
-                  "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                  "min-h-[40px] rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "border-primary bg-primary-subtle text-primary"
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
@@ -155,7 +155,7 @@ export function FilterPanel({
                   })
                 }
                 className={cn(
-                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  "min-h-[36px] rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "border-primary bg-primary-subtle text-primary"
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
@@ -204,7 +204,7 @@ export function FilterPanel({
                 type="button"
                 onClick={() => onChange({ ...filters, types: toggleItem(filters.types, type) })}
                 className={cn(
-                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  "min-h-[36px] rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "border-primary bg-primary-subtle text-primary"
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
@@ -229,7 +229,7 @@ export function FilterPanel({
                 type="button"
                 onClick={() => onChange({ ...filters, sharing: toggleItem(filters.sharing, opt.value) })}
                 className={cn(
-                  "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                  "min-h-[40px] rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "border-primary bg-primary-subtle text-primary"
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
@@ -254,7 +254,7 @@ export function FilterPanel({
                 type="button"
                 onClick={() => onChange({ ...filters, gender: opt.value })}
                 className={cn(
-                  "rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                  "min-h-[40px] rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "border-primary bg-primary-subtle text-primary"
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
@@ -277,7 +277,7 @@ export function FilterPanel({
             return (
               <label
                 key={key}
-                className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-xs font-medium text-foreground hover:bg-surface cursor-pointer"
+                className="flex min-h-[40px] items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-xs font-medium text-foreground hover:bg-surface cursor-pointer"
               >
                 <input
                   type="checkbox"
@@ -285,7 +285,7 @@ export function FilterPanel({
                   onChange={() =>
                     onChange({ ...filters, facilities: toggleItem(filters.facilities, key) })
                   }
-                  className="h-3.5 w-3.5 rounded accent-primary"
+                  className="h-4 w-4 shrink-0 rounded accent-primary"
                 />
                 <span className="truncate">{meta?.shortLabel ?? key}</span>
               </label>

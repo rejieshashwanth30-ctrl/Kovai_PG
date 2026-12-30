@@ -86,7 +86,17 @@ export default function AdminMessagesPage() {
           </p>
         )}
 
-        {!loading && messages.length === 0 ? (
+        {loading ? (
+          <div className="space-y-4">
+            {[0, 1].map((i) => (
+              <div key={i} className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-3">
+                <div className="h-5 w-40 rounded skeleton-shimmer" />
+                <div className="h-3.5 w-64 max-w-full rounded skeleton-shimmer" />
+                <div className="h-16 w-full rounded-lg skeleton-shimmer" />
+              </div>
+            ))}
+          </div>
+        ) : messages.length === 0 ? (
           <EmptyState
             icon={<Mail className="h-6 w-6" />}
             title="No contact messages"
@@ -95,7 +105,7 @@ export default function AdminMessagesPage() {
         ) : (
           <div className="space-y-4">
             {messages.map((msg) => (
-              <article key={msg.id} className="rounded-xl border border-border bg-card p-5 space-y-3">
+              <article key={msg.id} className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <h2 className="text-base font-semibold text-foreground">{msg.name}</h2>

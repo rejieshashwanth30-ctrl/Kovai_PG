@@ -420,7 +420,7 @@ export function ExploreClient() {
                 type="button"
                 onClick={() => setMobileView("list")}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer",
+                  "inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
                   mobileView === "list" ? "bg-background text-foreground shadow-sm" : "text-secondary-text"
                 )}
               >
@@ -433,7 +433,7 @@ export function ExploreClient() {
                   if (results[0]) trackPropertyEvent(results[0].property.id, "MAP_VIEW");
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer",
+                  "inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
                   mobileView === "map" ? "bg-background text-foreground shadow-sm" : "text-secondary-text"
                 )}
               >
@@ -449,7 +449,7 @@ export function ExploreClient() {
                   sortBy: e.target.value as SearchFilters["sortBy"],
                 })
               }
-              className="h-8 rounded-lg border border-border-strong bg-background px-2 text-xs font-medium text-foreground"
+              className="h-9 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground"
             >
               <option value="recommended">Recommended</option>
               <option value="distance">Distance</option>
@@ -467,7 +467,7 @@ export function ExploreClient() {
         {/* Desktop Left Sidebar Filters */}
         {desktopFiltersOpen && (
           <aside className="hidden lg:block w-64 shrink-0">
-            <div className="sticky top-[148px] max-h-[calc(100vh-168px)] overflow-y-auto rounded-xl border border-border bg-background p-4">
+            <div className="sticky top-[148px] max-h-[calc(100vh-168px)] overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-[var(--shadow-subtle)]">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">Filters</h2>
                 {activeCount > 0 && (

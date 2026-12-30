@@ -44,7 +44,7 @@ export function PropertyLocation({ property }: { property: Property }) {
             heightClass="h-72"
           />
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-border bg-surface p-3.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-subtle)]">
             <div className="space-y-0.5">
               <p className="text-sm font-medium text-foreground">
                 Open this location in Google Maps
@@ -61,7 +61,7 @@ export function PropertyLocation({ property }: { property: Property }) {
               onClick={() => trackPropertyEvent(property.id, "DIRECTIONS_CLICK")}
               className={buttonStyles(
                 "primary",
-                "md",
+                "lg",
                 "w-full sm:w-auto shrink-0 gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               )}
             >

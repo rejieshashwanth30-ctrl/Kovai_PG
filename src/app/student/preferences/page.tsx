@@ -95,7 +95,7 @@ export default function StudentPreferencesPage() {
           </p>
         </header>
 
-        <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-6 space-y-5">
+        <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-[var(--shadow-subtle)] space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <Select label="My College" value={collegeId} onChange={(e) => setCollegeId(e.target.value)}>
               <option value="">Select college</option>
@@ -208,13 +208,13 @@ export default function StudentPreferencesPage() {
               {FACILITIES.map((f) => (
                 <label
                   key={f.key}
-                  className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-surface cursor-pointer"
+                  className="flex min-h-[40px] items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-surface cursor-pointer"
                 >
                   <input
                     type="checkbox"
                     checked={requiredFacilities.includes(f.key)}
                     onChange={() => toggleFacility(f.key)}
-                    className="h-3.5 w-3.5 accent-primary"
+                    className="h-4 w-4 shrink-0 accent-primary"
                   />
                   <span>{f.shortLabel}</span>
                 </label>

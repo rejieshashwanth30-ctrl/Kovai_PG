@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MessageSquare, Phone, MessageCircle } from "lucide-react";
 import { OwnerShell } from "@/components/owner/owner-shell";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
@@ -63,7 +63,7 @@ export default function OwnerEnquiriesPage() {
                   )}`
                 : null;
               return (
-                <article key={enq.id} className="rounded-xl border border-border bg-card p-5 space-y-3">
+                <article key={enq.id} className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-3">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <h2 className="text-base font-semibold text-foreground">{enq.studentName}</h2>
@@ -112,9 +112,11 @@ export default function OwnerEnquiriesPage() {
                     </Badge>
                   </div>
 
-                  <p className="rounded-lg bg-surface border border-border px-3.5 py-2.5 text-sm text-secondary-text">
-                    &ldquo;{enq.message}&rdquo;
-                  </p>
+                  {enq.message?.trim() && (
+                    <p className="rounded-lg bg-surface border border-border px-3.5 py-2.5 text-sm text-secondary-text">
+                      &ldquo;{enq.message}&rdquo;
+                    </p>
+                  )}
 
                   {!phoneDigits && (
                     <p className="text-[11px] text-muted-foreground">
@@ -126,7 +128,7 @@ export default function OwnerEnquiriesPage() {
                     {phoneDigits ? (
                       <a
                         href={`tel:+${phoneDigits}`}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-background px-3 text-xs font-medium hover:bg-surface"
+                        className={buttonStyles("outline", "sm", "bg-background")}
                       >
                         <Phone className="h-3.5 w-3.5" /> Call Student
                       </a>
@@ -136,7 +138,7 @@ export default function OwnerEnquiriesPage() {
                         href={waHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-background px-3 text-xs font-medium hover:bg-surface"
+                        className={buttonStyles("outline", "sm", "bg-background")}
                       >
                         <MessageCircle className="h-3.5 w-3.5" /> WhatsApp Student
                       </a>

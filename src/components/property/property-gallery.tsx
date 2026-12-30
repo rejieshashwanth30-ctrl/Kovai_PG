@@ -113,7 +113,7 @@ export function PropertyGallery({ images, propertyName }: PropertyGalleryProps) 
               type="button"
               onClick={prev}
               aria-label="Previous photo"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -121,7 +121,7 @@ export function PropertyGallery({ images, propertyName }: PropertyGalleryProps) 
               type="button"
               onClick={next}
               aria-label="Next photo"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -149,7 +149,7 @@ export function PropertyGallery({ images, propertyName }: PropertyGalleryProps) 
               type="button"
               onClick={() => setLightboxOpen(false)}
               aria-label="Close gallery"
-              className="rounded-lg p-2 hover:bg-white/10 cursor-pointer"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10 cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>

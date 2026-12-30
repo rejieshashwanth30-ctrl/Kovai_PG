@@ -45,7 +45,7 @@ export default function AdminOwnersPage() {
             description="Registered property owners will appear here once they create an account."
           />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
                 <tr>

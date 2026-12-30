@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { Property } from "@/types/domain";
 import { PropertyCard } from "@/components/property/property-card";
+import { PropertyCardSkeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
@@ -88,7 +89,7 @@ export function PublicOwnerProfileView({ ownerId }: { ownerId: string }) {
         </div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-72 rounded-xl skeleton-shimmer" />
+            <PropertyCardSkeleton key={i} />
           ))}
         </div>
       </div>

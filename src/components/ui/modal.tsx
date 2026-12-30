@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useId } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,8 @@ export function Modal({
   children,
   maxWidthClass = "max-w-lg",
 }: ModalProps) {
+  const titleId = useId();
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -41,7 +43,7 @@ export function Modal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="kovai-modal-title"
+      aria-labelledby={titleId}
     >
       <div
         className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
@@ -54,9 +56,9 @@ export function Modal({
           maxWidthClass
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
-          <div>
-            <h2 id="kovai-modal-title" className="text-base font-semibold text-foreground">
+        <div className="flex items-start justify-between gap-3 border-b border-border px-5 sm:px-6 py-4">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-base font-semibold text-foreground">
               {title}
             </h2>
             {description && (
@@ -67,12 +69,12 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className="overflow-y-auto px-5 sm:px-6 py-5">{children}</div>
       </div>
     </div>
   );

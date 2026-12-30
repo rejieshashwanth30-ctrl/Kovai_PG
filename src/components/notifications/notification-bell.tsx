@@ -89,7 +89,7 @@ export function NotificationBell({ className, align = "right" }: NotificationBel
         aria-expanded={open}
         aria-haspopup="menu"
         title="Notifications"
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-secondary-text transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+        className="relative inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-secondary-text transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
       >
         <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
         {badgeText && (
@@ -126,7 +126,7 @@ export function NotificationBell({ className, align = "right" }: NotificationBel
               <button
                 type="button"
                 onClick={() => void markAllNotificationsRead(session.role)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 py-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer shrink-0"
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Mark all read
@@ -190,7 +190,7 @@ export function NotificationBell({ className, align = "right" }: NotificationBel
             <Link
               href={viewAllHref}
               onClick={() => setOpen(false)}
-              className="text-xs font-semibold text-primary hover:underline"
+              className="inline-block py-1 text-xs font-semibold text-primary hover:underline"
             >
               {viewAllLabel}
             </Link>

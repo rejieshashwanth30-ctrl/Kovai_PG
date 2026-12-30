@@ -91,7 +91,7 @@ export default function AdminSettingsPage() {
           </p>
         </header>
 
-        <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-[var(--shadow-subtle)] space-y-4">
           <Input
             label="Primary Marketplace City"
             value={cityLabel}

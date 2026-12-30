@@ -43,7 +43,7 @@ export default function StudentEnquiriesPage() {
             {myEnquiries.map((enq) => (
               <article
                 key={enq.id}
-                className="rounded-xl border border-border bg-card p-5 space-y-4"
+                className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-4"
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
@@ -98,9 +98,11 @@ export default function StudentEnquiriesPage() {
                   </Badge>
                 </div>
 
-                <p className="rounded-lg bg-surface border border-border px-3.5 py-2.5 text-sm text-secondary-text">
-                  &ldquo;{enq.message}&rdquo;
-                </p>
+                {enq.message?.trim() && (
+                  <p className="rounded-lg bg-surface border border-border px-3.5 py-2.5 text-sm text-secondary-text">
+                    &ldquo;{enq.message}&rdquo;
+                  </p>
+                )}
 
                 {/* Timeline */}
                 <ol className="space-y-2.5 border-l-2 border-border pl-4 ml-1.5">

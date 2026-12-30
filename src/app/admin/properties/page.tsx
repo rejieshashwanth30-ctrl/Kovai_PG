@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { GenderPreference, Property } from "@/types/domain";
 import { Input } from "@/components/ui/input";
 import { useMarketplace } from "@/context/marketplace-context";
-import { getStartingRent } from "@/lib/property-utils";
+import { getStartingRent, getVerificationMeta } from "@/lib/property-utils";
 import { formatINR, formatRelativeTime } from "@/lib/utils";
 
 export default function AdminPropertiesPage() {
@@ -68,7 +68,7 @@ export default function AdminPropertiesPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
-            <div className="w-48">
+            <div className="w-full sm:w-48">
               <Input
                 placeholder="Search name or area..."
                 value={search}
@@ -79,19 +79,19 @@ export default function AdminPropertiesPage() {
               aria-label="Filter by verification"
               value={verFilter}
               onChange={(e) => setVerFilter(e.target.value)}
-              className="h-10 rounded-lg border border-input bg-background px-2.5 text-xs font-medium"
+              className="h-11 sm:h-10 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-border-strong cursor-pointer"
             >
               <option value="all">All verification</option>
               <option value="verified">Verified</option>
               <option value="pending">Pending</option>
-              <option value="changes_requested">Changes Required</option>
+              <option value="changes_requested">Needs re-verification</option>
               <option value="rejected">Rejected</option>
             </select>
             <select
               aria-label="Sort properties"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "updated" | "views" | "rent")}
-              className="h-10 rounded-lg border border-input bg-background px-2.5 text-xs font-medium"
+              className="h-11 sm:h-10 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-border-strong cursor-pointer"
             >
               <option value="updated">Sort: Last Updated</option>
               <option value="views">Sort: Views</option>
@@ -107,8 +107,8 @@ export default function AdminPropertiesPage() {
             description="No listings match your current filter criteria."
           />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
+            <table className="w-full min-w-[880px] text-left text-sm">
               <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Property</th>
@@ -167,18 +167,14 @@ export default function AdminPropertiesPage() {
                       <td className="px-4 py-3 tabular-nums whitespace-nowrap">{p.viewsCount}</td>
                       <td className="px-4 py-3 tabular-nums whitespace-nowrap">{p.enquiriesCount}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <Badge
-                          variant={
-                            p.verificationStatus === "verified"
-                              ? "success"
-                              : p.verificationStatus === "rejected"
-                                ? "danger"
-                                : "warning"
-                          }
-                          className="capitalize"
-                        >
-                          {p.verificationStatus.replace("_", " ")}
-                        </Badge>
+                        {(() => {
+                          const ver = getVerificationMeta(p.verificationStatus);
+                          return (
+                            <Badge variant={ver.variant}>
+                              {ver.label}
+                            </Badge>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         {formatRelativeTime(p.availability.lastUpdatedAt)}

@@ -36,7 +36,7 @@ export default function StudentProfilePage() {
           </p>
         </header>
 
-        <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-[var(--shadow-subtle)] space-y-4">
           <Input label="Full name" value={name} onChange={(e) => setName(e.target.value)} required />
           <Input type="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <Select label="College" value={collegeId} onChange={(e) => setCollegeId(e.target.value)}>

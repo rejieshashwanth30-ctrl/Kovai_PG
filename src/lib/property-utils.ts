@@ -1,5 +1,21 @@
-import type { CollegeLandmark, Property, PropertyImage, Room, Student } from "@/types/domain";
+import type { CollegeLandmark, Property, PropertyImage, Room, Student, VerificationStatus } from "@/types/domain";
 import { haversineKm } from "./distance";
+
+export function getVerificationMeta(status: VerificationStatus | string): {
+  label: "Verified" | "Pending" | "Needs re-verification" | "Rejected";
+  variant: "success" | "warning" | "danger";
+} {
+  switch (status) {
+    case "verified":
+      return { label: "Verified", variant: "success" };
+    case "changes_requested":
+      return { label: "Needs re-verification", variant: "warning" };
+    case "rejected":
+      return { label: "Rejected", variant: "danger" };
+    default:
+      return { label: "Pending", variant: "warning" };
+  }
+}
 
 export function getStartingRent(property: Property): number {
   if (!property.rooms || property.rooms.length === 0) return 0;

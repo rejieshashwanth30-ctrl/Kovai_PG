@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/input";
 import { PropertyImage } from "@/components/ui/property-image";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
+import { getVerificationMeta } from "@/lib/property-utils";
 
 type QueueTab = "pending" | "changes_requested" | "rejected" | "verified";
 
@@ -81,7 +82,7 @@ export default function AdminVerificationPage() {
           onChange={setActiveTab}
           options={[
             { value: "pending", label: "Pending", count: counts.pending },
-            { value: "changes_requested", label: "Changes Requested", count: counts.changes_requested },
+            { value: "changes_requested", label: "Needs Re-verification", count: counts.changes_requested },
             { value: "rejected", label: "Rejected", count: counts.rejected },
             { value: "verified", label: "Verified", count: counts.verified },
           ]}
@@ -107,27 +108,19 @@ export default function AdminVerificationPage() {
               const owner = owners.find((o) => o.id === p.ownerId);
               const note = notes[p.id] ?? p.verificationNote ?? "";
               const isBusy = busyId === p.id;
+              const ver = getVerificationMeta(p.verificationStatus);
               return (
                 <article
                   key={p.id}
-                  className="rounded-xl border border-border bg-card p-5 space-y-5"
+                  className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-5"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-lg font-semibold text-foreground">{p.name}</h2>
                         <AccommodationBadge gender={p.gender} type={p.type} />
-                        <Badge
-                          variant={
-                            p.verificationStatus === "verified"
-                              ? "success"
-                              : p.verificationStatus === "rejected"
-                                ? "danger"
-                                : "warning"
-                          }
-                          className="capitalize"
-                        >
-                          {p.verificationStatus.replace("_", " ")}
+                        <Badge variant={ver.variant}>
+                          {ver.label}
                         </Badge>
                       </div>
                       <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -220,32 +213,26 @@ export default function AdminVerificationPage() {
           {history.length === 0 ? (
             <p className="text-sm text-muted-foreground">No verification decisions recorded yet.</p>
           ) : (
-            <div className="divide-y divide-border rounded-xl border border-border bg-card">
-              {history.slice(0, 15).map((entry) => (
-                <div key={entry.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between px-4 py-3 text-sm">
-                  <div>
-                    <p className="font-medium text-foreground">
-                      {entry.propertyName} <span className="text-xs font-normal text-muted-foreground">· {entry.area}</span>
-                    </p>
-                    {entry.notes && <p className="text-xs text-secondary-text">{entry.notes}</p>}
+            <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
+              {history.slice(0, 15).map((entry) => {
+                const entryVer = getVerificationMeta(entry.status);
+                return (
+                  <div key={entry.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between px-4 py-3 text-sm">
+                    <div>
+                      <p className="font-medium text-foreground">
+                        {entry.propertyName} <span className="text-xs font-normal text-muted-foreground">· {entry.area}</span>
+                      </p>
+                      {entry.notes && <p className="text-xs text-secondary-text">{entry.notes}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={entryVer.variant}>
+                        {entryVer.label}
+                      </Badge>
+                      <span className="text-[11px] text-muted-foreground">{formatRelativeTime(entry.createdAt)}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        entry.status === "verified"
-                          ? "success"
-                          : entry.status === "rejected"
-                            ? "danger"
-                            : "warning"
-                      }
-                      className="capitalize"
-                    >
-                      {entry.status.replace("_", " ")}
-                    </Badge>
-                    <span className="text-[11px] text-muted-foreground">{formatRelativeTime(entry.createdAt)}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

@@ -25,6 +25,7 @@ import {
   computePropertyEngagement,
   getGreetingByTime,
 } from "@/lib/listing-health";
+import { getVerificationMeta } from "@/lib/property-utils";
 
 export function OwnerDashboardView() {
   const { properties, currentOwner, enquiries, unreadEnquiryCount } = useMarketplace();
@@ -112,23 +113,19 @@ export function OwnerDashboardView() {
             {myProperties.map((p) => {
               const health = computeListingHealth(p);
               const eng = computePropertyEngagement(p);
+              const ver = getVerificationMeta(p.verificationStatus);
               return (
-                <article key={p.id} className="rounded-xl border border-border bg-card p-5 space-y-4">
+                <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link href={`/owner/properties/${p.id}`} className="text-base font-semibold text-foreground hover:text-primary truncate">
                           {p.name}
                         </Link>
-                        {p.verificationStatus === "verified" ? (
-                          <Badge variant="success" className="gap-1">
-                            <BadgeCheck className="h-3 w-3" /> Verified
-                          </Badge>
-                        ) : (
-                          <Badge variant="warning" className="capitalize">
-                            {p.verificationStatus.replace("_", " ")}
-                          </Badge>
-                        )}
+                        <Badge variant={ver.variant} className="gap-1">
+                          {p.verificationStatus === "verified" && <BadgeCheck className="h-3 w-3" aria-hidden="true" />}
+                          {ver.label}
+                        </Badge>
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {p.location.area} · {p.availability.availableBeds} beds open · Updated{" "}
@@ -204,7 +201,7 @@ export function OwnerDashboardView() {
               <p className="mt-1 text-xs text-muted-foreground">Student enquiries will appear here once your properties go live.</p>
             </div>
           ) : (
-            <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
+            <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)] overflow-hidden">
               {myEnquiries.slice(0, 4).map((enq) => (
                 <div key={enq.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
@@ -213,7 +210,7 @@ export function OwnerDashboardView() {
                       <span className="font-normal text-muted-foreground">· {enq.roomTypeLabel}</span>
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
-                      {enq.propertyName} — &ldquo;{enq.message}&rdquo;
+                      {enq.message?.trim() ? `${enq.propertyName} — “${enq.message}”` : enq.propertyName}
                     </p>
                   </div>
                   <Badge

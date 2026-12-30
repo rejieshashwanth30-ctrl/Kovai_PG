@@ -96,7 +96,7 @@ export default function AdminLocationsPage() {
             description="Add Coimbatore areas to power search suggestions and filters."
           />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
                 <tr>
@@ -153,7 +153,7 @@ export default function AdminLocationsPage() {
       >
         <form onSubmit={handleAdd} className="space-y-4" noValidate>
           <Input label="Area name" placeholder="e.g. Hope College" value={name} onChange={(e) => setName(e.target.value)} required />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input label="Pincode" placeholder="e.g. 641004" value={pincode} onChange={(e) => setPincode(e.target.value)} maxLength={6} required />
             <Input label="Landmarks (comma separated)" value={landmarks} onChange={(e) => setLandmarks(e.target.value)} placeholder="Avinashi Rd, Mall" />
             <Input label="Latitude" value={lat} onChange={(e) => setLat(e.target.value)} />

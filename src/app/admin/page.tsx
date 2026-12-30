@@ -17,6 +17,7 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { useMarketplace } from "@/context/marketplace-context";
+import { getVerificationMeta } from "@/lib/property-utils";
 
 export default function AdminDashboardPage() {
   const { properties, owners, students, enquiries, reports, locations } = useMarketplace();
@@ -63,7 +64,7 @@ export default function AdminDashboardPage() {
         </section>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-xl border border-border bg-card overflow-hidden">
+          <section className="rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)] overflow-hidden">
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <h2 className="text-sm font-semibold text-foreground">Verification Queue</h2>
               <Link href="/admin/verification" className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1">
@@ -74,49 +75,56 @@ export default function AdminDashboardPage() {
               {pendingQueue.length === 0 ? (
                 <p className="p-5 text-sm text-muted-foreground">All listings are verified.</p>
               ) : (
-                pendingQueue.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">{p.name}</p>
-                      <p className="text-xs text-muted-foreground">{p.location.area} · {p.type}</p>
+                pendingQueue.map((p) => {
+                  const ver = getVerificationMeta(p.verificationStatus);
+                  return (
+                    <div key={p.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">{p.name}</p>
+                        <p className="text-xs text-muted-foreground">{p.location.area} · {p.type}</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge variant={ver.variant}>
+                          {ver.label}
+                        </Badge>
+                        <Link href="/admin/verification" className={buttonStyles("outline", "sm")}>
+                          Inspect
+                        </Link>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Badge variant="warning" className="capitalize">
-                        {p.verificationStatus.replace("_", " ")}
-                      </Badge>
-                      <Link href="/admin/verification" className={buttonStyles("outline", "sm")}>
-                        Inspect
-                      </Link>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </section>
 
-          <section className="rounded-xl border border-border bg-card p-5 space-y-4">
+          <section className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-foreground">Supply by Locality</h2>
               <Link href="/admin/locations" className="text-xs font-semibold text-primary hover:underline">
                 Manage areas
               </Link>
             </div>
-            <div className="space-y-3">
-              {areaCounts.map((area) => (
-                <div key={area.name} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-medium text-foreground">{area.name}</span>
-                    <span className="text-muted-foreground tabular-nums">{area.count} listings</span>
+            {areaCounts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No active listings by locality yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {areaCounts.map((area) => (
+                  <div key={area.name} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-medium text-foreground">{area.name}</span>
+                      <span className="text-muted-foreground tabular-nums">{area.count} listings</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${Math.round((area.count / maxAreaCount) * 100)}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-primary"
-                      style={{ width: `${Math.round((area.count / maxAreaCount) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       </div>

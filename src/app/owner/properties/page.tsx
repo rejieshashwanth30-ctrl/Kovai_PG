@@ -8,7 +8,7 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useMarketplace } from "@/context/marketplace-context";
-import { getPrimaryImage, getStartingRent } from "@/lib/property-utils";
+import { getPrimaryImage, getStartingRent, getVerificationMeta } from "@/lib/property-utils";
 import { formatINR, formatRelativeTime } from "@/lib/utils";
 import { computeListingHealth } from "@/lib/listing-health";
 
@@ -47,10 +47,11 @@ export default function OwnerPropertiesPage() {
             {myProperties.map((p) => {
               const img = getPrimaryImage(p);
               const health = computeListingHealth(p);
+              const ver = getVerificationMeta(p.verificationStatus);
               return (
                 <article
                   key={p.id}
-                  className="flex flex-col sm:flex-row gap-4 rounded-xl border border-border bg-card p-4"
+                  className="flex flex-col sm:flex-row gap-4 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-subtle)]"
                 >
                   <div className="h-36 sm:h-28 sm:w-40 shrink-0 overflow-hidden rounded-lg bg-muted">
                     <PropertyImage src={img?.url ?? ""} alt={p.name} />
@@ -61,15 +62,10 @@ export default function OwnerPropertiesPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="text-base font-semibold text-foreground truncate">{p.name}</h2>
-                          {p.verificationStatus === "verified" ? (
-                            <Badge variant="success" className="gap-1">
-                              <BadgeCheck className="h-3 w-3" /> Verified
-                            </Badge>
-                          ) : (
-                            <Badge variant="warning" className="capitalize">
-                              {p.verificationStatus.replace("_", " ")}
-                            </Badge>
-                          )}
+                          <Badge variant={ver.variant} className="gap-1">
+                            {p.verificationStatus === "verified" && <BadgeCheck className="h-3 w-3" aria-hidden="true" />}
+                            {ver.label}
+                          </Badge>
                           <Badge
                             variant={
                               p.listingStatus === "active"

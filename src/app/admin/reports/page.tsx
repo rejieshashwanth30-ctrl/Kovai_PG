@@ -30,7 +30,7 @@ export default function AdminReportsPage() {
         ) : (
           <div className="space-y-4">
             {reports.map((rep) => (
-              <article key={rep.id} className="rounded-xl border border-border bg-card p-5 space-y-3">
+              <article key={rep.id} className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <h2 className="text-base font-semibold text-foreground">{rep.propertyName}</h2>
@@ -54,7 +54,9 @@ export default function AdminReportsPage() {
 
                 <div className="rounded-lg border border-border bg-surface p-3 text-sm">
                   <p className="font-semibold text-foreground">{rep.reason}</p>
-                  <p className="mt-1 text-xs text-secondary-text">{rep.details}</p>
+                  {rep.details?.trim() && (
+                    <p className="mt-1 text-xs text-secondary-text">{rep.details}</p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">

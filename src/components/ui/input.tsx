@@ -24,7 +24,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
           className={cn(
-            "flex h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground transition-colors",
+            "flex h-11 sm:h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground transition-colors",
             error
               ? "border-danger focus-visible:outline-danger"
               : "border-input hover:border-border-strong focus-visible:border-primary",
@@ -76,6 +76,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             error
               ? "border-danger focus-visible:outline-danger"
               : "border-input hover:border-border-strong focus-visible:border-primary",
+            "disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60",
             className
           )}
           {...props}
@@ -117,11 +118,13 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           ref={ref}
           id={inputId}
           aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
           className={cn(
-            "flex h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground transition-colors cursor-pointer",
+            "flex h-11 sm:h-10 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground transition-colors cursor-pointer",
             error
-              ? "border-danger"
+              ? "border-danger focus-visible:outline-danger"
               : "border-input hover:border-border-strong focus-visible:border-primary",
+            "disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60",
             className
           )}
           {...props}
@@ -129,11 +132,15 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           {children}
         </select>
         {error && (
-          <p role="alert" className="text-xs font-medium text-danger">
+          <p id={`${inputId}-error`} role="alert" className="text-xs font-medium text-danger">
             {error}
           </p>
         )}
-        {!error && hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {!error && hint && (
+          <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
+            {hint}
+          </p>
+        )}
       </div>
     );
   }

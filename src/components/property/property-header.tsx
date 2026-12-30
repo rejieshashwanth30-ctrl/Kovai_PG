@@ -49,7 +49,7 @@ export function PropertyHeader({ property }: { property: Property }) {
       </nav>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <AccommodationBadge gender={property.gender} type={property.type} size="md" />
             {property.verificationStatus === "verified" ? (
@@ -63,7 +63,7 @@ export function PropertyHeader({ property }: { property: Property }) {
             {property.isNew && <Badge variant="primary">NEW</Badge>}
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-balance text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
             {property.name}
           </h1>
 
@@ -87,7 +87,7 @@ export function PropertyHeader({ property }: { property: Property }) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" onClick={handleShare} className="h-9 px-3">
+          <Button variant="outline" size="sm" onClick={handleShare} className="h-10 sm:h-9 px-3.5">
             <Share2 className="h-4 w-4" />
             Share
           </Button>
@@ -96,7 +96,7 @@ export function PropertyHeader({ property }: { property: Property }) {
             size="sm"
             onClick={() => toggleSaved(property.id)}
             aria-pressed={isSaved}
-            className="h-9 px-3"
+            className="h-10 sm:h-9 px-3.5"
           >
             <Heart
               className={cn("h-4 w-4", isSaved ? "fill-danger text-danger" : "")}

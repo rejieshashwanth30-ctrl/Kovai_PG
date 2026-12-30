@@ -6,6 +6,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { BottomNavigation } from "@/components/dashboard/bottom-navigation";
 import { PropertyCard } from "@/components/property/property-card";
+import { PropertyCardSkeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buttonStyles } from "@/components/ui/button";
 import { useMarketplace } from "@/context/marketplace-context";
@@ -30,7 +31,7 @@ export default function SavedPropertiesPage() {
         {!isHydrated ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-72 rounded-xl skeleton-shimmer" />
+              <PropertyCardSkeleton key={i} />
             ))}
           </div>
         ) : !session.isAuthenticated ? (

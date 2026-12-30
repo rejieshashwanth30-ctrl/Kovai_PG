@@ -47,7 +47,7 @@ export default function StudentNotificationsPage() {
             description="You're all caught up. Updates on enquiries and saved PGs will appear here."
           />
         ) : (
-          <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
+          <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)] overflow-hidden">
             {list.map((item) => (
               <button
                 key={item.id}

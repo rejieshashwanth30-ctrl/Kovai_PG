@@ -185,24 +185,24 @@ export function PropertyOwnerCard({
             I&apos;m Interested
           </Button>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
             {whatsappAvailable ? (
               <a
                 href={whatsappHref}
                 target={session.isAuthenticated ? "_blank" : undefined}
                 rel={session.isAuthenticated ? "noopener noreferrer" : undefined}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-background px-3 text-xs font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+                className="inline-flex h-11 sm:h-10 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-semibold text-foreground whitespace-nowrap hover:border-primary hover:text-primary transition-colors"
               >
-                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {session.isAuthenticated ? "WhatsApp Owner" : "Sign in to Chat"}
               </a>
             ) : (
-              <Button variant="outline" size="md" className="text-xs font-semibold px-3" disabled>
+              <Button variant="outline" size="md" className="h-11 sm:h-10 text-xs font-semibold px-2.5" disabled>
                 No WhatsApp
               </Button>
             )}
-            <Button variant="outline" size="md" className="text-xs font-semibold px-3" onClick={handleCallOwner}>
-              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+            <Button variant="outline" size="md" className="h-11 sm:h-10 text-xs font-semibold px-2.5" onClick={handleCallOwner}>
+              <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Call Owner
             </Button>
           </div>
@@ -242,7 +242,7 @@ export function PropertyOwnerCard({
                 href={whatsappHref}
                 target={session.isAuthenticated ? "_blank" : undefined}
                 rel={session.isAuthenticated ? "noopener noreferrer" : undefined}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+                className={buttonStyles("primary", "md", "flex-1 gap-1.5")}
               >
                 <MessageCircle className="h-4 w-4" />
                 {session.isAuthenticated ? "WhatsApp Instead" : "Sign in for WhatsApp"}

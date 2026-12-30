@@ -9,6 +9,7 @@ import {
   MessageCircle,
   Star,
   AlertCircle,
+  AlertTriangle,
   Users,
   BedDouble,
   Home,
@@ -155,32 +156,33 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <div className="lg:col-span-8 space-y-10 min-w-0">
           {/* Clean info blocks */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <div className="rounded-xl border border-border bg-surface/60 p-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)]">
               <p className="text-[11px] font-medium text-muted-foreground">Rent</p>
               <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
-                {formatINR(startingRent)}/mo
+                {startingRent > 0 ? `${formatINR(startingRent)}/mo` : "On request"}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-surface/60 p-3.5">
+            <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)]">
               <p className="text-[11px] font-medium text-muted-foreground">Room type</p>
               <p className="mt-1 text-sm font-semibold text-foreground">
                 {primaryRoom?.label ?? "Shared"}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-surface/60 p-3.5">
+            <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)]">
               <p className="text-[11px] font-medium text-muted-foreground">Availability</p>
-              <p className="mt-1 text-sm font-semibold text-foreground">
-                {property.availability.availableBeds} beds
+              <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
+                {property.availability.availableBeds}{" "}
+                {property.availability.availableBeds === 1 ? "bed" : "beds"}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-surface/60 p-3.5">
+            <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)]">
               <p className="text-[11px] font-medium text-muted-foreground">Suitable for</p>
               <p className="mt-1 text-sm font-semibold text-foreground flex items-center gap-1">
-                <Users className="h-3.5 w-3.5 text-muted-foreground" /> Students
+                <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0" /> Students
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-surface/60 p-3.5 col-span-2 sm:col-span-1">
+            <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)] col-span-2 sm:col-span-2 lg:col-span-1">
               <p className="text-[11px] font-medium text-muted-foreground">Accommodation for</p>
               <p className="mt-1 text-sm font-semibold text-foreground">{getGenderDisplayLabel(property.gender)}</p>
             </div>
@@ -207,8 +209,8 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           {/* Rooms & Pricing */}
           <section className="space-y-4">
             <h2 className="text-lg font-semibold text-foreground">Room Options &amp; Rent</h2>
-            <div className="overflow-x-auto rounded-xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+            <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
+              <table className="w-full min-w-[520px] text-left text-sm">
                 <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Room Type</th>
@@ -221,25 +223,25 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                 <tbody className="divide-y divide-border">
                   {property.rooms.map((room) => (
                     <tr key={room.id} className="hover:bg-surface/40">
-                      <td className="px-4 py-3.5 font-medium text-foreground">
+                      <td className="px-4 py-3.5 font-medium text-foreground whitespace-nowrap">
                         <span className="inline-flex items-center gap-2">
-                          <BedDouble className="h-4 w-4 text-muted-foreground" />
+                          <BedDouble className="h-4 w-4 text-muted-foreground shrink-0" />
                           {room.label}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-semibold text-foreground tabular-nums">
+                      <td className="px-4 py-3.5 font-semibold text-foreground tabular-nums whitespace-nowrap">
                         {formatINR(room.monthlyRent)}
                       </td>
-                      <td className="px-4 py-3.5 text-secondary-text tabular-nums">
+                      <td className="px-4 py-3.5 text-secondary-text tabular-nums whitespace-nowrap">
                         {formatINR(room.deposit)}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-muted-foreground">
+                      <td className="px-4 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
                         {[
                           room.attachedBathroom ? "Attached bath" : "Common bath",
                           room.ac ? "AC" : "Non-AC",
                         ].join(" · ")}
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         <span
                           className={
                             room.availableBeds > 0
@@ -255,14 +257,21 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Notice period: {property.noticePeriodDays} days prior notice before vacating · Last updated: {formatRelativeTime(lastUpdatedTs)}
-              {staleListing ? " · ⚠ Availability may have changed" : ""}
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+              <span>
+                Notice period: {property.noticePeriodDays} days prior notice before vacating · Last updated: {formatRelativeTime(lastUpdatedTs)}
+              </span>
+              {staleListing && (
+                <span className="inline-flex items-center gap-1 font-medium text-warning">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Availability may have changed
+                </span>
+              )}
             </p>
           </section>
 
           {/* Real Monthly Cost Breakdown */}
-          <section aria-labelledby="monthly-cost-heading" className="rounded-xl border border-border bg-card p-5 space-y-4">
+          <section aria-labelledby="monthly-cost-heading" className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 id="monthly-cost-heading" className="text-lg font-semibold text-foreground">
@@ -277,7 +286,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                   aria-label="Select room for cost estimate"
                   value={costRoom?.id ?? ""}
                   onChange={(e) => setSelectedCostRoomId(e.target.value)}
-                  className="h-9 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground cursor-pointer"
+                  className="h-10 sm:h-9 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-border-strong focus-visible:border-primary cursor-pointer"
                 >
                   {property.rooms.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -458,7 +467,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                           onChange={(e) =>
                             setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))
                           }
-                          className="h-8 flex-1 rounded-md border border-input bg-background px-2.5 text-xs"
+                          className="h-9 flex-1 rounded-md border border-input bg-background px-2.5 text-xs text-foreground placeholder:text-muted-foreground transition-colors hover:border-border-strong focus-visible:border-primary"
                         />
                         <Button
                           size="sm"
@@ -522,14 +531,14 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           </section>
 
           {/* Report inaccurate listing */}
-          <div className="flex items-center justify-between border-t border-border pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <p className="text-xs text-muted-foreground">
               Notice outdated rent or bed availability on this listing?
             </p>
             <button
               type="button"
               onClick={() => setReportOpen(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary-text hover:text-danger cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-secondary-text transition-colors hover:bg-danger-subtle hover:text-danger cursor-pointer"
             >
               <Flag className="h-3.5 w-3.5" />
               Report Listing
@@ -570,17 +579,19 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
       )}
 
       {/* Mobile Sticky Bottom Action Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2.5 border-t border-border bg-background px-3.5 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] lg:hidden shadow-[0_-4px_16px_rgb(15_23_42/0.06)]">
-        <div className="min-w-0 pr-1">
-          <p className="text-base font-semibold text-foreground leading-none tabular-nums">
-            {formatINR(startingRent)}
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border bg-background/95 backdrop-blur-sm px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] lg:hidden shadow-[0_-4px_16px_rgb(15_23_42/0.06)]">
+        <div className="min-w-0 shrink-0 pr-1">
+          <p className="text-[15px] sm:text-base font-semibold text-foreground leading-none tabular-nums">
+            {startingRent > 0 ? formatINR(startingRent) : "Enquire"}
           </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">per month</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {startingRent > 0 ? "per month" : "for rent"}
+          </p>
         </div>
         <Button
           variant="outline"
-          size="md"
-          className="flex-1"
+          size="lg"
+          className="flex-1 min-w-0 px-2.5 text-xs sm:text-sm"
           onClick={() => setEnquiryOpen(true)}
         >
           I&apos;m Interested
@@ -590,13 +601,13 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             href={whatsappHref}
             target={session.isAuthenticated ? "_blank" : undefined}
             rel={session.isAuthenticated ? "noopener noreferrer" : undefined}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
+            className="inline-flex h-11 flex-1 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-primary-hover transition-colors"
           >
-            <MessageCircle className="h-4 w-4" />
+            <MessageCircle className="h-4 w-4 shrink-0" />
             {session.isAuthenticated ? "WhatsApp" : "Sign in"}
           </a>
         ) : (
-          <Button size="md" className="flex-1" onClick={() => setEnquiryOpen(true)}>
+          <Button size="lg" className="flex-1 min-w-0 px-2.5 text-xs sm:text-sm" onClick={() => setEnquiryOpen(true)}>
             Contact
           </Button>
         )}
