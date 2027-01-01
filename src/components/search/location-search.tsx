@@ -302,8 +302,8 @@ export function LocationSearch({
                 "focus-within:border-primary/55 focus-within:ring-4 focus-within:ring-primary/10 focus-within:shadow-[0_12px_36px_rgb(36_66_173/0.12)]",
               ]
             : [
-                "gap-1.5 rounded-xl p-1 border-border-strong",
-                "shadow-[0_2px_10px_rgb(15_23_42/0.05)]",
+                "gap-1 sm:gap-1.5 rounded-xl p-1 border-border-strong",
+                "shadow-[0_1px_4px_rgb(15_23_42/0.04)] sm:shadow-[0_2px_10px_rgb(15_23_42/0.05)]",
                 "hover:border-primary/45",
                 "focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10",
               ]
@@ -418,7 +418,7 @@ export function LocationSearch({
                   "h-11 w-11 rounded-xl sm:h-[50px] sm:w-auto sm:rounded-full sm:px-6 text-sm",
                   "shadow-[0_4px_14px_rgb(36_66_173/0.26)] hover:shadow-[0_6px_18px_rgb(36_66_173/0.34)]",
                 ]
-              : "h-9 rounded-lg px-4 text-sm"
+              : "h-9 rounded-lg px-3 sm:px-4 text-xs sm:text-sm"
           )}
         >
           {isLarge && <Search className="h-4 w-4 sm:h-[17px] sm:w-[17px]" aria-hidden="true" />}

@@ -10,6 +10,8 @@ import {
   X,
   SearchX,
   BadgeCheck,
+  GraduationCap,
+  ChevronDown,
 } from "lucide-react";
 import type { SearchFilters } from "@/types/domain";
 import {
@@ -330,252 +332,343 @@ export function ExploreClient() {
         : t("explore.headingDefault");
 
   const focusCoords = selectedCollege?.coordinates ?? selectedLocation?.coordinates ?? null;
+  const hasScopedHeading = Boolean(selectedCollege || filters.area || filters.query);
+  const mobileSortLabel =
+    filters.sortBy === "distance"
+      ? t("explore.sortShortDistance")
+      : filters.sortBy === "rent_asc"
+        ? t("explore.sortShortRentAsc")
+        : filters.sortBy === "rent_desc"
+          ? t("explore.sortShortRentDesc")
+          : filters.sortBy === "updated"
+            ? t("explore.sortShortUpdated")
+            : filters.sortBy === "rating"
+              ? t("explore.sortShortRating")
+              : t("explore.sortShortRecommended");
+  const activeLanguageLabel =
+    filters.languages.length === 1
+      ? SPOKEN_LANGUAGES.find((l) => l.value === filters.languages[0])?.label ?? filters.languages[0]
+      : null;
 
   return (
     <div className="flex flex-col flex-1">
-      {/* Top Search & Control Strip */}
-      <div className="sticky top-14 sm:top-16 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="mx-auto max-w-[1600px] px-4 py-3 sm:px-6">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <LocationSearch
-              size="md"
-              initialQuery={selectedCollege?.shortName ?? filters.area ?? filters.query}
-              onSelectSuggestion={handleSelectSuggestion}
-              onSubmitQuery={(q) => applyFilters({ ...filters, query: q, area: "", collegeId: "" })}
-              autoNavigate={false}
-              className="lg:max-w-lg"
-            />
+      {/* Top Search & Control Strip
+          Mobile: Search & List/Map+Sort scroll away naturally; ONLY the compact single-row filter rail sticks below Header.
+          Desktop (lg+): Unified sticky strip stays unchanged. */}
+      <div className="contents lg:block lg:sticky lg:top-16 lg:z-30 lg:border-b lg:border-border lg:bg-background/95 lg:backdrop-blur-sm">
+        <div className="contents lg:block lg:mx-auto lg:max-w-[1600px] lg:px-6 lg:py-3">
+          <div className="contents lg:flex lg:flex-row lg:items-center lg:gap-3">
+            {/* Search row — z-[35] keeps suggestions dropdown above sticky filter rail (z-30) */}
+            <div className="relative z-[35] bg-background px-3 pt-2 pb-1 sm:px-6 lg:z-auto lg:bg-transparent lg:p-0 lg:w-full lg:max-w-lg lg:shrink-0">
+              <LocationSearch
+                size="md"
+                initialQuery={selectedCollege?.shortName ?? filters.area ?? filters.query}
+                onSelectSuggestion={handleSelectSuggestion}
+                onSubmitQuery={(q) => applyFilters({ ...filters, query: q, area: "", collegeId: "" })}
+                autoNavigate={false}
+              />
+            </div>
 
-            {/* Quick inline chips + actions */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar lg:flex-1">
-              <Button
-                variant={activeCount > 0 ? "primary" : "outline"}
-                size="sm"
-                className="h-9 px-3 shrink-0"
-                onClick={() => {
-                  if (window.innerWidth < 1024) {
-                    setFilterDrawerOpen(true);
-                  } else {
-                    setDesktopFiltersOpen((o) => !o);
+            {/* Horizontally scrollable compact filter chips — ONLY sticky bar on mobile */}
+            <div className="sticky top-14 sm:top-16 z-30 border-b border-border bg-background/95 backdrop-blur-sm lg:static lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:flex-1 lg:min-w-0">
+              <div
+                role="region"
+                aria-label="Explore filters"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-1.5 sm:px-6 lg:p-0 lg:gap-2 scroll-px-3 touch-pan-x after:content-[''] after:w-1.5 after:shrink-0 lg:after:hidden"
+              >
+                <Button
+                  variant={activeCount > 0 ? "primary" : "outline"}
+                  size="sm"
+                  aria-expanded={filterDrawerOpen}
+                  aria-label={
+                    activeCount > 0
+                      ? `${t("explore.filters")} (${activeCount})`
+                      : t("explore.filters")
                   }
-                }}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                {t("explore.filters")}{activeCount > 0 ? ` (${activeCount})` : ""}
-              </Button>
+                  className="h-9 px-2.5 sm:px-3 shrink-0 rounded-lg text-xs whitespace-nowrap"
+                  onClick={() => {
+                    if (window.innerWidth < 1024) {
+                      setFilterDrawerOpen(true);
+                    } else {
+                      setDesktopFiltersOpen((o) => !o);
+                    }
+                  }}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t("explore.filters")}</span>
+                  {activeCount > 0 && (
+                    <span className="tabular-nums">({activeCount})</span>
+                  )}
+                </Button>
 
-              <button
-                type="button"
-                onClick={() => applyFilters({ ...filters, verifiedOnly: !filters.verifiedOnly })}
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
-                  filters.verifiedOnly
-                    ? "border-success bg-success-subtle text-success"
-                    : "border-border-strong bg-background text-foreground hover:bg-surface"
-                )}
-              >
-                <BadgeCheck className="h-3.5 w-3.5" />
-                {t("explore.verifiedOnly")}
-              </button>
-
-              <select
-                aria-label="My College proximity filter"
-                value={filters.collegeId}
-                onChange={(e) => {
-                  const nextCol = e.target.value;
-                  applyFilters({
-                    ...filters,
-                    collegeId: nextCol,
-                    area: nextCol ? "" : filters.area,
-                    sortBy: nextCol ? "distance" : filters.sortBy,
-                  });
-                }}
-                className={cn(
-                  "h-9 shrink-0 rounded-lg border px-2.5 text-xs font-medium cursor-pointer",
-                  filters.collegeId
-                    ? "border-primary bg-primary-subtle text-primary"
-                    : "border-border-strong bg-background text-foreground"
-                )}
-              >
-                <option value="">{t("explore.myCollegeSelect")}</option>
-                {DEMO_COLLEGES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {t("explore.myCollege", { college: c.shortName })}
-                  </option>
-                ))}
-              </select>
-
-              {([
-                { value: "", key: "common.all" },
-                { value: "Boys", key: "common.boys" },
-                { value: "Girls", key: "common.girls" },
-                { value: "Unisex", key: "common.mixed" },
-              ] as const).map((opt) => (
                 <button
-                  key={opt.key}
                   type="button"
-                  onClick={() => applyFilters({ ...filters, gender: opt.value })}
+                  aria-pressed={filters.verifiedOnly}
+                  onClick={() => applyFilters({ ...filters, verifiedOnly: !filters.verifiedOnly })}
                   className={cn(
-                    "inline-flex h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
-                    filters.gender === opt.value
+                    "inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer",
+                    filters.verifiedOnly
+                      ? "border-success bg-success-subtle text-success"
+                      : "border-border-strong bg-background text-foreground hover:bg-surface"
+                  )}
+                >
+                  <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="lg:hidden">{t("common.verified")}</span>
+                  <span className="hidden lg:inline">{t("explore.verifiedOnly")}</span>
+                </button>
+
+                {/* Compact overlaid native select for My College */}
+                <div
+                  className={cn(
+                    "relative inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border px-2.5 sm:px-3 text-xs font-medium transition-colors",
+                    "focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1",
+                    filters.collegeId
                       ? "border-primary bg-primary-subtle text-primary"
                       : "border-border-strong bg-background text-foreground hover:bg-surface"
                   )}
                 >
-                  {t(opt.key)}
-                </button>
-              ))}
+                  <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span aria-hidden="true" className="max-w-[128px] lg:max-w-none truncate whitespace-nowrap">
+                    {selectedCollege ? (
+                      <>
+                        <span className="lg:hidden">{selectedCollege.shortName}</span>
+                        <span className="hidden lg:inline">
+                          {t("explore.myCollege", { college: selectedCollege.shortName })}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="lg:hidden">{t("explore.myCollegeShort")}</span>
+                        <span className="hidden lg:inline">{t("explore.myCollegeSelect")}</span>
+                      </>
+                    )}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                  <select
+                    aria-label={t("explore.myCollegeShort")}
+                    value={filters.collegeId}
+                    onChange={(e) => {
+                      const nextCol = e.target.value;
+                      applyFilters({
+                        ...filters,
+                        collegeId: nextCol,
+                        area: nextCol ? "" : filters.area,
+                        sortBy: nextCol ? "distance" : filters.sortBy,
+                      });
+                    }}
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  >
+                    <option value="">{t("explore.myCollegeSelect")}</option>
+                    {DEMO_COLLEGES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {t("explore.myCollege", { college: c.shortName })}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <select
-                aria-label={t("filters.languagesSpoken")}
-                value={filters.languages.length === 1 ? filters.languages[0] : ""}
-                onChange={(e) => {
-                  const val = e.target.value as SpokenLanguage | "";
-                  applyFilters({
-                    ...filters,
-                    languages: val ? [val] : [],
-                  });
-                }}
-                className={cn(
-                  "h-9 shrink-0 rounded-lg border px-2.5 text-xs font-medium cursor-pointer",
-                  filters.languages.length > 0
-                    ? "border-primary bg-primary-subtle text-primary"
-                    : "border-border-strong bg-background text-foreground"
-                )}
-              >
-                <option value="">
-                  {filters.languages.length > 1
-                    ? t("explore.languageCount", { count: filters.languages.length })
-                    : t("explore.languageAny")}
-                </option>
-                {SPOKEN_LANGUAGES.map((lang) => (
-                  <option key={lang.value} value={lang.value}>
-                    {t("explore.languageItem", { language: lang.label })}
-                  </option>
+                {([
+                  { value: "", key: "common.all" },
+                  { value: "Boys", key: "common.boys" },
+                  { value: "Girls", key: "common.girls" },
+                  { value: "Unisex", key: "common.mixed" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={filters.gender === opt.value}
+                    onClick={() => applyFilters({ ...filters, gender: opt.value })}
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center rounded-lg border px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer",
+                      filters.gender === opt.value
+                        ? "border-primary bg-primary-subtle text-primary"
+                        : "border-border-strong bg-background text-foreground hover:bg-surface"
+                    )}
+                  >
+                    {t(opt.key)}
+                  </button>
                 ))}
-              </select>
 
-              <button
-                type="button"
-                aria-pressed={filters.shortStayOnly}
-                onClick={() => applyFilters({ ...filters, shortStayOnly: !filters.shortStayOnly })}
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
-                  filters.shortStayOnly
-                    ? "border-amber-300 bg-amber-50 text-amber-800"
-                    : "border-border-strong bg-background text-foreground hover:bg-surface"
-                )}
-              >
-                {t("shortStay.badge")}
-              </button>
+                {/* Compact overlaid native select for Language */}
+                <div
+                  className={cn(
+                    "relative inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border px-2.5 sm:px-3 text-xs font-medium transition-colors",
+                    "focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1",
+                    filters.languages.length > 0
+                      ? "border-primary bg-primary-subtle text-primary"
+                      : "border-border-strong bg-background text-foreground hover:bg-surface"
+                  )}
+                >
+                  <span aria-hidden="true" className="max-w-[130px] lg:max-w-none truncate whitespace-nowrap">
+                    {activeLanguageLabel
+                      ? t("explore.languageItem", { language: activeLanguageLabel })
+                      : filters.languages.length > 1
+                        ? t("explore.languageCount", { count: filters.languages.length })
+                        : t("explore.languageAny")}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                  <select
+                    aria-label={t("filters.languagesSpoken")}
+                    value={filters.languages.length === 1 ? filters.languages[0] : ""}
+                    onChange={(e) => {
+                      const val = e.target.value as SpokenLanguage | "";
+                      applyFilters({
+                        ...filters,
+                        languages: val ? [val] : [],
+                      });
+                    }}
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  >
+                    <option value="">
+                      {filters.languages.length > 1
+                        ? t("explore.languageCount", { count: filters.languages.length })
+                        : t("explore.languageAny")}
+                    </option>
+                    {SPOKEN_LANGUAGES.map((lang) => (
+                      <option key={lang.value} value={lang.value}>
+                        {t("explore.languageItem", { language: lang.label })}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <button
-                type="button"
-                aria-pressed={filters.foodFilters.includes("food_available")}
-                onClick={() =>
-                  applyFilters({
-                    ...filters,
-                    foodFilters: filters.foodFilters.includes("food_available")
-                      ? filters.foodFilters.filter((f) => f !== "food_available")
-                      : [...filters.foodFilters, "food_available"],
-                  })
-                }
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
-                  filters.foodFilters.includes("food_available")
-                    ? "border-primary bg-primary-subtle text-primary"
-                    : "border-border-strong bg-background text-foreground hover:bg-surface"
-                )}
-              >
-                {t("explore.withFood")}
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={filters.shortStayOnly}
+                  onClick={() => applyFilters({ ...filters, shortStayOnly: !filters.shortStayOnly })}
+                  className={cn(
+                    "inline-flex h-9 shrink-0 items-center rounded-lg border px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer",
+                    filters.shortStayOnly
+                      ? "border-amber-300 bg-amber-50 text-amber-800"
+                      : "border-border-strong bg-background text-foreground hover:bg-surface"
+                  )}
+                >
+                  {t("shortStay.badge")}
+                </button>
 
-              <div className="ml-auto hidden lg:flex items-center gap-2 shrink-0 pl-2">
-                <label htmlFor="kovai-sort" className="sr-only">
-                  Sort results
-                </label>
-                <select
-                  id="kovai-sort"
-                  value={filters.sortBy}
-                  onChange={(e) =>
+                <button
+                  type="button"
+                  aria-pressed={filters.foodFilters.includes("food_available")}
+                  onClick={() =>
                     applyFilters({
                       ...filters,
-                      sortBy: e.target.value as SearchFilters["sortBy"],
+                      foodFilters: filters.foodFilters.includes("food_available")
+                        ? filters.foodFilters.filter((f) => f !== "food_available")
+                        : [...filters.foodFilters, "food_available"],
                     })
                   }
-                  className="h-9 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground cursor-pointer"
+                  className={cn(
+                    "inline-flex h-9 shrink-0 items-center rounded-lg border px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer",
+                    filters.foodFilters.includes("food_available")
+                      ? "border-primary bg-primary-subtle text-primary"
+                      : "border-border-strong bg-background text-foreground hover:bg-surface"
+                  )}
                 >
-                  <option value="recommended">{t("explore.sortRecommended")}</option>
-                  <option value="distance">{filters.collegeId ? t("explore.sortNearestCollege") : t("explore.sortDistance")}</option>
-                  <option value="rent_asc">{t("explore.sortRentAsc")}</option>
-                  <option value="rent_desc">{t("explore.sortRentDesc")}</option>
-                  <option value="updated">{t("explore.sortUpdated")}</option>
-                  <option value="rating">{t("explore.sortRating")}</option>
-                </select>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 px-3"
-                  onClick={() => setShowMapDesktop((s) => !s)}
-                >
-                  <MapIcon className="h-3.5 w-3.5" />
-                  {showMapDesktop ? t("explore.hideMap") : t("explore.showMap")}
-                </Button>
+                  {t("explore.withFood")}
+                </button>
+
+                <div className="ml-auto hidden lg:flex items-center gap-2 shrink-0 pl-2">
+                  <label htmlFor="kovai-sort" className="sr-only">
+                    {t("explore.sortShortRecommended")}
+                  </label>
+                  <select
+                    id="kovai-sort"
+                    value={filters.sortBy}
+                    onChange={(e) =>
+                      applyFilters({
+                        ...filters,
+                        sortBy: e.target.value as SearchFilters["sortBy"],
+                      })
+                    }
+                    className="h-9 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground cursor-pointer"
+                  >
+                    <option value="recommended">{t("explore.sortRecommended")}</option>
+                    <option value="distance">{filters.collegeId ? t("explore.sortNearestCollege") : t("explore.sortDistance")}</option>
+                    <option value="rent_asc">{t("explore.sortRentAsc")}</option>
+                    <option value="rent_desc">{t("explore.sortRentDesc")}</option>
+                    <option value="updated">{t("explore.sortUpdated")}</option>
+                    <option value="rating">{t("explore.sortRating")}</option>
+                  </select>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 px-3"
+                    onClick={() => setShowMapDesktop((s) => !s)}
+                  >
+                    <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {showMapDesktop ? t("explore.hideMap") : t("explore.showMap")}
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Mobile List | Map toggle + sort */}
-          <div className="mt-2.5 flex items-center justify-between gap-2 lg:hidden">
-            <div className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+          {/* Mobile List | Map segmented control + compact Sort (scrolls away cleanly) */}
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-background px-3 py-1.5 sm:px-6 lg:hidden">
+            <div
+              role="group"
+              aria-label="View mode"
+              className="inline-flex shrink-0 rounded-lg border border-border bg-muted p-0.5"
+            >
               <button
                 type="button"
+                aria-pressed={mobileView === "list"}
                 onClick={() => setMobileView("list")}
                 className={cn(
-                  "inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
+                  "inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
                   mobileView === "list" ? "bg-background text-foreground shadow-sm" : "text-secondary-text"
                 )}
               >
-                <List className="h-3.5 w-3.5" /> {t("explore.listView")}
+                <List className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t("explore.listView")}</span>
               </button>
               <button
                 type="button"
+                aria-pressed={mobileView === "map"}
                 onClick={() => {
                   setMobileView("map");
                   if (results[0]) trackPropertyEvent(results[0].property.id, "MAP_VIEW");
                 }}
                 className={cn(
-                  "inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
+                  "inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
                   mobileView === "map" ? "bg-background text-foreground shadow-sm" : "text-secondary-text"
                 )}
               >
-                <MapIcon className="h-3.5 w-3.5" /> {t("explore.mapView")}
+                <MapIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t("explore.mapView")}</span>
               </button>
             </div>
-            <select
-              aria-label="Sort results"
-              value={filters.sortBy}
-              onChange={(e) =>
-                applyFilters({
-                  ...filters,
-                  sortBy: e.target.value as SearchFilters["sortBy"],
-                })
-              }
-              className="h-9 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground"
-            >
-              <option value="recommended">Recommended</option>
-              <option value="distance">Distance</option>
-              <option value="rent_asc">Lowest Rent</option>
-              <option value="rent_desc">Highest Rent</option>
-              <option value="updated">Recently Updated</option>
-              <option value="rating">Highest Rated</option>
-            </select>
+
+            <div className="relative inline-flex h-9 min-w-0 max-w-[165px] items-center gap-1 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1">
+              <span aria-hidden="true" className="truncate whitespace-nowrap">
+                {mobileSortLabel}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+              <select
+                aria-label="Sort results"
+                value={filters.sortBy}
+                onChange={(e) =>
+                  applyFilters({
+                    ...filters,
+                    sortBy: e.target.value as SearchFilters["sortBy"],
+                  })
+                }
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              >
+                <option value="recommended">{t("explore.sortShortRecommended")}</option>
+                <option value="distance">{t("explore.sortShortDistance")}</option>
+                <option value="rent_asc">{t("explore.sortShortRentAsc")}</option>
+                <option value="rent_desc">{t("explore.sortShortRentDesc")}</option>
+                <option value="updated">{t("explore.sortShortUpdated")}</option>
+                <option value="rating">{t("explore.sortShortRating")}</option>
+              </select>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Main Content Area */}
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 px-4 py-5 sm:px-6 gap-6">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 px-3 pt-2.5 pb-4 sm:px-6 lg:py-5 gap-6">
         {/* Desktop Left Sidebar Filters */}
         {desktopFiltersOpen && (
           <aside className="hidden lg:block w-64 shrink-0">
@@ -609,12 +702,24 @@ export function ExploreClient() {
             mobileView === "map" ? "hidden lg:block" : "block"
           )}
         >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-2.5 lg:mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h1 className="text-lg font-semibold tracking-tight text-foreground">{heading}</h1>
-              <p className="text-xs text-muted-foreground">
-                {t("explore.showingCount", { count: results.length })}
-                {selectedCollege ? ` · ${t("explore.sortedByProximity", { college: selectedCollege.name })}` : ""}
+              <h1
+                className={cn(
+                  "text-base lg:text-lg font-semibold tracking-tight text-foreground",
+                  !hasScopedHeading && "sr-only lg:not-sr-only"
+                )}
+              >
+                {heading}
+              </h1>
+              <p className="text-xs font-medium text-muted-foreground lg:font-normal">
+                <span className="lg:hidden">{t("explore.resultsCount", { count: results.length })}</span>
+                <span className="hidden lg:inline">{t("explore.showingCount", { count: results.length })}</span>
+                {selectedCollege ? (
+                  <span className="hidden lg:inline">
+                    {` · ${t("explore.sortedByProximity", { college: selectedCollege.name })}`}
+                  </span>
+                ) : null}
               </p>
             </div>
             {activeCount > 0 && (
@@ -623,7 +728,7 @@ export function ExploreClient() {
                 onClick={handleReset}
                 className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-border cursor-pointer"
               >
-                <X className="h-3 w-3" /> {t("explore.resetFilters")}
+                <X className="h-3 w-3" aria-hidden="true" /> {t("explore.resetFilters")}
               </button>
             )}
           </div>
@@ -711,7 +816,7 @@ export function ExploreClient() {
 
         {/* Mobile Full-screen Map View */}
         {mobileView === "map" && (
-          <div className="lg:hidden w-full h-[calc(100vh-230px)] min-h-[380px]">
+          <div className="lg:hidden w-full h-[calc(100dvh-220px)] min-h-[360px]">
             <PropertyMap
               properties={results.map((r) => r.property)}
               activePropertyId={activePropertyId}
