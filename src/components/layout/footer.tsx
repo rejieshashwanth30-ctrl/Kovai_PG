@@ -4,7 +4,7 @@ import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
 export function Footer() {
   return (
     <footer className="border-t border-border bg-surface text-secondary-text">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
           {/* Brand */}
           <div className="space-y-4">

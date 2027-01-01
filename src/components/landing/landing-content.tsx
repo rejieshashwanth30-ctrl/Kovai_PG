@@ -210,21 +210,21 @@ export function LandingContent() {
     <>
       {/* Mobile-First Accommodation Discovery Home */}
       <section className="border-b border-border bg-background">
-        <div className="mx-auto max-w-7xl space-y-5 px-4 pb-8 pt-4 sm:space-y-6 sm:px-6 sm:pb-12 sm:pt-6 lg:space-y-8 lg:px-8 lg:pb-14 lg:pt-8">
-          {/* Compact heading + Search immediately accessible */}
-          <div className="relative z-20 space-y-3 sm:space-y-4">
-            <div className="hero-enter flex items-baseline justify-between gap-3">
+        <div className="mx-auto max-w-7xl lg:max-w-[1140px] space-y-5 px-4 pb-8 pt-4 sm:space-y-6 sm:px-6 sm:pb-12 sm:pt-6 lg:space-y-6 lg:px-8 lg:pb-12 lg:pt-6">
+          {/* Compact heading + Search immediately accessible (desktop: balanced side-by-side row) */}
+          <div className="relative z-20 space-y-3 sm:space-y-4 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:space-y-0">
+            <div className="hero-enter flex items-baseline justify-between gap-3 lg:max-w-[390px] lg:shrink-0 lg:flex-col lg:items-start lg:gap-0">
               <div className="min-w-0">
-                <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[34px]">
+                <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[28px] xl:text-[32px] lg:leading-[1.15]">
                   Find your perfect PG in Kovai.
                 </h1>
-                <p className="mt-0.5 hidden text-sm text-secondary-text sm:block">
+                <p className="mt-0.5 hidden text-sm text-secondary-text sm:block lg:mt-1.5">
                   Discover PGs, hostels and shared rooms across Coimbatore.
                 </p>
               </div>
               <Link
                 href="/explore"
-                className="group hidden shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline sm:inline-flex"
+                className="group hidden shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline sm:inline-flex lg:mt-2.5"
               >
                 <span>
                   {activeProperties.length > 0
@@ -238,7 +238,7 @@ export function LandingContent() {
               </Link>
             </div>
 
-            <div className="hero-enter max-w-3xl" style={{ animationDelay: "60ms" }}>
+            <div className="hero-enter max-w-3xl lg:flex-1 lg:max-w-[620px]" style={{ animationDelay: "60ms" }}>
               <LocationSearch
                 label="Where do you want to stay?"
                 placeholder="Search PGs, areas or colleges"
@@ -301,13 +301,13 @@ export function LandingContent() {
                   <div
                     key={slide.id}
                     aria-hidden={idx !== activeSlide}
-                    className="relative aspect-[24/9] max-h-[380px] w-full shrink-0"
+                    className="relative aspect-[24/9] max-h-[340px] w-full shrink-0"
                   >
                     <Image
                       src={slide.image}
                       alt={slide.alt}
                       fill
-                      sizes="(min-width: 1280px) 1216px, 95vw"
+                      sizes="(min-width: 1140px) 1076px, 95vw"
                       priority={idx === 0}
                       loading={idx === 0 ? "eager" : "lazy"}
                       className="object-cover"
@@ -316,12 +316,12 @@ export function LandingContent() {
                       className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/38 to-slate-950/5"
                       aria-hidden="true"
                     />
-                    <div className="absolute inset-0 flex flex-col justify-center px-10 xl:px-14 text-white">
+                    <div className="absolute inset-0 flex flex-col justify-center px-16 xl:px-20 text-white">
                       <p className="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-[2px]">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
                         Find. Compare. Stay. — Coimbatore
                       </p>
-                      <h2 className="mt-3 max-w-lg text-3xl font-semibold tracking-tight leading-[1.12] xl:text-4xl">
+                      <h2 className="mt-3 max-w-lg text-3xl font-semibold tracking-tight leading-[1.12] xl:text-[34px]">
                         {slide.title}
                       </h2>
                       <p className="mt-2 max-w-md text-sm text-white/90 xl:text-base">
@@ -513,7 +513,7 @@ export function LandingContent() {
 
       {/* Why Kovai PG Exists */}
       <section className="border-b border-border bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
             <div className="lg:col-span-5 space-y-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
@@ -563,7 +563,7 @@ export function LandingContent() {
       </section>
 
       {/* Featured Verified PGs (desktop/tablet only — mobile stays focused on discovery) */}
-      <section className="hidden md:block mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <section className="hidden md:block mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
           <div>
             <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
@@ -603,7 +603,7 @@ export function LandingContent() {
 
       {/* Browse by College */}
       <section className="border-b border-border md:border-t bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="max-w-xl mb-6 sm:mb-8">
             <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
               Find a PG near your college
@@ -667,7 +667,7 @@ export function LandingContent() {
       </section>
 
       {/* Platform Features Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <section className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
           <div className="max-w-xl">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
@@ -712,7 +712,7 @@ export function LandingContent() {
 
       {/* About & Trust Section */}
       <section className="border-y border-border bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
+        <div className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
           <div className="lg:col-span-6 space-y-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
               About Kovai PG
@@ -752,7 +752,7 @@ export function LandingContent() {
       </section>
 
       {/* Public For Owners Section (NOT in navbar — leads to owner login/onboarding) */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+      <section className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
         <div className="rounded-2xl border border-border bg-surface/60 p-6 sm:p-10 lg:p-12 shadow-[var(--shadow-subtle)]">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-8 space-y-4">
