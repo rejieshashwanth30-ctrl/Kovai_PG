@@ -100,10 +100,12 @@ body {
   overflow-x: hidden;
 }
 
-/* Focus visibility for keyboard accessibility */
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* Focus visibility for keyboard accessibility (in @layer base so scoped focus-within containers can replace it without !important) */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 /* Subtle skeleton shimmer */

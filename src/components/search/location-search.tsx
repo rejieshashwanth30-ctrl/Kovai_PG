@@ -352,7 +352,7 @@ export function LocationSearch({
               aria-autocomplete="list"
               aria-activedescendant={activeOptionId}
               className={cn(
-                "w-full bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none truncate",
+                "w-full appearance-none border-0 bg-transparent p-0 m-0 shadow-none outline-none ring-0 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 truncate",
                 isLarge ? "text-[14px] sm:text-[15px] h-11 sm:h-6 leading-snug" : "text-sm h-9"
               )}
             />
