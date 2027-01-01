@@ -1,14 +1,43 @@
 import type {
   AccommodationType,
+  ApproxWalkTime,
+  DietaryOption,
   GenderPreference,
   Enquiry,
+  FoodType,
+  LaundryOption,
   ListingReport,
   LocationRecord,
   NotificationItem,
   Owner,
+  PowerBackupOption,
   Property,
+  SpokenLanguage,
   Student,
+  TwoWheelerParking,
+  VisitorPolicy,
 } from "@/types/domain";
+import {
+  APPROX_WALK_TIME_CODES,
+  DIETARY_OPTION_CODES,
+  FOOD_TYPE_CODES,
+  LAUNDRY_OPTION_CODES,
+  POWER_BACKUP_CODES,
+  SPOKEN_LANGUAGE_CODES,
+  TWO_WHEELER_PARKING_CODES,
+  VISITOR_POLICY_CODES,
+} from "@/lib/property-features";
+
+function filterEnumArray<T extends string>(raw: string[] | undefined, allowed: readonly T[]): T[] {
+  if (!Array.isArray(raw)) return [];
+  const set = new Set<string>(allowed);
+  return raw.filter((v): v is T => set.has(v));
+}
+
+function asEnumOrNull<T extends string>(raw: string | null | undefined, allowed: readonly T[]): T | null {
+  if (!raw) return null;
+  return (allowed as readonly string[]).includes(raw) ? (raw as T) : null;
+}
 import type {
   AccommodationType as DbAccommodationType,
   GenderPreference as DbGenderPreference,
@@ -100,6 +129,21 @@ export function mapPropertyFromDb(p: DbPropertyWithRelations): Property {
     highlights: p.highlights,
     houseRules: p.houseRules,
     noticePeriodDays: p.noticePeriodDays,
+    languagesSpoken: filterEnumArray<SpokenLanguage>(p.languagesSpoken, SPOKEN_LANGUAGE_CODES),
+    foodAvailable: p.foodAvailable ?? null,
+    foodTypes: filterEnumArray<FoodType>(p.foodTypes, FOOD_TYPE_CODES),
+    dietaryOptions: filterEnumArray<DietaryOption>(p.dietaryOptions, DIETARY_OPTION_CODES),
+    selfCookingAllowed: p.selfCookingAllowed ?? null,
+    kitchenAvailable: p.kitchenAvailable ?? null,
+    curfewTime: p.curfewTime ?? null,
+    visitorPolicy: asEnumOrNull<VisitorPolicy>(p.visitorPolicy, VISITOR_POLICY_CODES),
+    visitorTime: p.visitorTime ?? null,
+    laundryOptions: filterEnumArray<LaundryOption>(p.laundryOptions, LAUNDRY_OPTION_CODES),
+    powerBackup: asEnumOrNull<PowerBackupOption>(p.powerBackup, POWER_BACKUP_CODES),
+    nearestMainRoad: p.nearestMainRoad ?? null,
+    nearestBusStop: p.nearestBusStop ?? null,
+    approxWalkTime: asEnumOrNull<ApproxWalkTime>(p.approxWalkTime, APPROX_WALK_TIME_CODES),
+    twoWheelerParking: asEnumOrNull<TwoWheelerParking>(p.twoWheelerParking, TWO_WHEELER_PARKING_CODES),
     foodCharge: p.foodCharge ?? null,
     foodIncluded: p.foodIncluded,
     electricityCharge: p.electricityCharge ?? null,
@@ -273,6 +317,7 @@ export function mapStudentFromDb(s: {
   wifiPreference: string | null;
   maxDistanceKm: number | null;
   moveInMonth: string | null;
+  preferredLanguages?: string[];
   enquiriesCount: number;
   status: "active" | "pending" | "suspended";
   joinedAt: Date;
@@ -304,6 +349,7 @@ export function mapStudentFromDb(s: {
         : undefined,
     maxDistanceKm: s.maxDistanceKm ?? null,
     moveInMonth: s.moveInMonth ?? undefined,
+    preferredLanguages: filterEnumArray<SpokenLanguage>(s.preferredLanguages, SPOKEN_LANGUAGE_CODES),
     joinedAt: s.joinedAt.toISOString().slice(0, 10),
     enquiriesCount: s.enquiriesCount,
     status: s.status === "suspended" ? "suspended" : "active",

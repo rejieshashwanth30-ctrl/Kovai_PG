@@ -10,10 +10,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Languages,
   Navigation,
 } from "lucide-react";
 import type { Property } from "@/types/domain";
 import { getStartingRent } from "@/lib/property-utils";
+import { formatCardLanguagesLabel } from "@/lib/property-features";
 import { FACILITY_MAP } from "@/data/facilities";
 import { useMarketplace } from "@/context/marketplace-context";
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +65,7 @@ export function PropertyCard({
   const distRef = referenceLabel || property.nearbyColleges[0]?.shortName || "";
 
   const topFacilities = property.facilities.slice(0, 4).map((k) => FACILITY_MAP[k]?.shortLabel ?? k);
+  const languageSummary = formatCardLanguagesLabel(property.languagesSpoken);
 
   function prevImg(e: React.MouseEvent) {
     e.preventDefault();
@@ -243,6 +246,14 @@ export function PropertyCard({
         {topFacilities.length > 0 && (
           <p className="mt-2.5 truncate text-xs text-muted-foreground">
             {topFacilities.join(" · ")}
+          </p>
+        )}
+
+        {/* Subtle compact spoken language indicator (only when owner provided languages) */}
+        {languageSummary && (
+          <p className="mt-1.5 flex min-w-0 items-center gap-1 text-[11px] font-medium text-secondary-text">
+            <Languages className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">{languageSummary}</span>
           </p>
         )}
 

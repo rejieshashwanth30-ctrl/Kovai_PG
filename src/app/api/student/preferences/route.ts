@@ -75,6 +75,7 @@ export async function PATCH(request: Request) {
     if (body.wifiPreference !== undefined) updateData.wifiPreference = body.wifiPreference;
     if (body.maxDistanceKm !== undefined) updateData.maxDistanceKm = body.maxDistanceKm;
     if (body.requiredFacilities !== undefined) updateData.requiredFacilities = body.requiredFacilities;
+    if (body.preferredLanguages !== undefined) updateData.preferredLanguages = body.preferredLanguages;
     if (body.moveInMonth !== undefined) updateData.moveInMonth = body.moveInMonth;
 
     const existing = await prisma.student.findUnique({ where: { id: userId }, select: { id: true } });
@@ -105,6 +106,7 @@ export async function PATCH(request: Request) {
         wifiPreference: body.wifiPreference ?? null,
         maxDistanceKm: body.maxDistanceKm ?? null,
         requiredFacilities: body.requiredFacilities ?? [],
+        preferredLanguages: body.preferredLanguages ?? [],
         moveInMonth: body.moveInMonth ?? null,
         status: "active",
       },

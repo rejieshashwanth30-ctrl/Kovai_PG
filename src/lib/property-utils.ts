@@ -204,8 +204,10 @@ export function rankRecommendedProperties(
       referenceLabel = property.nearbyColleges[0].shortName;
     }
 
-    // 4. Food preference (10 pts)
-    const hasFood = property.facilities.includes("food") || property.foodIncluded;
+    // 4. Food preference (10 pts) — respects explicit foodAvailable === false
+    const hasFood =
+      property.foodAvailable === true ||
+      (property.foodAvailable == null && (property.facilities.includes("food") || property.foodIncluded));
     if (student.foodPreference === "required" || student.foodRequired === true) {
       if (hasFood) {
         score += 10;
@@ -215,6 +217,15 @@ export function rankRecommendedProperties(
       }
     } else if (student.foodPreference === "flexible" && hasFood) {
       score += 4;
+    }
+
+    // Soft newcomer language match bonus (deterministic, no forced hiding)
+    if (student.preferredLanguages && student.preferredLanguages.length > 0) {
+      const spoken = property.languagesSpoken ?? [];
+      if (student.preferredLanguages.some((l) => spoken.includes(l))) {
+        score += 5;
+        reasons.push("Preferred language spoken");
+      }
     }
 
     // 5. WiFi preference (8 pts)

@@ -143,6 +143,7 @@ describe("Property validation & room updates (AUD-011, AUD-015)", () => {
         },
       ],
       facilities: ["wifi"],
+      languagesSpoken: ["TAMIL", "ENGLISH"],
       images: [],
     };
 

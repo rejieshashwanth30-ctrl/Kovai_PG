@@ -6,6 +6,7 @@ import { formatRelativeTime } from "@/lib/utils";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { AccommodationBadge } from "@/components/property/accommodation-badge";
+import { AdminDiscoverySummary } from "@/components/property/property-discovery-sections";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/input";
@@ -142,6 +143,9 @@ export default function AdminVerificationPage() {
                       </div>
                     ))}
                   </div>
+
+                  {/* Languages, Food, House Rules & Commute summary for review */}
+                  <AdminDiscoverySummary property={p} />
 
                   <Textarea
                     label="Reviewer note (visible to owner on changes requested / rejection)"

@@ -1,5 +1,19 @@
 import { z } from "zod";
 import { getAllowedStorageOrigin } from "@/lib/site-url";
+import {
+  APPROX_WALK_TIME_CODES,
+  DIETARY_OPTION_CODES,
+  FOOD_TYPE_CODES,
+  LAUNDRY_OPTION_CODES,
+  POWER_BACKUP_CODES,
+  SPOKEN_LANGUAGE_CODES,
+  TWO_WHEELER_PARKING_CODES,
+  VISITOR_POLICY_CODES,
+  isValidClockTime,
+  isValidCurfewValue,
+  normalizeClockTime,
+  normalizeCurfewValue,
+} from "@/lib/property-features";
 
 /**
  * Allows only relative same-origin paths (not protocol-relative //) or HTTPS URLs
@@ -116,6 +130,98 @@ export const facilityEnum = z.enum([
   "study_area",
 ]);
 
+export const spokenLanguageEnum = z.enum(SPOKEN_LANGUAGE_CODES);
+export const foodTypeEnum = z.enum(FOOD_TYPE_CODES);
+export const dietaryOptionEnum = z.enum(DIETARY_OPTION_CODES);
+export const visitorPolicyEnum = z.enum(VISITOR_POLICY_CODES);
+export const laundryOptionEnum = z.enum(LAUNDRY_OPTION_CODES);
+export const powerBackupEnum = z.enum(POWER_BACKUP_CODES);
+export const approxWalkTimeEnum = z.enum(APPROX_WALK_TIME_CODES);
+export const twoWheelerParkingEnum = z.enum(TWO_WHEELER_PARKING_CODES);
+
+const curfewTimeSchema = z
+  .string()
+  .trim()
+  .max(20, "Invalid curfew time.")
+  .refine(isValidCurfewValue, "Enter a valid curfew time (e.g. 10:30 PM) or select No curfew.")
+  .transform(normalizeCurfewValue);
+
+const visitorTimeSchema = z
+  .string()
+  .trim()
+  .max(20, "Invalid visitor cutoff time.")
+  .refine(isValidClockTime, "Enter a valid visitor cutoff time (e.g. 8:00 PM).")
+  .transform(normalizeClockTime);
+
+function dedupe<T>(arr: T[]): T[] {
+  return Array.from(new Set(arr));
+}
+
+function addDiscoveryConsistencyIssues(
+  val: {
+    foodAvailable?: boolean | null;
+    foodTypes?: string[];
+    dietaryOptions?: string[];
+    foodIncluded?: boolean;
+    foodCharge?: number | null;
+    visitorPolicy?: string | null;
+    visitorTime?: string | null;
+    laundryOptions?: string[];
+  },
+  ctx: z.RefinementCtx
+) {
+  if (val.foodAvailable === false) {
+    if ((val.foodTypes?.length ?? 0) > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["foodTypes"],
+        message: "Food types cannot be selected when food is not provided.",
+      });
+    }
+    if ((val.dietaryOptions?.length ?? 0) > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dietaryOptions"],
+        message: "Dietary options cannot be selected when food is not provided.",
+      });
+    }
+    if (val.foodIncluded === true) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["foodIncluded"],
+        message: "Food cannot be marked included in rent when food is not provided.",
+      });
+    }
+    if (typeof val.foodCharge === "number" && val.foodCharge > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["foodCharge"],
+        message: "Food charge cannot be set when food is not provided.",
+      });
+    }
+  }
+
+  if (val.visitorPolicy === "ALLOWED_UNTIL" && !val.visitorTime) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["visitorTime"],
+      message: "Specify the time until visitors are allowed (e.g. 8:00 PM).",
+    });
+  }
+
+  if (
+    val.laundryOptions &&
+    val.laundryOptions.includes("NOT_AVAILABLE") &&
+    val.laundryOptions.length > 1
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["laundryOptions"],
+      message: "Not Available cannot be combined with other laundry options.",
+    });
+  }
+}
+
 const normalizedGenderSchema = z
   .string()
   .trim()
@@ -146,7 +252,26 @@ export const propertyCreateSchema = z.object({
     .max(2000, "Description cannot exceed 2,000 characters."),
   highlights: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
   houseRules: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
-  noticePeriodDays: z.number().int().min(0).max(180).optional(),
+  noticePeriodDays: z.number().int("Notice period must be a whole number.").min(0, "Notice period cannot be negative.").max(180, "Notice period cannot exceed 180 days.").optional(),
+  languagesSpoken: z
+    .array(spokenLanguageEnum)
+    .min(1, "Select at least one language spoken by the owner or warden.")
+    .max(6)
+    .transform(dedupe),
+  foodAvailable: z.boolean().nullable().optional(),
+  foodTypes: z.array(foodTypeEnum).max(2).transform(dedupe).optional(),
+  dietaryOptions: z.array(dietaryOptionEnum).max(2).transform(dedupe).optional(),
+  selfCookingAllowed: z.boolean().nullable().optional(),
+  kitchenAvailable: z.boolean().nullable().optional(),
+  curfewTime: curfewTimeSchema.nullable().optional(),
+  visitorPolicy: visitorPolicyEnum.nullable().optional(),
+  visitorTime: visitorTimeSchema.nullable().optional(),
+  laundryOptions: z.array(laundryOptionEnum).max(4).transform(dedupe).optional(),
+  powerBackup: powerBackupEnum.nullable().optional(),
+  nearestMainRoad: z.string().trim().max(100, "Nearest main road cannot exceed 100 characters.").nullable().optional(),
+  nearestBusStop: z.string().trim().max(120, "Nearest bus stop cannot exceed 120 characters.").nullable().optional(),
+  approxWalkTime: approxWalkTimeEnum.nullable().optional(),
+  twoWheelerParking: twoWheelerParkingEnum.nullable().optional(),
   foodCharge: z.number().int().min(0).max(50000).nullable().optional(),
   foodIncluded: z.boolean().optional(),
   electricityCharge: z.number().int().min(0).max(50000).nullable().optional(),
@@ -190,9 +315,15 @@ export const propertyCreateSchema = z.object({
     )
     .max(10)
     .optional(),
-}).refine((v) => Boolean(v.gender || v.genderCategory), {
-  message: "Please select who this accommodation is for.",
-  path: ["gender"],
+}).superRefine((v, ctx) => {
+  if (!v.gender && !v.genderCategory) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["gender"],
+      message: "Please select who this accommodation is for.",
+    });
+  }
+  addDiscoveryConsistencyIssues(v, ctx);
 });
 
 export type CreatePropertyInput = z.input<typeof propertyCreateSchema>;
@@ -238,6 +369,28 @@ export const propertyPatchSchema = z.object({
   type: z.enum(["PG", "Hostel", "Private Room", "Shared Room"]).optional(),
   gender: normalizedGenderSchema.optional(),
   genderCategory: normalizedGenderSchema.optional(),
+  houseRules: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
+  noticePeriodDays: z.number().int("Notice period must be a whole number.").min(0, "Notice period cannot be negative.").max(180, "Notice period cannot exceed 180 days.").optional(),
+  languagesSpoken: z
+    .array(spokenLanguageEnum)
+    .min(1, "Select at least one language spoken by the owner or warden.")
+    .max(6)
+    .transform(dedupe)
+    .optional(),
+  foodAvailable: z.boolean().nullable().optional(),
+  foodTypes: z.array(foodTypeEnum).max(2).transform(dedupe).optional(),
+  dietaryOptions: z.array(dietaryOptionEnum).max(2).transform(dedupe).optional(),
+  selfCookingAllowed: z.boolean().nullable().optional(),
+  kitchenAvailable: z.boolean().nullable().optional(),
+  curfewTime: curfewTimeSchema.nullable().optional(),
+  visitorPolicy: visitorPolicyEnum.nullable().optional(),
+  visitorTime: visitorTimeSchema.nullable().optional(),
+  laundryOptions: z.array(laundryOptionEnum).max(4).transform(dedupe).optional(),
+  powerBackup: powerBackupEnum.nullable().optional(),
+  nearestMainRoad: z.string().trim().max(100, "Nearest main road cannot exceed 100 characters.").nullable().optional(),
+  nearestBusStop: z.string().trim().max(120, "Nearest bus stop cannot exceed 120 characters.").nullable().optional(),
+  approxWalkTime: approxWalkTimeEnum.nullable().optional(),
+  twoWheelerParking: twoWheelerParkingEnum.nullable().optional(),
   foodCharge: z.number().int().min(0).max(50000).nullable().optional(),
   foodIncluded: z.boolean().optional(),
   electricityCharge: z.number().int().min(0).max(50000).nullable().optional(),
@@ -270,6 +423,8 @@ export const propertyPatchSchema = z.object({
     .max(10)
     .optional(),
   facilities: z.array(facilityEnum).max(10).optional(),
+}).superRefine((v, ctx) => {
+  addDiscoveryConsistencyIssues(v, ctx);
 });
 
 export const propertyVerifySchema = z.object({
@@ -304,6 +459,7 @@ export const studentPreferencesSchema = z
     wifiPreference: z.enum(["required", "preferred", "not_required"]).nullable().optional(),
     maxDistanceKm: z.number().int().min(1).max(50).nullable().optional(),
     requiredFacilities: z.array(facilityEnum).max(10).optional(),
+    preferredLanguages: z.array(spokenLanguageEnum).max(6).transform(dedupe).optional(),
     moveInMonth: z.string().trim().max(60).nullable().optional(),
   })
   .refine(

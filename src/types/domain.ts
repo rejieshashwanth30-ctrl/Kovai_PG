@@ -38,6 +38,47 @@ export type AnalyticsEventType =
 export type PreferenceStrength = "required" | "preferred" | "not_required";
 export type FoodPreference = "required" | "not_required" | "flexible";
 
+export type SpokenLanguage =
+  | "TAMIL"
+  | "ENGLISH"
+  | "MALAYALAM"
+  | "HINDI"
+  | "TELUGU"
+  | "KANNADA";
+
+export type FoodType = "SOUTH_INDIAN" | "NORTH_INDIAN";
+export type DietaryOption = "VEGETARIAN" | "NON_VEGETARIAN";
+export type FoodFilterKey =
+  | "food_available"
+  | "vegetarian"
+  | "non_vegetarian"
+  | "self_cooking"
+  | "north_indian"
+  | "south_indian";
+
+export type VisitorPolicy =
+  | "ALLOWED"
+  | "ALLOWED_UNTIL"
+  | "NOT_ALLOWED"
+  | "FAMILY_ONLY";
+
+export type LaundryOption =
+  | "WASHING_MACHINE"
+  | "LAUNDRY_SERVICE"
+  | "SELF_LAUNDRY"
+  | "NOT_AVAILABLE";
+
+export type PowerBackupOption = "FULL" | "COMMON_AREA" | "PARTIAL" | "NONE";
+
+export type ApproxWalkTime =
+  | "UNDER_5"
+  | "5_TO_10"
+  | "10_TO_15"
+  | "15_TO_20"
+  | "20_PLUS";
+
+export type TwoWheelerParking = "COVERED" | "OPEN" | "LIMITED" | "NONE";
+
 export interface PropertyAnalyticsEvent {
   id: string;
   propertyId: string;
@@ -179,6 +220,21 @@ export interface Property {
   highlights: string[];
   houseRules: string[];
   noticePeriodDays: number;
+  languagesSpoken?: SpokenLanguage[];
+  foodAvailable?: boolean | null;
+  foodTypes?: FoodType[];
+  dietaryOptions?: DietaryOption[];
+  selfCookingAllowed?: boolean | null;
+  kitchenAvailable?: boolean | null;
+  curfewTime?: string | null;
+  visitorPolicy?: VisitorPolicy | null;
+  visitorTime?: string | null;
+  laundryOptions?: LaundryOption[];
+  powerBackup?: PowerBackupOption | null;
+  nearestMainRoad?: string | null;
+  nearestBusStop?: string | null;
+  approxWalkTime?: ApproxWalkTime | null;
+  twoWheelerParking?: TwoWheelerParking | null;
   foodCharge?: number | null;
   foodIncluded?: boolean;
   electricityCharge?: number | null;
@@ -243,6 +299,7 @@ export interface Student {
   wifiPreference?: PreferenceStrength;
   maxDistanceKm?: number | null;
   moveInMonth?: string;
+  preferredLanguages?: SpokenLanguage[];
   joinedAt: string;
   enquiriesCount: number;
   status?: "active" | "suspended";
@@ -312,6 +369,8 @@ export interface SearchFilters {
   sharing: SharingType[];
   gender: GenderPreference | "";
   facilities: FacilityKey[];
+  languages: SpokenLanguage[];
+  foodFilters: FoodFilterKey[];
   availabilityFilter: "" | "available" | "limited";
   verifiedOnly: boolean;
   sortBy: "recommended" | "distance" | "rent_asc" | "rent_desc" | "updated" | "rating";

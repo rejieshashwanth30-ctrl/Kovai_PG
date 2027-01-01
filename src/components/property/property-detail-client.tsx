@@ -8,7 +8,6 @@ import {
   Flag,
   MessageCircle,
   Star,
-  AlertCircle,
   AlertTriangle,
   Users,
   BedDouble,
@@ -22,6 +21,12 @@ import { PropertyLocation } from "./property-location";
 import { PropertyAvailability } from "./property-availability";
 import { PropertyOwnerCard } from "./property-owner";
 import { PropertyCard } from "./property-card";
+import {
+  PropertyFoodSection,
+  PropertyGettingAroundSection,
+  PropertyHouseRulesSection,
+  PropertyLanguagesSection,
+} from "./property-discovery-sections";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -344,8 +349,15 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             </div>
           </section>
 
+          {/* Languages Spoken & Food Details */}
+          <PropertyLanguagesSection property={property} />
+          <PropertyFoodSection property={property} />
+
           {/* Facilities */}
           <PropertyFacilities facilities={property.facilities} />
+
+          {/* House Rules — prominent structured card on desktop, collapsible accordion on mobile */}
+          <PropertyHouseRulesSection property={property} />
 
           {/* Nearby Colleges — Major Differentiator */}
           <section aria-labelledby="nearby-colleges-heading" className="space-y-4">
@@ -392,20 +404,8 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           {/* Location */}
           <PropertyLocation property={property} />
 
-          {/* House Rules */}
-          {property.houseRules.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold text-foreground">House Rules</h2>
-              <ul className="space-y-2 rounded-xl border border-border bg-surface/60 p-5 text-sm text-secondary-text">
-                {property.houseRules.map((rule) => (
-                  <li key={rule} className="flex items-start gap-2.5">
-                    <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
-                    <span>{rule}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {/* Commute Reality — separate from Leaflet map & Google Maps directions */}
+          <PropertyGettingAroundSection property={property} />
 
           {/* Reviews — Honest, never fake */}
           <section aria-labelledby="reviews-heading" className="space-y-4">

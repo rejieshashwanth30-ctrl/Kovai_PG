@@ -166,6 +166,38 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       }
     }
 
+    // Validate cross-field rules against merged existing state so partial PATCHes cannot create contradictions
+    const effectiveFoodAvailable =
+      body.foodAvailable !== undefined ? body.foodAvailable : existing.foodAvailable;
+    if (
+      (body.foodAvailable === false ||
+        (body.foodAvailable === undefined && effectiveFoodAvailable === false)) &&
+      ((body.foodTypes && body.foodTypes.length > 0) ||
+        (body.dietaryOptions && body.dietaryOptions.length > 0) ||
+        body.foodIncluded === true ||
+        (typeof body.foodCharge === "number" && body.foodCharge > 0))
+    ) {
+      return privateJson(
+        {
+          error:
+            body.foodAvailable === false
+              ? "Food details cannot be selected when food is not provided."
+              : "Enable Food Available before adding food types, dietary options, or food charges.",
+        },
+        { status: 400 }
+      );
+    }
+    const effectiveVisitorPolicy =
+      body.visitorPolicy !== undefined ? body.visitorPolicy : existing.visitorPolicy;
+    const effectiveVisitorTime =
+      body.visitorTime !== undefined ? body.visitorTime : existing.visitorTime;
+    if (effectiveVisitorPolicy === "ALLOWED_UNTIL" && !effectiveVisitorTime) {
+      return privateJson(
+        { error: "Specify the time until visitors are allowed (e.g. 8:00 PM)." },
+        { status: 400 }
+      );
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const data: Record<string, unknown> = {};
       let availabilityChanged = false;
@@ -274,8 +306,48 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       const nextGender = body.genderCategory ?? body.gender;
       if (nextGender) data.gender = toDbGender(nextGender);
       if (body.facilities !== undefined) data.facilities = body.facilities;
-      if (body.foodCharge !== undefined) data.foodCharge = body.foodCharge;
-      if (body.foodIncluded !== undefined) data.foodIncluded = body.foodIncluded;
+      if (body.houseRules !== undefined) data.houseRules = body.houseRules;
+      if (body.noticePeriodDays !== undefined) data.noticePeriodDays = body.noticePeriodDays;
+      if (body.languagesSpoken !== undefined) data.languagesSpoken = body.languagesSpoken;
+      if (body.foodAvailable !== undefined) {
+        data.foodAvailable = body.foodAvailable;
+        if (body.foodAvailable === false) {
+          data.foodTypes = [];
+          data.dietaryOptions = [];
+          data.foodIncluded = false;
+          data.foodCharge = null;
+        }
+      }
+      if (body.foodTypes !== undefined && body.foodAvailable !== false) {
+        data.foodTypes = body.foodTypes;
+      }
+      if (body.dietaryOptions !== undefined && body.foodAvailable !== false) {
+        data.dietaryOptions = body.dietaryOptions;
+      }
+      if (body.selfCookingAllowed !== undefined) data.selfCookingAllowed = body.selfCookingAllowed;
+      if (body.kitchenAvailable !== undefined) data.kitchenAvailable = body.kitchenAvailable;
+      if (body.curfewTime !== undefined) data.curfewTime = body.curfewTime;
+      if (body.visitorPolicy !== undefined) {
+        data.visitorPolicy = body.visitorPolicy;
+        if (body.visitorPolicy !== "ALLOWED_UNTIL") {
+          data.visitorTime = null;
+        }
+      }
+      if (body.visitorTime !== undefined && effectiveVisitorPolicy === "ALLOWED_UNTIL") {
+        data.visitorTime = body.visitorTime;
+      }
+      if (body.laundryOptions !== undefined) data.laundryOptions = body.laundryOptions;
+      if (body.powerBackup !== undefined) data.powerBackup = body.powerBackup;
+      if (body.nearestMainRoad !== undefined) {
+        data.nearestMainRoad = body.nearestMainRoad?.trim() || null;
+      }
+      if (body.nearestBusStop !== undefined) {
+        data.nearestBusStop = body.nearestBusStop?.trim() || null;
+      }
+      if (body.approxWalkTime !== undefined) data.approxWalkTime = body.approxWalkTime;
+      if (body.twoWheelerParking !== undefined) data.twoWheelerParking = body.twoWheelerParking;
+      if (body.foodCharge !== undefined && body.foodAvailable !== false) data.foodCharge = body.foodCharge;
+      if (body.foodIncluded !== undefined && body.foodAvailable !== false) data.foodIncluded = body.foodIncluded;
       if (body.electricityCharge !== undefined) data.electricityCharge = body.electricityCharge;
       if (body.electricityIncluded !== undefined) data.electricityIncluded = body.electricityIncluded;
       if (body.maintenanceCharge !== undefined) data.maintenanceCharge = body.maintenanceCharge;
@@ -315,6 +387,23 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
         nextGender !== undefined ||
         body.location !== undefined ||
         body.facilities !== undefined ||
+        body.houseRules !== undefined ||
+        body.noticePeriodDays !== undefined ||
+        body.languagesSpoken !== undefined ||
+        body.foodAvailable !== undefined ||
+        body.foodTypes !== undefined ||
+        body.dietaryOptions !== undefined ||
+        body.selfCookingAllowed !== undefined ||
+        body.kitchenAvailable !== undefined ||
+        body.curfewTime !== undefined ||
+        body.visitorPolicy !== undefined ||
+        body.visitorTime !== undefined ||
+        body.laundryOptions !== undefined ||
+        body.powerBackup !== undefined ||
+        body.nearestMainRoad !== undefined ||
+        body.nearestBusStop !== undefined ||
+        body.approxWalkTime !== undefined ||
+        body.twoWheelerParking !== undefined ||
         body.foodCharge !== undefined ||
         body.foodIncluded !== undefined ||
         body.electricityCharge !== undefined ||

@@ -7,12 +7,15 @@ import { Input, Select } from "@/components/ui/input";
 import { useMarketplace } from "@/context/marketplace-context";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { FACILITIES } from "@/data/facilities";
+import { SPOKEN_LANGUAGES } from "@/lib/property-features";
+import { cn } from "@/lib/utils";
 import type {
   FacilityKey,
   FoodPreference,
   GenderPreference,
   PreferenceStrength,
   SharingType,
+  SpokenLanguage,
 } from "@/types/domain";
 
 export default function StudentPreferencesPage() {
@@ -40,6 +43,9 @@ export default function StudentPreferencesPage() {
   const [requiredFacilities, setRequiredFacilities] = useState<FacilityKey[]>(
     currentStudent.requiredFacilities ?? []
   );
+  const [preferredLanguages, setPreferredLanguages] = useState<SpokenLanguage[]>(
+    currentStudent.preferredLanguages ?? []
+  );
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -54,11 +60,18 @@ export default function StudentPreferencesPage() {
     setWifiPreference(currentStudent.wifiPreference ?? "required");
     setMaxDistanceKm(currentStudent.maxDistanceKm ? String(currentStudent.maxDistanceKm) : "");
     setRequiredFacilities(currentStudent.requiredFacilities ?? []);
+    setPreferredLanguages(currentStudent.preferredLanguages ?? []);
   }, [currentStudent]);
 
   function toggleFacility(key: FacilityKey) {
     setRequiredFacilities((prev) =>
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  }
+
+  function toggleLanguage(code: SpokenLanguage) {
+    setPreferredLanguages((prev) =>
+      prev.includes(code) ? prev.filter((l) => l !== code) : [...prev, code]
     );
   }
 
@@ -79,6 +92,7 @@ export default function StudentPreferencesPage() {
         wifiPreference,
         maxDistanceKm: maxDistanceKm ? Number(maxDistanceKm) : null,
         requiredFacilities,
+        preferredLanguages,
       });
     } finally {
       setSaving(false);
@@ -200,6 +214,34 @@ export default function StudentPreferencesPage() {
               <option value="preferred">Preferred</option>
               <option value="not_required">Not Required</option>
             </Select>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-sm font-medium text-foreground">Languages I prefer</p>
+            <p className="text-xs text-muted-foreground">
+              Helps highlight stays where the owner or warden speaks your preferred language.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {SPOKEN_LANGUAGES.map((lang) => {
+                const selected = preferredLanguages.includes(lang.value);
+                return (
+                  <button
+                    key={lang.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleLanguage(lang.value)}
+                    className={cn(
+                      "min-h-[38px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                      selected
+                        ? "border-primary bg-primary-subtle text-primary"
+                        : "border-border bg-background text-secondary-text hover:border-border-strong"
+                    )}
+                  >
+                    {lang.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="space-y-2.5">

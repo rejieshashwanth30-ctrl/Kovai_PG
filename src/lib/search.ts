@@ -18,6 +18,8 @@ export const DEFAULT_FILTERS: SearchFilters = {
   sharing: [],
   gender: "",
   facilities: [],
+  languages: [],
+  foodFilters: [],
   availabilityFilter: "",
   verifiedOnly: false,
   sortBy: "recommended",
@@ -240,6 +242,52 @@ export function filterAndSortProperties(
       if (!hasAll) return false;
     }
 
+    // Multi-language OR semantics: match if owner/warden speaks ANY selected language
+    if (filters.languages.length > 0) {
+      const spoken = property.languagesSpoken ?? [];
+      if (!filters.languages.some((lang) => spoken.includes(lang))) {
+        return false;
+      }
+    }
+
+    // Food filters: food_available & self_cooking required when selected; dietary & cuisine match-any within group
+    if (filters.foodFilters.length > 0) {
+      const wantsFood = filters.foodFilters.includes("food_available");
+      const wantsSelfCooking = filters.foodFilters.includes("self_cooking");
+      const dietarySelected = filters.foodFilters.filter(
+        (k) => k === "vegetarian" || k === "non_vegetarian"
+      );
+      const cuisineSelected = filters.foodFilters.filter(
+        (k) => k === "north_indian" || k === "south_indian"
+      );
+
+      const isFoodProvided =
+        property.foodAvailable === true ||
+        (property.foodAvailable == null &&
+          (Boolean(property.foodIncluded) || property.facilities.includes("food")));
+
+      if (wantsFood && !isFoodProvided) return false;
+      if (wantsSelfCooking && property.selfCookingAllowed !== true) return false;
+
+      if (dietarySelected.length > 0) {
+        if (property.foodAvailable === false) return false;
+        const propDiet = property.dietaryOptions ?? [];
+        const matchDiet = dietarySelected.some((d) =>
+          propDiet.includes(d === "vegetarian" ? "VEGETARIAN" : "NON_VEGETARIAN")
+        );
+        if (!matchDiet) return false;
+      }
+
+      if (cuisineSelected.length > 0) {
+        if (property.foodAvailable === false) return false;
+        const propCuisine = property.foodTypes ?? [];
+        const matchCuisine = cuisineSelected.some((c) =>
+          propCuisine.includes(c === "north_indian" ? "NORTH_INDIAN" : "SOUTH_INDIAN")
+        );
+        if (!matchCuisine) return false;
+      }
+    }
+
     if (filters.availabilityFilter === "available" && property.availability.status !== "available") {
       return false;
     }
@@ -298,6 +346,8 @@ export function countActiveFilters(filters: SearchFilters): number {
   if (filters.sharing.length > 0) count += filters.sharing.length;
   if (filters.gender) count++;
   if (filters.facilities.length > 0) count += filters.facilities.length;
+  if (filters.languages.length > 0) count += filters.languages.length;
+  if (filters.foodFilters.length > 0) count += filters.foodFilters.length;
   if (filters.availabilityFilter) count++;
   if (filters.verifiedOnly) count++;
   return count;

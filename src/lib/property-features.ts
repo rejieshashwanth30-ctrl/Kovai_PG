@@ -1,0 +1,418 @@
+import type {
+  ApproxWalkTime,
+  DietaryOption,
+  FoodFilterKey,
+  FoodType,
+  LaundryOption,
+  PowerBackupOption,
+  Property,
+  SpokenLanguage,
+  TwoWheelerParking,
+  VisitorPolicy,
+} from "@/types/domain";
+
+export const SPOKEN_LANGUAGE_CODES = [
+  "TAMIL",
+  "ENGLISH",
+  "MALAYALAM",
+  "HINDI",
+  "TELUGU",
+  "KANNADA",
+] as const satisfies readonly SpokenLanguage[];
+
+export const SPOKEN_LANGUAGES: Array<{ value: SpokenLanguage; label: string }> = [
+  { value: "TAMIL", label: "Tamil" },
+  { value: "ENGLISH", label: "English" },
+  { value: "MALAYALAM", label: "Malayalam" },
+  { value: "HINDI", label: "Hindi" },
+  { value: "TELUGU", label: "Telugu" },
+  { value: "KANNADA", label: "Kannada" },
+];
+
+export const SPOKEN_LANGUAGE_LABELS: Record<SpokenLanguage, string> = {
+  TAMIL: "Tamil",
+  ENGLISH: "English",
+  MALAYALAM: "Malayalam",
+  HINDI: "Hindi",
+  TELUGU: "Telugu",
+  KANNADA: "Kannada",
+};
+
+export const FOOD_TYPE_CODES = [
+  "SOUTH_INDIAN",
+  "NORTH_INDIAN",
+] as const satisfies readonly FoodType[];
+
+export const FOOD_TYPES: Array<{ value: FoodType; label: string }> = [
+  { value: "SOUTH_INDIAN", label: "South Indian" },
+  { value: "NORTH_INDIAN", label: "North Indian" },
+];
+
+export const FOOD_TYPE_LABELS: Record<FoodType, string> = {
+  SOUTH_INDIAN: "South Indian",
+  NORTH_INDIAN: "North Indian",
+};
+
+export const DIETARY_OPTION_CODES = [
+  "VEGETARIAN",
+  "NON_VEGETARIAN",
+] as const satisfies readonly DietaryOption[];
+
+export const DIETARY_OPTIONS: Array<{ value: DietaryOption; label: string }> = [
+  { value: "VEGETARIAN", label: "Vegetarian" },
+  { value: "NON_VEGETARIAN", label: "Non-Vegetarian" },
+];
+
+export const DIETARY_OPTION_LABELS: Record<DietaryOption, string> = {
+  VEGETARIAN: "Vegetarian",
+  NON_VEGETARIAN: "Non-Vegetarian",
+};
+
+export const FOOD_FILTER_OPTIONS: Array<{ value: FoodFilterKey; label: string }> = [
+  { value: "food_available", label: "Food available" },
+  { value: "vegetarian", label: "Vegetarian" },
+  { value: "non_vegetarian", label: "Non-Vegetarian" },
+  { value: "self_cooking", label: "Self cooking" },
+  { value: "north_indian", label: "North Indian" },
+  { value: "south_indian", label: "South Indian" },
+];
+
+export const CURFEW_PRESETS = [
+  { value: "10:00 PM", label: "10:00 PM" },
+  { value: "10:30 PM", label: "10:30 PM" },
+  { value: "11:00 PM", label: "11:00 PM" },
+  { value: "12:00 AM", label: "12:00 AM" },
+  { value: "NO_CURFEW", label: "No curfew" },
+] as const;
+
+export const VISITOR_POLICY_CODES = [
+  "ALLOWED",
+  "ALLOWED_UNTIL",
+  "NOT_ALLOWED",
+  "FAMILY_ONLY",
+] as const satisfies readonly VisitorPolicy[];
+
+export const VISITOR_POLICIES: Array<{ value: VisitorPolicy; label: string }> = [
+  { value: "ALLOWED", label: "Visitors Allowed" },
+  { value: "ALLOWED_UNTIL", label: "Visitors Allowed Until Specific Time" },
+  { value: "NOT_ALLOWED", label: "Visitors Not Allowed" },
+  { value: "FAMILY_ONLY", label: "Family Visitors Only" },
+];
+
+export const VISITOR_POLICY_LABELS: Record<VisitorPolicy, string> = {
+  ALLOWED: "Visitors Allowed",
+  ALLOWED_UNTIL: "Visitors Allowed Until",
+  NOT_ALLOWED: "Visitors Not Allowed",
+  FAMILY_ONLY: "Family Visitors Only",
+};
+
+export const LAUNDRY_OPTION_CODES = [
+  "WASHING_MACHINE",
+  "LAUNDRY_SERVICE",
+  "SELF_LAUNDRY",
+  "NOT_AVAILABLE",
+] as const satisfies readonly LaundryOption[];
+
+export const LAUNDRY_OPTIONS: Array<{ value: LaundryOption; label: string }> = [
+  { value: "WASHING_MACHINE", label: "Washing Machine Available" },
+  { value: "LAUNDRY_SERVICE", label: "Laundry Service Available" },
+  { value: "SELF_LAUNDRY", label: "Self Laundry" },
+  { value: "NOT_AVAILABLE", label: "Not Available" },
+];
+
+export const LAUNDRY_OPTION_LABELS: Record<LaundryOption, string> = {
+  WASHING_MACHINE: "Washing Machine",
+  LAUNDRY_SERVICE: "Laundry Service",
+  SELF_LAUNDRY: "Self Laundry",
+  NOT_AVAILABLE: "Not Available",
+};
+
+export const POWER_BACKUP_CODES = [
+  "FULL",
+  "COMMON_AREA",
+  "PARTIAL",
+  "NONE",
+] as const satisfies readonly PowerBackupOption[];
+
+export const POWER_BACKUP_OPTIONS: Array<{ value: PowerBackupOption; label: string }> = [
+  { value: "FULL", label: "Full Power Backup" },
+  { value: "COMMON_AREA", label: "Common Area Backup" },
+  { value: "PARTIAL", label: "Partial Backup" },
+  { value: "NONE", label: "No Power Backup" },
+];
+
+export const POWER_BACKUP_LABELS: Record<PowerBackupOption, string> = {
+  FULL: "Full Power Backup",
+  COMMON_AREA: "Common Area Backup",
+  PARTIAL: "Partial Backup",
+  NONE: "No Power Backup",
+};
+
+export const APPROX_WALK_TIME_CODES = [
+  "UNDER_5",
+  "5_TO_10",
+  "10_TO_15",
+  "15_TO_20",
+  "20_PLUS",
+] as const satisfies readonly ApproxWalkTime[];
+
+export const APPROX_WALK_TIMES: Array<{ value: ApproxWalkTime; label: string }> = [
+  { value: "UNDER_5", label: "Under 5 min" },
+  { value: "5_TO_10", label: "5–10 min" },
+  { value: "10_TO_15", label: "10–15 min" },
+  { value: "15_TO_20", label: "15–20 min" },
+  { value: "20_PLUS", label: "20+ min" },
+];
+
+export const APPROX_WALK_TIME_LABELS: Record<ApproxWalkTime, string> = {
+  UNDER_5: "Under 5 min",
+  "5_TO_10": "5–10 min",
+  "10_TO_15": "10–15 min",
+  "15_TO_20": "15–20 min",
+  "20_PLUS": "20+ min",
+};
+
+export const TWO_WHEELER_PARKING_CODES = [
+  "COVERED",
+  "OPEN",
+  "LIMITED",
+  "NONE",
+] as const satisfies readonly TwoWheelerParking[];
+
+export const TWO_WHEELER_PARKING_OPTIONS: Array<{ value: TwoWheelerParking; label: string }> = [
+  { value: "COVERED", label: "Covered Parking" },
+  { value: "OPEN", label: "Open Parking" },
+  { value: "LIMITED", label: "Limited Parking" },
+  { value: "NONE", label: "No Parking" },
+];
+
+export const TWO_WHEELER_PARKING_LABELS: Record<TwoWheelerParking, string> = {
+  COVERED: "Covered Parking",
+  OPEN: "Open Parking",
+  LIMITED: "Limited Parking",
+  NONE: "No Parking",
+};
+
+const CLOCK_12H_RE = /^(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)$/i;
+
+/**
+ * Validates strictly formatted 12-hour clock strings such as "9:30 PM", "10:00 PM", or "12:00 AM".
+ * Rejects invalid times like "25:99 PM", "13:00 PM", "0:30 AM", or free-form strings.
+ */
+export function isValidClockTime(raw: string): boolean {
+  return CLOCK_12H_RE.test(raw.trim());
+}
+
+/**
+ * Normalizes a validated 12-hour time string into canonical uppercase form, e.g. "09:30 pm" -> "9:30 PM".
+ */
+export function normalizeClockTime(raw: string): string {
+  const m = raw.trim().match(CLOCK_12H_RE);
+  if (!m) return raw.trim();
+  const hour = Number(m[1]);
+  const minutes = m[2];
+  const period = m[3].toUpperCase();
+  return `${hour}:${minutes} ${period}`;
+}
+
+export function isValidCurfewValue(raw: string): boolean {
+  const trimmed = raw.trim();
+  return trimmed.toUpperCase() === "NO_CURFEW" || isValidClockTime(trimmed);
+}
+
+export function normalizeCurfewValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.toUpperCase() === "NO_CURFEW") return "NO_CURFEW";
+  return normalizeClockTime(trimmed);
+}
+
+export function getLanguageLabel(code: string): string | null {
+  return SPOKEN_LANGUAGE_LABELS[code as SpokenLanguage] ?? null;
+}
+
+export function getValidLanguages(codes?: string[] | null): SpokenLanguage[] {
+  if (!Array.isArray(codes)) return [];
+  const seen = new Set<SpokenLanguage>();
+  for (const c of codes) {
+    if (c in SPOKEN_LANGUAGE_LABELS) {
+      seen.add(c as SpokenLanguage);
+    }
+  }
+  return Array.from(seen);
+}
+
+/**
+ * Compact single-line indicator for PropertyCard:
+ * - [] -> null (do not clutter card)
+ * - [TAMIL] -> "Tamil"
+ * - [MALAYALAM, ENGLISH] -> "Malayalam + English"
+ * - 3+ languages -> "3 languages"
+ */
+export function formatCardLanguagesLabel(codes?: string[] | null): string | null {
+  const valid = getValidLanguages(codes);
+  if (valid.length === 0) return null;
+  if (valid.length === 1) return SPOKEN_LANGUAGE_LABELS[valid[0]];
+  if (valid.length === 2) {
+    return `${SPOKEN_LANGUAGE_LABELS[valid[0]]} + ${SPOKEN_LANGUAGE_LABELS[valid[1]]}`;
+  }
+  return `${valid.length} languages`;
+}
+
+export function formatCurfewLabel(value?: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.toUpperCase() === "NO_CURFEW") return "No curfew";
+  if (isValidClockTime(trimmed)) return normalizeClockTime(trimmed);
+  return null;
+}
+
+export function formatVisitorPolicyLabel(
+  policy?: string | null,
+  visitorTime?: string | null
+): string | null {
+  if (!policy) return null;
+  const key = policy as VisitorPolicy;
+  if (!(key in VISITOR_POLICY_LABELS)) return null;
+  if (key === "ALLOWED_UNTIL") {
+    const cleanTime = visitorTime && isValidClockTime(visitorTime) ? normalizeClockTime(visitorTime) : null;
+    return cleanTime ? `Until ${cleanTime}` : "Allowed until set time";
+  }
+  return VISITOR_POLICY_LABELS[key];
+}
+
+export function formatLaundryLabel(options?: string[] | null): string | null {
+  if (!Array.isArray(options) || options.length === 0) return null;
+  const labels = Array.from(new Set(options))
+    .map((opt) => LAUNDRY_OPTION_LABELS[opt as LaundryOption])
+    .filter((v): v is string => Boolean(v));
+  return labels.length > 0 ? labels.join(", ") : null;
+}
+
+export function formatPowerBackupLabel(value?: string | null): string | null {
+  if (!value) return null;
+  return POWER_BACKUP_LABELS[value as PowerBackupOption] ?? null;
+}
+
+export function formatWalkTimeLabel(value?: string | null): string | null {
+  if (!value) return null;
+  return APPROX_WALK_TIME_LABELS[value as ApproxWalkTime] ?? null;
+}
+
+export function formatParkingLabel(value?: string | null): string | null {
+  if (!value) return null;
+  return TWO_WHEELER_PARKING_LABELS[value as TwoWheelerParking] ?? null;
+}
+
+export interface PropertyFoodSummary {
+  foodAvailable: boolean | null;
+  foodTypes: string[];
+  dietaryOptions: string[];
+  selfCookingAllowed: boolean | null;
+  kitchenAvailable: boolean | null;
+  hasAnyData: boolean;
+}
+
+export function getPropertyFoodSummary(
+  property: Pick<
+    Property,
+    "foodAvailable" | "foodTypes" | "dietaryOptions" | "selfCookingAllowed" | "kitchenAvailable"
+  >
+): PropertyFoodSummary {
+  const foodAvailable =
+    typeof property.foodAvailable === "boolean" ? property.foodAvailable : null;
+  const foodTypes =
+    foodAvailable === false
+      ? []
+      : (property.foodTypes ?? [])
+          .map((t) => FOOD_TYPE_LABELS[t as FoodType])
+          .filter((v): v is string => Boolean(v));
+  const dietaryOptions =
+    foodAvailable === false
+      ? []
+      : (property.dietaryOptions ?? [])
+          .map((d) => DIETARY_OPTION_LABELS[d as DietaryOption])
+          .filter((v): v is string => Boolean(v));
+  const selfCookingAllowed =
+    typeof property.selfCookingAllowed === "boolean" ? property.selfCookingAllowed : null;
+  const kitchenAvailable =
+    typeof property.kitchenAvailable === "boolean" ? property.kitchenAvailable : null;
+
+  const hasAnyData =
+    foodAvailable !== null ||
+    foodTypes.length > 0 ||
+    dietaryOptions.length > 0 ||
+    selfCookingAllowed !== null ||
+    kitchenAvailable !== null;
+
+  return {
+    foodAvailable,
+    foodTypes,
+    dietaryOptions,
+    selfCookingAllowed,
+    kitchenAvailable,
+    hasAnyData,
+  };
+}
+
+export interface DisplayInfoRow {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export function getHouseRuleRows(
+  property: Pick<
+    Property,
+    "curfewTime" | "visitorPolicy" | "visitorTime" | "noticePeriodDays" | "laundryOptions" | "powerBackup"
+  >
+): DisplayInfoRow[] {
+  const rows: DisplayInfoRow[] = [];
+  const curfew = formatCurfewLabel(property.curfewTime);
+  if (curfew) rows.push({ key: "curfew", label: "Gate closing / Curfew", value: curfew });
+
+  const visitor = formatVisitorPolicyLabel(property.visitorPolicy, property.visitorTime);
+  if (visitor) rows.push({ key: "visitors", label: "Visitors", value: visitor });
+
+  if (
+    typeof property.noticePeriodDays === "number" &&
+    Number.isFinite(property.noticePeriodDays) &&
+    property.noticePeriodDays >= 0
+  ) {
+    rows.push({
+      key: "notice",
+      label: "Notice period",
+      value: property.noticePeriodDays === 0 ? "No notice required" : `${property.noticePeriodDays} days`,
+    });
+  }
+
+  const laundry = formatLaundryLabel(property.laundryOptions);
+  if (laundry) rows.push({ key: "laundry", label: "Laundry", value: laundry });
+
+  const power = formatPowerBackupLabel(property.powerBackup);
+  if (power) rows.push({ key: "power", label: "Power backup", value: power });
+
+  return rows;
+}
+
+export function getCommuteRows(
+  property: Pick<
+    Property,
+    "nearestMainRoad" | "nearestBusStop" | "approxWalkTime" | "twoWheelerParking"
+  >
+): DisplayInfoRow[] {
+  const rows: DisplayInfoRow[] = [];
+  if (property.nearestMainRoad?.trim()) {
+    rows.push({ key: "mainRoad", label: "Nearest main road", value: property.nearestMainRoad.trim() });
+  }
+  if (property.nearestBusStop?.trim()) {
+    rows.push({ key: "busStop", label: "Nearest bus stop / landmark", value: property.nearestBusStop.trim() });
+  }
+  const walk = formatWalkTimeLabel(property.approxWalkTime);
+  if (walk) rows.push({ key: "walk", label: "Approx. walking time", value: walk });
+
+  const parking = formatParkingLabel(property.twoWheelerParking);
+  if (parking) rows.push({ key: "parking", label: "Two-wheeler parking", value: parking });
+
+  return rows;
+}

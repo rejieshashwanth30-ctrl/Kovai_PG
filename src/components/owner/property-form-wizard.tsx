@@ -23,14 +23,39 @@ const LocationPickerModal = dynamic(
 );
 import type {
   AccommodationType,
+  ApproxWalkTime,
+  DietaryOption,
   FacilityKey,
+  FoodType,
   GenderPreference,
+  LaundryOption,
+  PowerBackupOption,
   Property,
   PropertyImage as PropertyImageType,
   Room,
+  SpokenLanguage,
+  TwoWheelerParking,
+  VisitorPolicy,
 } from "@/types/domain";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { FACILITIES } from "@/data/facilities";
+import {
+  APPROX_WALK_TIMES,
+  CURFEW_PRESETS,
+  DIETARY_OPTIONS,
+  FOOD_TYPES,
+  LAUNDRY_OPTIONS,
+  POWER_BACKUP_OPTIONS,
+  SPOKEN_LANGUAGES,
+  TWO_WHEELER_PARKING_OPTIONS,
+  VISITOR_POLICIES,
+  getCommuteRows,
+  getHouseRuleRows,
+  getPropertyFoodSummary,
+  isValidClockTime,
+  normalizeClockTime,
+  SPOKEN_LANGUAGE_LABELS,
+} from "@/lib/property-features";
 import { useMarketplace } from "@/context/marketplace-context";
 import {
   MIN_PROPERTY_DESCRIPTION_LENGTH,
@@ -48,12 +73,15 @@ import { cn, formatINR } from "@/lib/utils";
 
 const STEPS = [
   "Property Basics",
-  "Location",
+  "Location & Commute",
   "Rooms & Pricing",
-  "Facilities",
+  "Languages & Food",
+  "House Rules & Facilities",
   "Photos",
   "Review & Publish",
 ];
+
+const PRESET_CURFEW_VALUES = new Set<string>(CURFEW_PRESETS.map((c) => c.value));
 
 const MAX_UPLOAD_IMAGES = 12;
 
@@ -132,12 +160,79 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     ]
   );
 
-  // Step 4
+  // Step 4: Languages & Food
+  const [languagesSpoken, setLanguagesSpoken] = useState<SpokenLanguage[]>(
+    existingProperty?.languagesSpoken ?? []
+  );
+  const [foodAvailableState, setFoodAvailableState] = useState<"" | "yes" | "no">(
+    existingProperty?.foodAvailable === true
+      ? "yes"
+      : existingProperty?.foodAvailable === false
+        ? "no"
+        : ""
+  );
+  const [foodTypes, setFoodTypes] = useState<FoodType[]>(existingProperty?.foodTypes ?? []);
+  const [dietaryOptions, setDietaryOptions] = useState<DietaryOption[]>(
+    existingProperty?.dietaryOptions ?? []
+  );
+  const [selfCookingAllowed, setSelfCookingAllowed] = useState<"" | "yes" | "no">(
+    existingProperty?.selfCookingAllowed === true
+      ? "yes"
+      : existingProperty?.selfCookingAllowed === false
+        ? "no"
+        : ""
+  );
+  const [kitchenAvailable, setKitchenAvailable] = useState<"" | "yes" | "no">(
+    existingProperty?.kitchenAvailable === true
+      ? "yes"
+      : existingProperty?.kitchenAvailable === false
+        ? "no"
+        : ""
+  );
+
+  // Step 5: Structured House Rules (reusing noticePeriodDays)
+  const initialCurfew = existingProperty?.curfewTime ?? "";
+  const initialCurfewIsCustom = Boolean(initialCurfew && !PRESET_CURFEW_VALUES.has(initialCurfew));
+  const [curfewPreset, setCurfewPreset] = useState<string>(
+    initialCurfewIsCustom ? "CUSTOM" : initialCurfew
+  );
+  const [customCurfewTime, setCustomCurfewTime] = useState<string>(
+    initialCurfewIsCustom ? initialCurfew : ""
+  );
+  const [visitorPolicy, setVisitorPolicy] = useState<VisitorPolicy | "">(
+    existingProperty?.visitorPolicy ?? ""
+  );
+  const [visitorTime, setVisitorTime] = useState<string>(existingProperty?.visitorTime ?? "");
+  const [noticePeriodDays, setNoticePeriodDays] = useState<string>(
+    String(existingProperty?.noticePeriodDays ?? 30)
+  );
+  const [laundryOptions, setLaundryOptions] = useState<LaundryOption[]>(
+    existingProperty?.laundryOptions ?? []
+  );
+  const [powerBackup, setPowerBackup] = useState<PowerBackupOption | "">(
+    existingProperty?.powerBackup ?? ""
+  );
+
+  // Step 2: Commute reality (optional, separate from map pin)
+  const [nearestMainRoad, setNearestMainRoad] = useState<string>(
+    existingProperty?.nearestMainRoad ?? ""
+  );
+  const [nearestBusStop, setNearestBusStop] = useState<string>(
+    existingProperty?.nearestBusStop ?? ""
+  );
+  const [approxWalkTime, setApproxWalkTime] = useState<ApproxWalkTime | "">(
+    existingProperty?.approxWalkTime ?? ""
+  );
+  const [twoWheelerParking, setTwoWheelerParking] = useState<TwoWheelerParking | "">(
+    existingProperty?.twoWheelerParking ?? ""
+  );
+
+  // Step 5: Facilities
   const [facilities, setFacilities] = useState<FacilityKey[]>(
     existingProperty?.facilities ?? ["wifi", "food", "cctv", "power_backup"]
   );
 
-  // Step 5 — Real uploaded images ONLY (never pre-populate with sample/demo photos)
+  // Step 6 — Real uploaded images ONLY (never pre-populate with sample/demo photos)
   const [images, setImages] = useState<PropertyImageType[]>(existingProperty?.images ?? []);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -243,6 +338,49 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     );
   }
 
+  function toggleLanguage(code: SpokenLanguage) {
+    setLanguagesSpoken((prev) =>
+      prev.includes(code) ? prev.filter((l) => l !== code) : [...prev, code]
+    );
+    setError("");
+  }
+
+  function handleFoodAvailableChange(next: "" | "yes" | "no") {
+    setFoodAvailableState(next);
+    if (next === "no") {
+      setFoodTypes([]);
+      setDietaryOptions([]);
+      setFoodIncluded(false);
+      setFoodCharge("");
+    }
+    setError("");
+  }
+
+  function toggleFoodType(code: FoodType) {
+    setFoodTypes((prev) =>
+      prev.includes(code) ? prev.filter((t) => t !== code) : [...prev, code]
+    );
+  }
+
+  function toggleDietary(code: DietaryOption) {
+    setDietaryOptions((prev) =>
+      prev.includes(code) ? prev.filter((d) => d !== code) : [...prev, code]
+    );
+  }
+
+  function toggleLaundry(code: LaundryOption) {
+    setLaundryOptions((prev) => {
+      if (code === "NOT_AVAILABLE") {
+        return prev.includes("NOT_AVAILABLE") ? [] : ["NOT_AVAILABLE"];
+      }
+      const withoutNone = prev.filter((item) => item !== "NOT_AVAILABLE");
+      return withoutNone.includes(code)
+        ? withoutNone.filter((item) => item !== code)
+        : [...withoutNone, code];
+    });
+    setError("");
+  }
+
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
@@ -332,6 +470,12 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       ) {
         return "Please choose a valid property location in Coimbatore using the map picker.";
       }
+      if (nearestMainRoad.trim().length > 100) {
+        return "Nearest main road cannot exceed 100 characters.";
+      }
+      if (nearestBusStop.trim().length > 120) {
+        return "Nearest bus stop / landmark cannot exceed 120 characters.";
+      }
     }
     if (targetStep === 2) {
       for (const r of rooms) {
@@ -352,6 +496,35 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
         }
       }
     }
+    if (targetStep === 3) {
+      if (!existingProperty && languagesSpoken.length === 0) {
+        return "Select at least one language spoken by the owner or warden.";
+      }
+      if (
+        existingProperty &&
+        (existingProperty.languagesSpoken?.length ?? 0) > 0 &&
+        languagesSpoken.length === 0
+      ) {
+        return "Select at least one language spoken by the owner or warden.";
+      }
+    }
+    if (targetStep === 4) {
+      if (curfewPreset === "CUSTOM" && !isValidClockTime(customCurfewTime)) {
+        return "Enter a valid curfew time (e.g. 10:30 PM).";
+      }
+      if (visitorPolicy === "ALLOWED_UNTIL" && !isValidClockTime(visitorTime)) {
+        return "Enter a valid visitor cutoff time (e.g. 8:00 PM).";
+      }
+      const noticeNum = Number(noticePeriodDays);
+      if (
+        noticePeriodDays.trim() === "" ||
+        !Number.isInteger(noticeNum) ||
+        noticeNum < 0 ||
+        noticeNum > 180
+      ) {
+        return "Notice period must be a whole number between 0 and 180 days.";
+      }
+    }
     return null;
   }
 
@@ -367,7 +540,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
 
   async function handlePublish() {
     if (saving) return;
-    for (const s of [0, 1, 2]) {
+    for (const s of [0, 1, 2, 3, 4]) {
       const msg = validateStep(s);
       if (msg) {
         setStep(s);
@@ -396,6 +569,21 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
     };
 
+    const resolvedFoodAvailable =
+      foodAvailableState === "yes" ? true : foodAvailableState === "no" ? false : null;
+    const resolvedSelfCooking =
+      selfCookingAllowed === "yes" ? true : selfCookingAllowed === "no" ? false : null;
+    const resolvedKitchen =
+      kitchenAvailable === "yes" ? true : kitchenAvailable === "no" ? false : null;
+    const resolvedCurfew =
+      curfewPreset === "CUSTOM"
+        ? normalizeClockTime(customCurfewTime)
+        : curfewPreset || null;
+    const resolvedVisitorPolicy = visitorPolicy || null;
+    const resolvedVisitorTime =
+      resolvedVisitorPolicy === "ALLOWED_UNTIL" ? normalizeClockTime(visitorTime) : null;
+    const resolvedNoticeDays = Number(noticePeriodDays);
+
     const createPayload: CreatePropertyInput = {
       name: name.trim(),
       type,
@@ -403,10 +591,25 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       genderCategory: toGenderCategoryCode(gender),
       description: description.trim(),
       highlights: existingProperty?.highlights ?? ["Direct owner listing with zero brokerage"],
-      houseRules: existingProperty?.houseRules ?? ["30 days prior notice before vacating"],
-      noticePeriodDays: existingProperty?.noticePeriodDays ?? 30,
-      foodCharge: parseCharge(foodCharge, foodIncluded),
-      foodIncluded,
+      houseRules: existingProperty?.houseRules ?? [],
+      noticePeriodDays: Number.isInteger(resolvedNoticeDays) ? resolvedNoticeDays : 30,
+      languagesSpoken,
+      foodAvailable: resolvedFoodAvailable,
+      foodTypes: resolvedFoodAvailable === false ? [] : foodTypes,
+      dietaryOptions: resolvedFoodAvailable === false ? [] : dietaryOptions,
+      selfCookingAllowed: resolvedSelfCooking,
+      kitchenAvailable: resolvedKitchen,
+      curfewTime: resolvedCurfew,
+      visitorPolicy: resolvedVisitorPolicy,
+      visitorTime: resolvedVisitorTime,
+      laundryOptions,
+      powerBackup: powerBackup || null,
+      nearestMainRoad: nearestMainRoad.trim() || null,
+      nearestBusStop: nearestBusStop.trim() || null,
+      approxWalkTime: approxWalkTime || null,
+      twoWheelerParking: twoWheelerParking || null,
+      foodCharge: resolvedFoodAvailable === false ? null : parseCharge(foodCharge, foodIncluded),
+      foodIncluded: resolvedFoodAvailable === false ? false : foodIncluded,
       electricityCharge: parseCharge(electricityCharge, electricityIncluded),
       electricityIncluded,
       maintenanceCharge: parseCharge(maintenanceCharge, maintenanceIncluded),
@@ -476,6 +679,22 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
               };
             }),
             facilities: createPayload.facilities,
+            noticePeriodDays: createPayload.noticePeriodDays,
+            ...(languagesSpoken.length > 0 ? { languagesSpoken } : {}),
+            foodAvailable: resolvedFoodAvailable,
+            foodTypes: resolvedFoodAvailable === false ? [] : foodTypes,
+            dietaryOptions: resolvedFoodAvailable === false ? [] : dietaryOptions,
+            selfCookingAllowed: resolvedSelfCooking,
+            kitchenAvailable: resolvedKitchen,
+            curfewTime: resolvedCurfew,
+            visitorPolicy: resolvedVisitorPolicy,
+            visitorTime: resolvedVisitorTime,
+            laundryOptions,
+            powerBackup: powerBackup || null,
+            nearestMainRoad: nearestMainRoad.trim() || null,
+            nearestBusStop: nearestBusStop.trim() || null,
+            approxWalkTime: approxWalkTime || null,
+            twoWheelerParking: twoWheelerParking || null,
             foodCharge: createPayload.foodCharge,
             foodIncluded: createPayload.foodIncluded,
             electricityCharge: createPayload.electricityCharge,
@@ -714,6 +933,56 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
                 onConfirm={handleConfirmMapLocation}
               />
             )}
+
+            {/* Commute Reality (optional, separate from map pin) */}
+            <div className="border-t border-border pt-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">Getting Around (Optional)</h3>
+                <p className="text-xs text-muted-foreground">
+                  Share practical daily commute notes for newcomers arriving in Coimbatore.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label="Nearest main road"
+                  placeholder="e.g. Avinashi Road, Sathy Road, Trichy Road"
+                  maxLength={100}
+                  value={nearestMainRoad}
+                  onChange={(e) => setNearestMainRoad(e.target.value)}
+                />
+                <Input
+                  label="Nearest bus stop / landmark"
+                  placeholder="e.g. Peelamedu Signal Bus Stop"
+                  maxLength={120}
+                  value={nearestBusStop}
+                  onChange={(e) => setNearestBusStop(e.target.value)}
+                />
+                <Select
+                  label="Approx. walking time to stop / road"
+                  value={approxWalkTime}
+                  onChange={(e) => setApproxWalkTime(e.target.value as ApproxWalkTime | "")}
+                >
+                  <option value="">Not specified</option>
+                  {APPROX_WALK_TIMES.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  label="Two-wheeler parking"
+                  value={twoWheelerParking}
+                  onChange={(e) => setTwoWheelerParking(e.target.value as TwoWheelerParking | "")}
+                >
+                  <option value="">Not specified</option>
+                  {TWO_WHEELER_PARKING_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
           </div>
         )}
 
@@ -805,30 +1074,318 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
           </div>
         )}
 
-        {/* Step 4: Facilities & Monthly Charges */}
+        {/* Step 4: Languages & Food */}
         {step === 3 && (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            {FACILITIES.map((f) => {
-              const checked = facilities.includes(f.key);
-              return (
-                <label
-                  key={f.key}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-lg border px-3 py-3 text-sm font-medium cursor-pointer transition-colors",
-                    checked ? "border-primary bg-primary-subtle text-primary" : "border-border hover:bg-surface"
-                  )}
+            <fieldset className="space-y-2.5">
+              <legend className="text-sm font-semibold text-foreground">
+                Languages spoken by owner / warden{" "}
+                {!existingProperty && <span className="text-danger">*</span>}
+              </legend>
+              <p className="text-xs text-muted-foreground">
+                Helps out-of-state students know they can communicate comfortably.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {SPOKEN_LANGUAGES.map((lang) => {
+                  const selected = languagesSpoken.includes(lang.value);
+                  return (
+                    <button
+                      key={lang.value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleLanguage(lang.value)}
+                      className={cn(
+                        "min-h-[40px] rounded-full border px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer",
+                        selected
+                          ? "border-primary bg-primary-subtle text-primary"
+                          : "border-input bg-background text-foreground hover:bg-surface"
+                      )}
+                    >
+                      {lang.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="border-t border-border pt-5 space-y-4">
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold text-foreground">Food availability</legend>
+                <p className="text-xs text-muted-foreground">
+                  Specify whether meals are provided at the property.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {([
+                    { value: "yes", label: "Yes, food provided" },
+                    { value: "no", label: "Food not provided" },
+                    { value: "", label: "Not specified" },
+                  ] as const).map((opt) => {
+                    const selected = foodAvailableState === opt.value;
+                    return (
+                      <label
+                        key={opt.label}
+                        className={cn(
+                          "flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-medium cursor-pointer transition-colors",
+                          selected
+                            ? "border-primary bg-primary-subtle text-primary"
+                            : "border-input bg-background text-foreground hover:bg-surface"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="food-available"
+                          value={opt.value}
+                          checked={selected}
+                          onChange={() => handleFoodAvailableChange(opt.value)}
+                          className="accent-primary"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {foodAvailableState === "yes" && (
+                <div className="space-y-4 rounded-xl border border-border bg-surface/60 p-4">
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-foreground">Food style</p>
+                    <div className="flex flex-wrap gap-2">
+                      {FOOD_TYPES.map((opt) => {
+                        const selected = foodTypes.includes(opt.value);
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => toggleFoodType(opt.value)}
+                            className={cn(
+                              "min-h-[36px] rounded-full border px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                              selected
+                                ? "border-primary bg-primary-subtle text-primary"
+                                : "border-input bg-background text-foreground hover:bg-surface"
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-foreground">Dietary options</p>
+                    <div className="flex flex-wrap gap-2">
+                      {DIETARY_OPTIONS.map((opt) => {
+                        const selected = dietaryOptions.includes(opt.value);
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => toggleDietary(opt.value)}
+                            className={cn(
+                              "min-h-[36px] rounded-full border px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                              selected
+                                ? "border-primary bg-primary-subtle text-primary"
+                                : "border-input bg-background text-foreground hover:bg-surface"
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border pt-3 space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={foodIncluded}
+                        onChange={(e) => setFoodIncluded(e.target.checked)}
+                        className="h-4 w-4 accent-primary"
+                      />
+                      Food included in monthly rent
+                    </label>
+                    {!foodIncluded && (
+                      <Input
+                        type="number"
+                        min={0}
+                        inputMode="numeric"
+                        label="Food charge (₹/mo, optional)"
+                        placeholder="Not specified"
+                        value={foodCharge}
+                        onChange={(e) => setFoodCharge(e.target.value)}
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Select
+                  label="Self cooking allowed"
+                  value={selfCookingAllowed}
+                  onChange={(e) => setSelfCookingAllowed(e.target.value as "" | "yes" | "no")}
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleFacility(f.key)}
-                    className="h-4 w-4 accent-primary"
+                  <option value="">Not specified</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </Select>
+                <Select
+                  label="Kitchen available"
+                  value={kitchenAvailable}
+                  onChange={(e) => setKitchenAvailable(e.target.value as "" | "yes" | "no")}
+                >
+                  <option value="">Not specified</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </Select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Step 5: House Rules, Facilities & Extra Monthly Charges */}
+        {step === 4 && (
+          <div className="space-y-6">
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">House Rules</h3>
+                <p className="text-xs text-muted-foreground">
+                  Clear expectations reduce misunderstandings before students visit.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Select
+                  label="Gate closing / Curfew"
+                  value={curfewPreset}
+                  onChange={(e) => {
+                    setCurfewPreset(e.target.value);
+                    if (e.target.value !== "CUSTOM") setCustomCurfewTime("");
+                    setError("");
+                  }}
+                >
+                  <option value="">Not specified</option>
+                  {CURFEW_PRESETS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  <option value="CUSTOM">Custom time</option>
+                </Select>
+                {curfewPreset === "CUSTOM" && (
+                  <Input
+                    label="Custom curfew time"
+                    placeholder="e.g. 9:30 PM"
+                    value={customCurfewTime}
+                    onChange={(e) => setCustomCurfewTime(e.target.value)}
+                    hint="Format: H:MM AM or H:MM PM"
                   />
-                  <span>{f.shortLabel}</span>
-                </label>
-              );
-            })}
+                )}
+                <Select
+                  label="Visitor policy"
+                  value={visitorPolicy}
+                  onChange={(e) => {
+                    const next = e.target.value as VisitorPolicy | "";
+                    setVisitorPolicy(next);
+                    if (next !== "ALLOWED_UNTIL") setVisitorTime("");
+                    setError("");
+                  }}
+                >
+                  <option value="">Not specified</option>
+                  {VISITOR_POLICIES.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+                {visitorPolicy === "ALLOWED_UNTIL" && (
+                  <Input
+                    label="Visitors allowed until"
+                    placeholder="e.g. 8:00 PM"
+                    value={visitorTime}
+                    onChange={(e) => setVisitorTime(e.target.value)}
+                    hint="Format: H:MM AM or H:MM PM"
+                    required
+                  />
+                )}
+                <Input
+                  type="number"
+                  min={0}
+                  max={180}
+                  inputMode="numeric"
+                  label="Notice period (days)"
+                  value={noticePeriodDays}
+                  onChange={(e) => setNoticePeriodDays(e.target.value)}
+                  hint="0 to 180 days prior notice before vacating"
+                />
+                <Select
+                  label="Power backup"
+                  value={powerBackup}
+                  onChange={(e) => setPowerBackup(e.target.value as PowerBackupOption | "")}
+                >
+                  <option value="">Not specified</option>
+                  {POWER_BACKUP_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-foreground">Laundry options</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {LAUNDRY_OPTIONS.map((opt) => {
+                    const checked = laundryOptions.includes(opt.value);
+                    return (
+                      <label
+                        key={opt.value}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs font-medium cursor-pointer transition-colors",
+                          checked ? "border-primary bg-primary-subtle text-primary" : "border-border hover:bg-surface"
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleLaundry(opt.value)}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-border pt-5 space-y-3">
+              <h3 className="text-sm font-semibold text-foreground">Facilities</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {FACILITIES.map((f) => {
+                  const checked = facilities.includes(f.key);
+                  return (
+                    <label
+                      key={f.key}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-lg border px-3 py-3 text-sm font-medium cursor-pointer transition-colors",
+                        checked ? "border-primary bg-primary-subtle text-primary" : "border-border hover:bg-surface"
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleFacility(f.key)}
+                        className="h-4 w-4 accent-primary"
+                      />
+                      <span>{f.shortLabel}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="border-t border-border pt-5 space-y-3">
@@ -837,15 +1394,6 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
                 <p className="text-xs text-muted-foreground">Leave blank to show &ldquo;Not specified&rdquo; publicly. Never enter estimated placeholders.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-lg border border-border p-3 space-y-2">
-                  <label className="flex items-center gap-2 text-xs font-medium">
-                    <input type="checkbox" checked={foodIncluded} onChange={(e) => setFoodIncluded(e.target.checked)} className="accent-primary" />
-                    Food included in rent
-                  </label>
-                  {!foodIncluded && (
-                    <Input type="number" min={0} inputMode="numeric" label="Food charge (₹/mo)" placeholder="Not specified" value={foodCharge} onChange={(e) => setFoodCharge(e.target.value)} />
-                  )}
-                </div>
                 <div className="rounded-lg border border-border p-3 space-y-2">
                   <label className="flex items-center gap-2 text-xs font-medium">
                     <input type="checkbox" checked={electricityIncluded} onChange={(e) => setElectricityIncluded(e.target.checked)} className="accent-primary" />
@@ -864,7 +1412,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
                     <Input type="number" min={0} inputMode="numeric" label="Maintenance (₹/mo)" placeholder="Not specified" value={maintenanceCharge} onChange={(e) => setMaintenanceCharge(e.target.value)} />
                   )}
                 </div>
-                <div className="rounded-lg border border-border p-3 space-y-2">
+                <div className="rounded-lg border border-border p-3 space-y-2 sm:col-span-2 sm:grid sm:grid-cols-2 sm:gap-3 sm:space-y-0">
                   <Input label="Other charge label" placeholder="e.g. Water / Wi-Fi" value={otherChargeLabel} onChange={(e) => setOtherChargeLabel(e.target.value)} />
                   <Input type="number" min={0} inputMode="numeric" label="Amount (₹/mo)" placeholder="Not specified" value={otherMonthlyCharge} onChange={(e) => setOtherMonthlyCharge(e.target.value)} />
                 </div>
@@ -873,8 +1421,8 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
           </div>
         )}
 
-        {/* Step 5: Real Property Photos */}
-        {step === 4 && (
+        {/* Step 6: Real Property Photos */}
+        {step === 5 && (
           <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-muted-foreground">
@@ -950,34 +1498,98 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
           </div>
         )}
 
-        {/* Step 6: Review */}
-        {step === 5 && (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-surface p-5 space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {gender && <AccommodationBadge gender={gender} type={type} size="md" />}
-                <Badge variant="warning">Pending Verification after publish</Badge>
-              </div>
-              <h3 className="text-xl font-semibold text-foreground">{name || "Untitled Property"}</h3>
-              <p className="text-sm text-secondary-text">
-                {address}, {area}, Coimbatore — {pincode}
-              </p>
-              <p className="text-sm text-muted-foreground">{description}</p>
-              <div className="border-t border-border pt-3 grid gap-2 sm:grid-cols-2 text-xs">
-                {rooms.map((r) => (
-                  <div key={r.id} className="flex justify-between rounded bg-background px-3 py-2 border border-border">
-                    <span className="font-medium">{r.label}</span>
-                    <span className="font-semibold">{formatINR(r.monthlyRent)}/mo · {r.availableBeds} open</span>
+        {/* Step 7: Review */}
+        {step === 6 && (() => {
+          const previewFood = getPropertyFoodSummary({
+            foodAvailable:
+              foodAvailableState === "yes" ? true : foodAvailableState === "no" ? false : null,
+            foodTypes,
+            dietaryOptions,
+            selfCookingAllowed:
+              selfCookingAllowed === "yes" ? true : selfCookingAllowed === "no" ? false : null,
+            kitchenAvailable:
+              kitchenAvailable === "yes" ? true : kitchenAvailable === "no" ? false : null,
+          });
+          const previewHouse = getHouseRuleRows({
+            curfewTime:
+              curfewPreset === "CUSTOM" ? customCurfewTime : curfewPreset || null,
+            visitorPolicy: visitorPolicy || null,
+            visitorTime: visitorPolicy === "ALLOWED_UNTIL" ? visitorTime : null,
+            noticePeriodDays: Number.isInteger(Number(noticePeriodDays))
+              ? Number(noticePeriodDays)
+              : 30,
+            laundryOptions,
+            powerBackup: powerBackup || null,
+          });
+          const previewCommute = getCommuteRows({
+            nearestMainRoad: nearestMainRoad.trim() || null,
+            nearestBusStop: nearestBusStop.trim() || null,
+            approxWalkTime: approxWalkTime || null,
+            twoWheelerParking: twoWheelerParking || null,
+          });
+          return (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-border bg-surface p-5 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {gender && <AccommodationBadge gender={gender} type={type} size="md" />}
+                  <Badge variant="warning">Pending Verification after publish</Badge>
+                </div>
+                <h3 className="text-xl font-semibold text-foreground">{name || "Untitled Property"}</h3>
+                <p className="text-sm text-secondary-text">
+                  {address}, {area}, Coimbatore — {pincode}
+                </p>
+                <p className="text-sm text-muted-foreground">{description}</p>
+                <div className="border-t border-border pt-3 grid gap-2 sm:grid-cols-2 text-xs">
+                  {rooms.map((r) => (
+                    <div key={r.id} className="flex justify-between rounded bg-background px-3 py-2 border border-border">
+                      <span className="font-medium">{r.label}</span>
+                      <span className="font-semibold">{formatINR(r.monthlyRent)}/mo · {r.availableBeds} open</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid gap-2 border-t border-border pt-3 text-xs sm:grid-cols-2">
+                  <div>
+                    <span className="font-semibold text-foreground">Languages: </span>
+                    <span className="text-secondary-text">
+                      {languagesSpoken.length > 0
+                        ? languagesSpoken.map((c) => SPOKEN_LANGUAGE_LABELS[c]).join(", ")
+                        : "Not specified"}
+                    </span>
                   </div>
-                ))}
+                  <div>
+                    <span className="font-semibold text-foreground">Food: </span>
+                    <span className="text-secondary-text">
+                      {previewFood.foodAvailable === false
+                        ? "Not provided"
+                        : previewFood.foodAvailable === true
+                          ? ["Provided", ...previewFood.foodTypes, ...previewFood.dietaryOptions].join(" · ")
+                          : "Not specified"}
+                      {previewFood.selfCookingAllowed === true ? " · Self cooking" : ""}
+                    </span>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <span className="font-semibold text-foreground">House Rules: </span>
+                    <span className="text-secondary-text">
+                      {previewHouse.map((r) => `${r.label}: ${r.value}`).join(" · ")}
+                    </span>
+                  </div>
+                  {previewCommute.length > 0 && (
+                    <div className="sm:col-span-2">
+                      <span className="font-semibold text-foreground">Getting Around: </span>
+                      <span className="text-secondary-text">
+                        {previewCommute.map((r) => `${r.label}: ${r.value}`).join(" · ")}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {facilities.length} {facilities.length === 1 ? "facility" : "facilities"} selected ·{" "}
+                  {images.length} {images.length === 1 ? "photo" : "photos"} attached
+                </p>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {facilities.length} {facilities.length === 1 ? "facility" : "facilities"} selected ·{" "}
-                {images.length} {images.length === 1 ? "photo" : "photos"} attached
-              </p>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Stepper actions */}
         <div className="flex items-center justify-between border-t border-border pt-5">

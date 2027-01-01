@@ -30,7 +30,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { toGenderCategoryCode } from "@/components/property/accommodation-badge";
-import type { Property } from "@/types/domain";
+import { SPOKEN_LANGUAGE_CODES } from "@/lib/property-features";
+import type { Property, SpokenLanguage } from "@/types/domain";
 
 const PropertyMap = dynamic(() => import("@/components/search/property-map"), {
   ssr: false,
@@ -65,6 +66,15 @@ export function ExploreClient() {
     const distParam = searchParams.get("distance");
     const maxDistanceKm = distParam ? Number(distParam) : null;
     const verifiedOnly = searchParams.get("verified") === "true";
+    const langParam = (searchParams.get("language") ?? "").toUpperCase();
+    const languages = langParam
+      ? langParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s): s is SpokenLanguage =>
+            (SPOKEN_LANGUAGE_CODES as readonly string[]).includes(s)
+          )
+      : [];
     const genderParam = (searchParams.get("gender") ?? "").toUpperCase();
     const gender: SearchFilters["gender"] =
       genderParam === "BOYS"
@@ -87,6 +97,7 @@ export function ExploreClient() {
       area,
       collegeId,
       gender,
+      languages,
       maxDistanceKm: Number.isFinite(maxDistanceKm) ? maxDistanceKm : null,
       verifiedOnly,
       sortBy,
