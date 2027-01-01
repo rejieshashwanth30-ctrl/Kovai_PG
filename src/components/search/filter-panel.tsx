@@ -115,6 +115,73 @@ export function FilterPanel({
         </Select>
       </section>
 
+      {/* Primary differentiator: Languages Spoken */}
+      <section className="space-y-2 border-t border-border pt-5">
+        <div className="space-y-0.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+            Languages Spoken
+          </h3>
+          <p className="text-[11px] text-muted-foreground">Owner, warden, or staff</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {SPOKEN_LANGUAGES.map((lang) => {
+            const active = filters.languages.includes(lang.value);
+            return (
+              <button
+                key={lang.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    languages: toggleItem<SpokenLanguage>(filters.languages, lang.value),
+                  })
+                }
+                className={cn(
+                  "min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                  active
+                    ? "border-primary bg-primary-subtle text-primary"
+                    : "border-border bg-background text-secondary-text hover:border-border-strong"
+                )}
+              >
+                {lang.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Food */}
+      <section className="space-y-2.5 border-t border-border pt-5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+          Food
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          {FOOD_FILTER_OPTIONS.map((opt) => {
+            const active = filters.foodFilters.includes(opt.value);
+            return (
+              <label
+                key={opt.value}
+                className="flex min-h-[38px] items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-surface cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={() =>
+                    onChange({
+                      ...filters,
+                      foodFilters: toggleItem<FoodFilterKey>(filters.foodFilters, opt.value),
+                    })
+                  }
+                  className="h-4 w-4 shrink-0 rounded accent-primary"
+                />
+                <span className="truncate">{opt.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Distance */}
       <section className="space-y-2.5 border-t border-border pt-5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Distance</h3>
@@ -265,70 +332,6 @@ export function FilterPanel({
               >
                 {opt.label}
               </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Languages */}
-      <section className="space-y-2.5 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-          Languages Spoken
-        </h3>
-        <div className="flex flex-wrap gap-1.5">
-          {SPOKEN_LANGUAGES.map((lang) => {
-            const active = filters.languages.includes(lang.value);
-            return (
-              <button
-                key={lang.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() =>
-                  onChange({
-                    ...filters,
-                    languages: toggleItem<SpokenLanguage>(filters.languages, lang.value),
-                  })
-                }
-                className={cn(
-                  "min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
-                  active
-                    ? "border-primary bg-primary-subtle text-primary"
-                    : "border-border bg-background text-secondary-text hover:border-border-strong"
-                )}
-              >
-                {lang.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Food Preferences */}
-      <section className="space-y-2.5 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-          Food Preferences
-        </h3>
-        <div className="grid grid-cols-2 gap-2">
-          {FOOD_FILTER_OPTIONS.map((opt) => {
-            const active = filters.foodFilters.includes(opt.value);
-            return (
-              <label
-                key={opt.value}
-                className="flex min-h-[38px] items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-surface cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={active}
-                  onChange={() =>
-                    onChange({
-                      ...filters,
-                      foodFilters: toggleItem<FoodFilterKey>(filters.foodFilters, opt.value),
-                    })
-                  }
-                  className="h-4 w-4 shrink-0 rounded accent-primary"
-                />
-                <span className="truncate">{opt.label}</span>
-              </label>
             );
           })}
         </div>

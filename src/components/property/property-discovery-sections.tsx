@@ -28,21 +28,29 @@ export function PropertyLanguagesSection({ property }: { property: Property }) {
   const validLanguages = getValidLanguages(property.languagesSpoken);
 
   return (
-    <section aria-labelledby="languages-heading" className="space-y-3">
-      <div className="flex items-center gap-2">
-        <Languages className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-        <h2 id="languages-heading" className="text-lg font-semibold text-foreground">
-          Languages Spoken
-        </h2>
+    <section
+      aria-labelledby="languages-heading"
+      className="rounded-xl border border-primary-border/70 bg-primary-subtle/35 p-4 sm:p-5 space-y-3"
+    >
+      <div className="space-y-0.5">
+        <div className="flex items-center gap-2">
+          <Languages className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+          <h2 id="languages-heading" className="text-base font-semibold text-foreground">
+            Languages Spoken
+          </h2>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Spoken by the owner, warden, or staff.
+        </p>
       </div>
       {validLanguages.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Language information not provided</p>
+        <p className="text-xs text-muted-foreground">Language information not provided</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {validLanguages.map((code) => (
             <span
               key={code}
-              className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground"
+              className="inline-flex items-center rounded-full border border-primary-border bg-background px-3 py-1 text-xs font-semibold text-primary"
             >
               {SPOKEN_LANGUAGE_LABELS[code]}
             </span>
@@ -57,15 +65,23 @@ export function PropertyFoodSection({ property }: { property: Property }) {
   const food = getPropertyFoodSummary(property);
 
   return (
-    <section aria-labelledby="food-details-heading" className="space-y-3">
-      <div className="flex items-center gap-2">
-        <Utensils className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-        <h2 id="food-details-heading" className="text-lg font-semibold text-foreground">
-          Food &amp; Kitchen
-        </h2>
+    <section
+      aria-labelledby="food-details-heading"
+      className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-[var(--shadow-subtle)] space-y-3"
+    >
+      <div className="space-y-0.5">
+        <div className="flex items-center gap-2">
+          <Utensils className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+          <h2 id="food-details-heading" className="text-base font-semibold text-foreground">
+            Food &amp; Cooking
+          </h2>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Meal availability, cuisine, and kitchen access.
+        </p>
       </div>
       {!food.hasAnyData ? (
-        <p className="text-sm text-muted-foreground">Food details not provided</p>
+        <p className="text-xs text-muted-foreground">Food details not provided</p>
       ) : (
         <div className="space-y-2.5">
           <div className="flex flex-wrap gap-2">
@@ -271,7 +287,7 @@ export function AdminDiscoverySummary({ property }: { property: Property }) {
         </p>
       </div>
       <div className="space-y-0.5">
-        <p className="font-semibold text-foreground">Food &amp; Kitchen</p>
+        <p className="font-semibold text-foreground">Food &amp; Cooking</p>
         <p className="text-secondary-text">
           {foodLabel}
           {foodExtras ? ` · ${foodExtras}` : ""}

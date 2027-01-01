@@ -3,6 +3,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { PropertyDetailClient } from "@/components/property/property-detail-client";
 import { getDb } from "@/lib/db";
+import { buildPropertySeoSnippet } from "@/lib/property-features";
 import { formatINR } from "@/lib/utils";
 
 type Params = Promise<{ id: string }>;
@@ -22,6 +23,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
         availableBeds: true,
         listingStatus: true,
         verificationStatus: true,
+        languagesSpoken: true,
+        foodAvailable: true,
+        foodTypes: true,
+        dietaryOptions: true,
+        selfCookingAllowed: true,
+        kitchenAvailable: true,
+        curfewTime: true,
+        approxWalkTime: true,
         rooms: { select: { monthlyRent: true } },
       },
     });
@@ -39,11 +48,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
     const rent =
       property.rooms.length > 0 ? Math.min(...property.rooms.map((r) => r.monthlyRent)) : 0;
+    const extraSeo = buildPropertySeoSnippet(property);
+    const baseDescription = `Student accommodation in ${property.area}, Coimbatore${
+      rent > 0 ? ` starting at ${formatINR(rent)}/month` : ""
+    }. ${property.availableBeds} ${property.availableBeds === 1 ? "bed" : "beds"} available.`;
     return {
       title: `${property.name} — ${property.area}, Coimbatore`,
-      description: `Student accommodation in ${property.area}, Coimbatore${
-        rent > 0 ? ` starting at ${formatINR(rent)}/month` : ""
-      }. ${property.availableBeds} beds available.`,
+      description: extraSeo ? `${baseDescription} ${extraSeo}` : baseDescription,
     };
   } catch {
     return {

@@ -2,6 +2,19 @@ import { NextResponse } from "next/server";
 import type { AccommodationType, GenderPreference } from "@prisma/client";
 import { getDb } from "@/lib/db";
 import { mapLocationFromDb, mapPropertyFromDb } from "@/lib/prisma-mappers";
+import { SPOKEN_LANGUAGE_CODES } from "@/lib/property-features";
+
+function parseLanguageParam(raw: string | null): string[] | "INVALID" | null {
+  if (!raw || raw.trim().toUpperCase() === "ALL") return null;
+  const values = raw
+    .split(",")
+    .map((v) => v.trim().toUpperCase())
+    .filter(Boolean);
+  if (values.length === 0) return null;
+  const allowed = new Set<string>(SPOKEN_LANGUAGE_CODES);
+  if (values.some((v) => !allowed.has(v))) return "INVALID";
+  return Array.from(new Set(values));
+}
 
 function parseGenderParam(raw: string | null): GenderPreference | "INVALID" | null {
   if (!raw || raw.toUpperCase() === "ALL") return null;
@@ -46,6 +59,13 @@ export async function GET(request: Request) {
       { status: 400 }
     );
   }
+  const languageFilter = parseLanguageParam(searchParams.get("language"));
+  if (languageFilter === "INVALID") {
+    return NextResponse.json(
+      { error: "Invalid language filter." },
+      { status: 400 }
+    );
+  }
 
   const limitRaw = Number(searchParams.get("limit") ?? "150");
   const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 150 ? limitRaw : 150;
@@ -62,6 +82,7 @@ export async function GET(request: Request) {
           verificationStatus: "verified",
           ...(genderFilter ? { gender: genderFilter } : {}),
           ...(typeFilter ? { type: typeFilter } : {}),
+          ...(languageFilter ? { languagesSpoken: { hasSome: languageFilter } } : {}),
         },
         include: {
           rooms: true,

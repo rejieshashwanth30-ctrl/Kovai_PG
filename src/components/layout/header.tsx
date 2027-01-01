@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
+import { LanguagesMenu, MobileLanguagesLinks } from "@/components/layout/languages-menu";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { buttonStyles, Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -85,6 +86,7 @@ export function Header() {
 
           {/* Desktop actions — OLX-style unified marketplace */}
           <div className="hidden md:flex items-center gap-2">
+            <LanguagesMenu />
             {session.isAuthenticated ? (
               <>
                 {(isStudent || isOwner) && (
@@ -221,6 +223,7 @@ export function Header() {
                   {link.label}
                 </Link>
               ))}
+              <MobileLanguagesLinks onSelect={() => setMobileOpen(false)} />
               {session.isAuthenticated && (
                 <>
                   <div className="my-2 border-t border-border" />

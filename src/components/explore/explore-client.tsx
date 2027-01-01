@@ -30,8 +30,17 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { toGenderCategoryCode } from "@/components/property/accommodation-badge";
-import { SPOKEN_LANGUAGE_CODES } from "@/lib/property-features";
-import type { Property, SpokenLanguage } from "@/types/domain";
+import { SPOKEN_LANGUAGES, SPOKEN_LANGUAGE_CODES } from "@/lib/property-features";
+import type { FoodFilterKey, Property, SpokenLanguage } from "@/types/domain";
+
+const VALID_FOOD_FILTER_KEYS = new Set<string>([
+  "food_available",
+  "vegetarian",
+  "non_vegetarian",
+  "self_cooking",
+  "north_indian",
+  "south_indian",
+]);
 
 const PropertyMap = dynamic(() => import("@/components/search/property-map"), {
   ssr: false,
@@ -75,6 +84,13 @@ export function ExploreClient() {
             (SPOKEN_LANGUAGE_CODES as readonly string[]).includes(s)
           )
       : [];
+    const foodParam = (searchParams.get("food") ?? "").toLowerCase();
+    const foodFilters = foodParam
+      ? foodParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s): s is FoodFilterKey => VALID_FOOD_FILTER_KEYS.has(s))
+      : [];
     const genderParam = (searchParams.get("gender") ?? "").toUpperCase();
     const gender: SearchFilters["gender"] =
       genderParam === "BOYS"
@@ -98,6 +114,7 @@ export function ExploreClient() {
       collegeId,
       gender,
       languages,
+      foodFilters,
       maxDistanceKm: Number.isFinite(maxDistanceKm) ? maxDistanceKm : null,
       verifiedOnly,
       sortBy,
@@ -111,20 +128,58 @@ export function ExploreClient() {
   const [activePropertyId, setActivePropertyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Sync URL params when navigating between chips/header links
+  // Sync URL params when navigating between chips/header links (including Languages & Food)
   useEffect(() => {
     const q = searchParams.get("q") ?? "";
     const area = searchParams.get("area") ?? "";
     const collegeId = searchParams.get("college") ?? "";
     const distParam = searchParams.get("distance");
     const maxDistanceKm = distParam ? Number(distParam) : null;
-    setFilters((prev) => ({
-      ...prev,
-      query: q,
-      area,
-      collegeId,
-      maxDistanceKm: Number.isFinite(maxDistanceKm) ? maxDistanceKm : prev.maxDistanceKm,
-    }));
+    const langParam = searchParams.get("language");
+    const foodParam = searchParams.get("food");
+    const genderParam = searchParams.get("gender");
+
+    setFilters((prev) => {
+      const nextLanguages =
+        langParam !== null
+          ? langParam
+              .toUpperCase()
+              .split(",")
+              .map((s) => s.trim())
+              .filter((s): s is SpokenLanguage =>
+                (SPOKEN_LANGUAGE_CODES as readonly string[]).includes(s)
+              )
+          : prev.languages;
+      const nextFoodFilters =
+        foodParam !== null
+          ? foodParam
+              .toLowerCase()
+              .split(",")
+              .map((s) => s.trim())
+              .filter((s): s is FoodFilterKey => VALID_FOOD_FILTER_KEYS.has(s))
+          : prev.foodFilters;
+      const nextGender: SearchFilters["gender"] =
+        genderParam !== null
+          ? genderParam.toUpperCase() === "BOYS"
+            ? "Boys"
+            : genderParam.toUpperCase() === "GIRLS"
+              ? "Girls"
+              : genderParam.toUpperCase() === "MIXED" || genderParam.toUpperCase() === "UNISEX"
+                ? "Unisex"
+                : ""
+          : prev.gender;
+
+      return {
+        ...prev,
+        query: q,
+        area,
+        collegeId,
+        gender: nextGender,
+        languages: nextLanguages,
+        foodFilters: nextFoodFilters,
+        maxDistanceKm: Number.isFinite(maxDistanceKm) ? maxDistanceKm : prev.maxDistanceKm,
+      };
+    });
   }, [searchParams]);
 
   function applyFilters(next: SearchFilters) {
@@ -369,19 +424,49 @@ export function ExploreClient() {
                 </button>
               ))}
 
+              <select
+                aria-label="Filter by language spoken"
+                value={filters.languages.length === 1 ? filters.languages[0] : ""}
+                onChange={(e) => {
+                  const val = e.target.value as SpokenLanguage | "";
+                  applyFilters({
+                    ...filters,
+                    languages: val ? [val] : [],
+                  });
+                }}
+                className={cn(
+                  "h-9 shrink-0 rounded-lg border px-2.5 text-xs font-medium cursor-pointer",
+                  filters.languages.length > 0
+                    ? "border-primary bg-primary-subtle text-primary"
+                    : "border-border-strong bg-background text-foreground"
+                )}
+              >
+                <option value="">
+                  {filters.languages.length > 1
+                    ? `Languages (${filters.languages.length})`
+                    : "Language: Any"}
+                </option>
+                {SPOKEN_LANGUAGES.map((lang) => (
+                  <option key={lang.value} value={lang.value}>
+                    Language: {lang.label}
+                  </option>
+                ))}
+              </select>
+
               <button
                 type="button"
+                aria-pressed={filters.foodFilters.includes("food_available")}
                 onClick={() =>
                   applyFilters({
                     ...filters,
-                    facilities: filters.facilities.includes("food")
-                      ? filters.facilities.filter((f) => f !== "food")
-                      : [...filters.facilities, "food"],
+                    foodFilters: filters.foodFilters.includes("food_available")
+                      ? filters.foodFilters.filter((f) => f !== "food_available")
+                      : [...filters.foodFilters, "food_available"],
                   })
                 }
                 className={cn(
                   "inline-flex h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
-                  filters.facilities.includes("food")
+                  filters.foodFilters.includes("food_available")
                     ? "border-primary bg-primary-subtle text-primary"
                     : "border-border-strong bg-background text-foreground hover:bg-surface"
                 )}

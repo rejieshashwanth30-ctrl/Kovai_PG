@@ -193,6 +193,12 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             </div>
           </div>
 
+          {/* Primary daily-life differentiators: Languages Spoken (top) + Food & Cooking */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <PropertyLanguagesSection property={property} />
+            <PropertyFoodSection property={property} />
+          </div>
+
           {/* Description & Highlights */}
           <section className="space-y-4">
             <h2 className="text-lg font-semibold text-foreground">About this property</h2>
@@ -275,6 +281,9 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             </p>
           </section>
 
+          {/* House Rules — prominent structured card on desktop, compact collapsible accordion on mobile */}
+          <PropertyHouseRulesSection property={property} />
+
           {/* Real Monthly Cost Breakdown */}
           <section aria-labelledby="monthly-cost-heading" className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)] space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -349,15 +358,8 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             </div>
           </section>
 
-          {/* Languages Spoken & Food Details */}
-          <PropertyLanguagesSection property={property} />
-          <PropertyFoodSection property={property} />
-
           {/* Facilities */}
           <PropertyFacilities facilities={property.facilities} />
-
-          {/* House Rules — prominent structured card on desktop, collapsible accordion on mobile */}
-          <PropertyHouseRulesSection property={property} />
 
           {/* Nearby Colleges — Major Differentiator */}
           <section aria-labelledby="nearby-colleges-heading" className="space-y-4">

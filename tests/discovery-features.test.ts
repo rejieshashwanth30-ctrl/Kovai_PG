@@ -6,6 +6,9 @@ import {
   studentPreferencesSchema,
 } from "../src/lib/validation";
 import {
+  buildPropertySeoSnippet,
+  formatApproxWalkPhrase,
+  formatCardFoodLabel,
   formatCardLanguagesLabel,
   formatCurfewLabel,
   formatVisitorPolicyLabel,
@@ -150,8 +153,60 @@ describe("Multi-language newcomer support", () => {
     assert.equal(formatCardLanguagesLabel([]), null);
     assert.equal(formatCardLanguagesLabel(undefined), null);
     assert.equal(formatCardLanguagesLabel(["TAMIL"]), "Tamil");
-    assert.equal(formatCardLanguagesLabel(["MALAYALAM", "ENGLISH"]), "Malayalam + English");
-    assert.equal(formatCardLanguagesLabel(["TAMIL", "ENGLISH", "HINDI"]), "3 languages");
+    assert.equal(formatCardLanguagesLabel(["MALAYALAM", "ENGLISH"]), "Malayalam · English");
+    assert.equal(formatCardLanguagesLabel(["TAMIL", "ENGLISH", "HINDI"]), "Tamil · English +1");
+    assert.equal(
+      formatCardLanguagesLabel(["TAMIL", "ENGLISH", "HINDI", "MALAYALAM"]),
+      "Tamil · English +2"
+    );
+  });
+
+  it("formats compact non-contradictory card food, walk phrases, and factual SEO snippets", () => {
+    assert.equal(
+      formatCardFoodLabel({
+        foodAvailable: true,
+        foodTypes: ["SOUTH_INDIAN"],
+        dietaryOptions: ["VEGETARIAN"],
+      }),
+      "South Indian · Veg"
+    );
+    assert.equal(
+      formatCardFoodLabel({
+        foodAvailable: false,
+        foodTypes: ["SOUTH_INDIAN"],
+        dietaryOptions: ["VEGETARIAN"],
+        selfCookingAllowed: true,
+      }),
+      "No meals · Self cooking"
+    );
+    assert.equal(
+      formatCardFoodLabel({
+        foodAvailable: undefined,
+        foodTypes: [],
+        dietaryOptions: [],
+      }),
+      null
+    );
+
+    assert.equal(formatApproxWalkPhrase("UNDER_5"), "Under 5 min walk");
+    assert.equal(formatApproxWalkPhrase("5_TO_10"), "Approx. 5–10 min walk");
+    assert.equal(formatApproxWalkPhrase(null), null);
+
+    const seo = buildPropertySeoSnippet({
+      languagesSpoken: ["TAMIL", "ENGLISH", "MALAYALAM"],
+      foodAvailable: true,
+      foodTypes: ["SOUTH_INDIAN"],
+      dietaryOptions: ["VEGETARIAN"],
+      curfewTime: "10:30 PM",
+      approxWalkTime: "5_TO_10",
+    });
+    assert.equal(
+      seo,
+      "Languages spoken: Tamil, English and Malayalam. Food: South Indian, Vegetarian. House rules: gate closes at 10:30 PM. Nearest bus stop: approx. 5–10 min walk."
+    );
+
+    // Legacy property with no new fields produces clean empty string (no undefined/null/NaN)
+    assert.equal(buildPropertySeoSnippet({}), "");
   });
 });
 
@@ -232,7 +287,7 @@ describe("House rules validation & formatting", () => {
 
     assert.equal(formatCurfewLabel("NO_CURFEW"), "No curfew");
     assert.equal(formatCurfewLabel("10:30 PM"), "10:30 PM");
-    assert.equal(formatVisitorPolicyLabel("ALLOWED_UNTIL", "8:00 PM"), "Until 8:00 PM");
+    assert.equal(formatVisitorPolicyLabel("ALLOWED_UNTIL", "8:00 PM"), "Allowed until 8:00 PM");
 
     // Valid structured house rules
     assert.equal(

@@ -7,15 +7,23 @@ import {
   MapPin,
   Star,
   BadgeCheck,
+  Bus,
   ChevronLeft,
   ChevronRight,
   Clock,
   Languages,
   Navigation,
+  Utensils,
 } from "lucide-react";
 import type { Property } from "@/types/domain";
 import { getStartingRent } from "@/lib/property-utils";
-import { formatCardLanguagesLabel } from "@/lib/property-features";
+import {
+  formatAllLanguagesText,
+  formatApproxWalkPhrase,
+  formatCardFoodLabel,
+  formatCardLanguagesLabel,
+  formatCurfewLabel,
+} from "@/lib/property-features";
 import { FACILITY_MAP } from "@/data/facilities";
 import { useMarketplace } from "@/context/marketplace-context";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +74,11 @@ export function PropertyCard({
 
   const topFacilities = property.facilities.slice(0, 4).map((k) => FACILITY_MAP[k]?.shortLabel ?? k);
   const languageSummary = formatCardLanguagesLabel(property.languagesSpoken);
+  const allLanguagesTooltip = formatAllLanguagesText(property.languagesSpoken);
+  const foodSummary = formatCardFoodLabel(property);
+  const curfewSummary = formatCurfewLabel(property.curfewTime);
+  const walkSummary = formatApproxWalkPhrase(property.approxWalkTime);
+  const hasLifestyleRow = Boolean(languageSummary || foodSummary || curfewSummary || walkSummary);
 
   function prevImg(e: React.MouseEvent) {
     e.preventDefault();
@@ -242,18 +255,50 @@ export function PropertyCard({
           )}
         </div>
 
-        {/* Facilities line */}
-        {topFacilities.length > 0 && (
-          <p className="mt-2.5 truncate text-xs text-muted-foreground">
-            {topFacilities.join(" · ")}
-          </p>
+        {/* Differentiating daily-life attributes — only real populated values */}
+        {hasLifestyleRow && (
+          <div className="mt-2.5 flex flex-col gap-1.5 border-t border-border/70 pt-2.5">
+            {languageSummary && (
+              <p
+                title={allLanguagesTooltip ? `Languages spoken: ${allLanguagesTooltip}` : undefined}
+                aria-label={allLanguagesTooltip ? `Languages spoken: ${allLanguagesTooltip}` : undefined}
+                className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground"
+              >
+                <Languages className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">{languageSummary}</span>
+              </p>
+            )}
+            {foodSummary && (
+              <p className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-secondary-text">
+                <Utensils className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">{foodSummary}</span>
+              </p>
+            )}
+            {(curfewSummary || walkSummary) && (
+              <div className="hidden sm:flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-secondary-text">
+                {curfewSummary && (
+                  <span className="inline-flex min-w-0 items-center gap-1">
+                    <Clock className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">
+                      {curfewSummary === "No curfew" ? "No curfew" : `${curfewSummary} curfew`}
+                    </span>
+                  </span>
+                )}
+                {walkSummary && (
+                  <span className="inline-flex min-w-0 items-center gap-1">
+                    <Bus className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">{walkSummary} to bus stop</span>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
-        {/* Subtle compact spoken language indicator (only when owner provided languages) */}
-        {languageSummary && (
-          <p className="mt-1.5 flex min-w-0 items-center gap-1 text-[11px] font-medium text-secondary-text">
-            <Languages className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
-            <span className="truncate">{languageSummary}</span>
+        {/* Facilities line */}
+        {topFacilities.length > 0 && (
+          <p className="mt-2 truncate text-[11px] text-muted-foreground">
+            {topFacilities.join(" · ")}
           </p>
         )}
 

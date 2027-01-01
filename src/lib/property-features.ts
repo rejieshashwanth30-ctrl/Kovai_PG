@@ -143,7 +143,7 @@ export const POWER_BACKUP_OPTIONS: Array<{ value: PowerBackupOption; label: stri
 
 export const POWER_BACKUP_LABELS: Record<PowerBackupOption, string> = {
   FULL: "Full Power Backup",
-  COMMON_AREA: "Common Area Backup",
+  COMMON_AREA: "Common Areas",
   PARTIAL: "Partial Backup",
   NONE: "No Power Backup",
 };
@@ -230,7 +230,7 @@ export function getLanguageLabel(code: string): string | null {
   return SPOKEN_LANGUAGE_LABELS[code as SpokenLanguage] ?? null;
 }
 
-export function getValidLanguages(codes?: string[] | null): SpokenLanguage[] {
+export function getValidLanguages(codes?: readonly string[] | null): SpokenLanguage[] {
   if (!Array.isArray(codes)) return [];
   const seen = new Set<SpokenLanguage>();
   for (const c of codes) {
@@ -242,20 +242,136 @@ export function getValidLanguages(codes?: string[] | null): SpokenLanguage[] {
 }
 
 /**
- * Compact single-line indicator for PropertyCard:
- * - [] -> null (do not clutter card)
+ * Compact scannable language indicator for PropertyCard:
+ * - [] -> null (never display empty placeholders)
  * - [TAMIL] -> "Tamil"
- * - [MALAYALAM, ENGLISH] -> "Malayalam + English"
- * - 3+ languages -> "3 languages"
+ * - [TAMIL, ENGLISH] -> "Tamil · English"
+ * - [TAMIL, ENGLISH, HINDI] -> "Tamil · English +1"
+ * - [TAMIL, ENGLISH, HINDI, MALAYALAM] -> "Tamil · English +2"
  */
-export function formatCardLanguagesLabel(codes?: string[] | null): string | null {
+export function formatCardLanguagesLabel(codes?: readonly string[] | null): string | null {
   const valid = getValidLanguages(codes);
   if (valid.length === 0) return null;
   if (valid.length === 1) return SPOKEN_LANGUAGE_LABELS[valid[0]];
   if (valid.length === 2) {
-    return `${SPOKEN_LANGUAGE_LABELS[valid[0]]} + ${SPOKEN_LANGUAGE_LABELS[valid[1]]}`;
+    return `${SPOKEN_LANGUAGE_LABELS[valid[0]]} · ${SPOKEN_LANGUAGE_LABELS[valid[1]]}`;
   }
-  return `${valid.length} languages`;
+  const extra = valid.length - 2;
+  return `${SPOKEN_LANGUAGE_LABELS[valid[0]]} · ${SPOKEN_LANGUAGE_LABELS[valid[1]]} +${extra}`;
+}
+
+/**
+ * Full accessible list of spoken languages for tooltips / aria-labels.
+ */
+export function formatAllLanguagesText(codes?: readonly string[] | null): string | null {
+  const valid = getValidLanguages(codes);
+  if (valid.length === 0) return null;
+  return valid.map((c) => SPOKEN_LANGUAGE_LABELS[c]).join(", ");
+}
+
+const SHORT_DIETARY_LABELS: Record<DietaryOption, string> = {
+  VEGETARIAN: "Veg",
+  NON_VEGETARIAN: "Non-Veg",
+};
+
+/**
+ * Compact non-contradictory food label for PropertyCard.
+ * Returns null if owner has not provided any food details.
+ */
+export function formatCardFoodLabel(property: {
+  foodAvailable?: boolean | null;
+  foodTypes?: readonly string[] | null;
+  dietaryOptions?: readonly string[] | null;
+  selfCookingAllowed?: boolean | null;
+  kitchenAvailable?: boolean | null;
+}): string | null {
+  if (property.foodAvailable === false) {
+    return property.selfCookingAllowed === true ? "No meals · Self cooking" : "Food not provided";
+  }
+
+  const parts: string[] = [];
+  for (const t of property.foodTypes ?? []) {
+    const label = FOOD_TYPE_LABELS[t as FoodType];
+    if (label && !parts.includes(label)) parts.push(label);
+  }
+  for (const d of property.dietaryOptions ?? []) {
+    const label = SHORT_DIETARY_LABELS[d as DietaryOption];
+    if (label && !parts.includes(label)) parts.push(label);
+  }
+  if (parts.length > 0) return parts.join(" · ");
+  if (property.foodAvailable === true) {
+    return property.selfCookingAllowed === true ? "Food · Self cooking" : "Food provided";
+  }
+  if (property.selfCookingAllowed === true) return "Self cooking allowed";
+  if (property.kitchenAvailable === true) return "Kitchen available";
+  return null;
+}
+
+/**
+ * Concise approximate walking time phrasing for cards & commute rows.
+ */
+export function formatApproxWalkPhrase(value?: string | null): string | null {
+  if (!value) return null;
+  const label = APPROX_WALK_TIME_LABELS[value as ApproxWalkTime];
+  if (!label) return null;
+  return value === "UNDER_5" ? "Under 5 min walk" : `Approx. ${label} walk`;
+}
+
+function joinNaturalList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/**
+ * Builds factual, non-stuffed SEO metadata clauses from structured property fields.
+ * Never emits undefined, null, NaN, or contradictory food phrases.
+ */
+export function buildPropertySeoSnippet(property: {
+  languagesSpoken?: readonly string[] | null;
+  foodAvailable?: boolean | null;
+  foodTypes?: readonly string[] | null;
+  dietaryOptions?: readonly string[] | null;
+  selfCookingAllowed?: boolean | null;
+  kitchenAvailable?: boolean | null;
+  curfewTime?: string | null;
+  approxWalkTime?: string | null;
+}): string {
+  const sentences: string[] = [];
+
+  const validLangs = getValidLanguages(property.languagesSpoken).map(
+    (c) => SPOKEN_LANGUAGE_LABELS[c]
+  );
+  if (validLangs.length > 0) {
+    sentences.push(`Languages spoken: ${joinNaturalList(validLangs)}.`);
+  }
+
+  const food = getPropertyFoodSummary(property);
+  if (food.foodAvailable === false) {
+    sentences.push(
+      food.selfCookingAllowed === true
+        ? "Food not provided; self cooking allowed."
+        : "Food not provided."
+    );
+  } else if (food.foodTypes.length > 0 || food.dietaryOptions.length > 0) {
+    sentences.push(`Food: ${[...food.foodTypes, ...food.dietaryOptions].join(", ")}.`);
+  } else if (food.foodAvailable === true) {
+    sentences.push("Food provided.");
+  }
+
+  const curfew = formatCurfewLabel(property.curfewTime);
+  if (curfew) {
+    sentences.push(
+      curfew === "No curfew" ? "House rules: no curfew." : `House rules: gate closes at ${curfew}.`
+    );
+  }
+
+  const walk = formatApproxWalkPhrase(property.approxWalkTime);
+  if (walk) {
+    sentences.push(`Nearest bus stop: ${walk.toLowerCase()}.`);
+  }
+
+  return sentences.join(" ");
 }
 
 export function formatCurfewLabel(value?: string | null): string | null {
@@ -276,7 +392,7 @@ export function formatVisitorPolicyLabel(
   if (!(key in VISITOR_POLICY_LABELS)) return null;
   if (key === "ALLOWED_UNTIL") {
     const cleanTime = visitorTime && isValidClockTime(visitorTime) ? normalizeClockTime(visitorTime) : null;
-    return cleanTime ? `Until ${cleanTime}` : "Allowed until set time";
+    return cleanTime ? `Allowed until ${cleanTime}` : "Allowed until set time";
   }
   return VISITOR_POLICY_LABELS[key];
 }
@@ -313,12 +429,13 @@ export interface PropertyFoodSummary {
   hasAnyData: boolean;
 }
 
-export function getPropertyFoodSummary(
-  property: Pick<
-    Property,
-    "foodAvailable" | "foodTypes" | "dietaryOptions" | "selfCookingAllowed" | "kitchenAvailable"
-  >
-): PropertyFoodSummary {
+export function getPropertyFoodSummary(property: {
+  foodAvailable?: boolean | null;
+  foodTypes?: readonly string[] | null;
+  dietaryOptions?: readonly string[] | null;
+  selfCookingAllowed?: boolean | null;
+  kitchenAvailable?: boolean | null;
+}): PropertyFoodSummary {
   const foodAvailable =
     typeof property.foodAvailable === "boolean" ? property.foodAvailable : null;
   const foodTypes =
@@ -369,7 +486,7 @@ export function getHouseRuleRows(
 ): DisplayInfoRow[] {
   const rows: DisplayInfoRow[] = [];
   const curfew = formatCurfewLabel(property.curfewTime);
-  if (curfew) rows.push({ key: "curfew", label: "Gate closing / Curfew", value: curfew });
+  if (curfew) rows.push({ key: "curfew", label: "Gate / Curfew", value: curfew });
 
   const visitor = formatVisitorPolicyLabel(property.visitorPolicy, property.visitorTime);
   if (visitor) rows.push({ key: "visitors", label: "Visitors", value: visitor });
@@ -408,8 +525,8 @@ export function getCommuteRows(
   if (property.nearestBusStop?.trim()) {
     rows.push({ key: "busStop", label: "Nearest bus stop / landmark", value: property.nearestBusStop.trim() });
   }
-  const walk = formatWalkTimeLabel(property.approxWalkTime);
-  if (walk) rows.push({ key: "walk", label: "Approx. walking time", value: walk });
+  const walk = formatApproxWalkPhrase(property.approxWalkTime);
+  if (walk) rows.push({ key: "walk", label: "Walking Time", value: walk });
 
   const parking = formatParkingLabel(property.twoWheelerParking);
   if (parking) rows.push({ key: "parking", label: "Two-wheeler parking", value: parking });
