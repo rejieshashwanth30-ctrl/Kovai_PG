@@ -12,8 +12,10 @@ import {
 } from "@/utils/supabase/client";
 import { mapAuthError } from "@/lib/auth-errors";
 import { DEMO_COLLEGES } from "@/data/locations";
+import { useLanguage } from "@/context/language-context";
 
 export default function RegisterPage() {
+  const { t } = useLanguage();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [collegeId, setCollegeId] = useState("col-psg-tech");
@@ -116,7 +118,7 @@ export default function RegisterPage() {
           <KovaiPGLogo href="/" size="lg" priority />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Create your account
+              {t("auth.createAccount")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Join students and verified PG owners across Coimbatore.
@@ -139,7 +141,7 @@ export default function RegisterPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <Input
-              label="Full name"
+              label={t("auth.fullName")}
               placeholder="e.g. Arjun Krishnan"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -148,7 +150,7 @@ export default function RegisterPage() {
             />
             <Input
               type="email"
-              label="Email"
+              label={t("auth.email")}
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -169,7 +171,7 @@ export default function RegisterPage() {
               ))}
             </Select>
             <PasswordInput
-              label="Password"
+              label={t("auth.password")}
               placeholder="At least 8 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -193,7 +195,7 @@ export default function RegisterPage() {
               loading={submitting}
               disabled={submitting}
             >
-              {submitting ? "Creating account..." : "Create Account"}
+              {submitting ? t("auth.creatingAccount") : t("auth.createAccount")}
             </Button>
           </form>
 
@@ -205,9 +207,9 @@ export default function RegisterPage() {
         </div>
 
         <p className="text-center text-sm text-secondary-text">
-          Already have an account?{" "}
+          {t("auth.haveAccount")}{" "}
           <Link href="/login" className="font-semibold text-primary hover:underline">
-            Login
+            {t("auth.signIn")}
           </Link>
         </p>
       </div>

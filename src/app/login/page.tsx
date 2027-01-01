@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Modal } from "@/components/ui/modal";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import {
   createClient as createSupabaseClient,
   isSupabaseConfigured,
@@ -23,6 +24,7 @@ import type { UserRole } from "@/types/domain";
 function LoginForm() {
   const searchParams = useSearchParams();
   const { showToast } = useMarketplace();
+  const { t } = useLanguage();
   const redirectError = mapAuthRedirectError(searchParams.get("error"));
   const nextParam = searchParams.get("next");
 
@@ -182,10 +184,10 @@ function LoginForm() {
           <KovaiPGLogo href="/" size="lg" priority />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Welcome back
+              {t("auth.welcomeBack")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Sign in to manage saved PGs, enquiries, or listings.
+              {t("auth.loginSubtitle")}
             </p>
           </div>
         </div>
@@ -194,7 +196,7 @@ function LoginForm() {
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <Input
               type="email"
-              label="Email"
+              label={t("auth.email")}
               placeholder="you@college.edu.in"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -204,8 +206,8 @@ function LoginForm() {
             />
             <PasswordInput
               id="login-password"
-              label="Password"
-              placeholder="Enter your password"
+              label={t("auth.password")}
+              placeholder={t("auth.password")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               error={errors.password}
@@ -221,7 +223,7 @@ function LoginForm() {
                   }}
                   className="text-xs font-medium text-primary hover:underline cursor-pointer"
                 >
-                  Forgot password?
+                  {t("auth.forgotPassword")}
                 </button>
               }
             />
@@ -236,7 +238,7 @@ function LoginForm() {
             )}
 
             <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={submitting}>
-              {submitting ? "Signing in..." : "Login"}
+              {submitting ? t("auth.signingIn") : t("auth.signIn")}
             </Button>
           </form>
 
@@ -271,9 +273,9 @@ function LoginForm() {
         </div>
 
         <p className="text-center text-sm text-secondary-text">
-          Don&apos;t have an account?{" "}
+          {t("auth.noAccount")}{" "}
           <Link href="/register" className="font-semibold text-primary hover:underline">
-            Sign up
+            {t("auth.signUp")}
           </Link>
         </p>
       </div>

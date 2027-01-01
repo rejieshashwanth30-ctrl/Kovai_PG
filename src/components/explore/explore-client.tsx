@@ -20,6 +20,7 @@ import {
 } from "@/lib/search";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { LocationSearch } from "@/components/search/location-search";
 import { FilterPanel } from "@/components/search/filter-panel";
 import { PropertyCard } from "@/components/property/property-card";
@@ -63,6 +64,7 @@ export function ExploreClient() {
     trackPropertyEvent,
     showToast,
   } = useMarketplace();
+  const { t } = useLanguage();
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locationMessage, setLocationMessage] = useState<string>("");
   const [serverGenderProperties, setServerGenderProperties] = useState<Property[] | null>(null);
@@ -320,12 +322,12 @@ export function ExploreClient() {
     : undefined;
 
   const heading = selectedCollege
-    ? `PGs near ${selectedCollege.shortName}`
+    ? t("explore.headingCollege", { college: selectedCollege.shortName })
     : filters.area
-      ? `PGs in ${filters.area}`
+      ? t("explore.headingArea", { area: filters.area })
       : filters.query
-        ? `Results for "${filters.query}"`
-        : "Explore PGs in Coimbatore";
+        ? t("explore.headingQuery", { query: filters.query })
+        : t("explore.headingDefault");
 
   const focusCoords = selectedCollege?.coordinates ?? selectedLocation?.coordinates ?? null;
 
@@ -359,7 +361,7 @@ export function ExploreClient() {
                 }}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                Filters{activeCount > 0 ? ` (${activeCount})` : ""}
+                {t("explore.filters")}{activeCount > 0 ? ` (${activeCount})` : ""}
               </Button>
 
               <button
@@ -373,7 +375,7 @@ export function ExploreClient() {
                 )}
               >
                 <BadgeCheck className="h-3.5 w-3.5" />
-                Verified only
+                {t("explore.verifiedOnly")}
               </button>
 
               <select
@@ -395,22 +397,22 @@ export function ExploreClient() {
                     : "border-border-strong bg-background text-foreground"
                 )}
               >
-                <option value="">My College: Select</option>
+                <option value="">{t("explore.myCollegeSelect")}</option>
                 {DEMO_COLLEGES.map((c) => (
                   <option key={c.id} value={c.id}>
-                    My College: {c.shortName}
+                    {t("explore.myCollege", { college: c.shortName })}
                   </option>
                 ))}
               </select>
 
               {([
-                { value: "", label: "All" },
-                { value: "Boys", label: "Boys" },
-                { value: "Girls", label: "Girls" },
-                { value: "Unisex", label: "Mixed" },
+                { value: "", key: "common.all" },
+                { value: "Boys", key: "common.boys" },
+                { value: "Girls", key: "common.girls" },
+                { value: "Unisex", key: "common.mixed" },
               ] as const).map((opt) => (
                 <button
-                  key={opt.label}
+                  key={opt.key}
                   type="button"
                   onClick={() => applyFilters({ ...filters, gender: opt.value })}
                   className={cn(
@@ -420,12 +422,12 @@ export function ExploreClient() {
                       : "border-border-strong bg-background text-foreground hover:bg-surface"
                   )}
                 >
-                  {opt.label}
+                  {t(opt.key)}
                 </button>
               ))}
 
               <select
-                aria-label="Filter by language spoken"
+                aria-label={t("filters.languagesSpoken")}
                 value={filters.languages.length === 1 ? filters.languages[0] : ""}
                 onChange={(e) => {
                   const val = e.target.value as SpokenLanguage | "";
@@ -443,12 +445,12 @@ export function ExploreClient() {
               >
                 <option value="">
                   {filters.languages.length > 1
-                    ? `Languages (${filters.languages.length})`
-                    : "Language: Any"}
+                    ? t("explore.languageCount", { count: filters.languages.length })
+                    : t("explore.languageAny")}
                 </option>
                 {SPOKEN_LANGUAGES.map((lang) => (
                   <option key={lang.value} value={lang.value}>
-                    Language: {lang.label}
+                    {t("explore.languageItem", { language: lang.label })}
                   </option>
                 ))}
               </select>
@@ -471,7 +473,7 @@ export function ExploreClient() {
                     : "border-border-strong bg-background text-foreground hover:bg-surface"
                 )}
               >
-                With Food
+                {t("explore.withFood")}
               </button>
 
               <div className="ml-auto hidden lg:flex items-center gap-2 shrink-0 pl-2">
@@ -489,12 +491,12 @@ export function ExploreClient() {
                   }
                   className="h-9 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-foreground cursor-pointer"
                 >
-                  <option value="recommended">Sort: Recommended</option>
-                  <option value="distance">{filters.collegeId ? "Sort: Nearest to my college" : "Sort: Nearest"}</option>
-                  <option value="rent_asc">Sort: Lowest Rent</option>
-                  <option value="rent_desc">Sort: Highest Rent</option>
-                  <option value="updated">Sort: Recently Updated</option>
-                  <option value="rating">Sort: Highest Rated</option>
+                  <option value="recommended">{t("explore.sortRecommended")}</option>
+                  <option value="distance">{filters.collegeId ? t("explore.sortNearestCollege") : t("explore.sortDistance")}</option>
+                  <option value="rent_asc">{t("explore.sortRentAsc")}</option>
+                  <option value="rent_desc">{t("explore.sortRentDesc")}</option>
+                  <option value="updated">{t("explore.sortUpdated")}</option>
+                  <option value="rating">{t("explore.sortRating")}</option>
                 </select>
                 <Button
                   variant="outline"
@@ -503,7 +505,7 @@ export function ExploreClient() {
                   onClick={() => setShowMapDesktop((s) => !s)}
                 >
                   <MapIcon className="h-3.5 w-3.5" />
-                  {showMapDesktop ? "Hide map" : "Show map"}
+                  {showMapDesktop ? t("explore.hideMap") : t("explore.showMap")}
                 </Button>
               </div>
             </div>
@@ -520,7 +522,7 @@ export function ExploreClient() {
                   mobileView === "list" ? "bg-background text-foreground shadow-sm" : "text-secondary-text"
                 )}
               >
-                <List className="h-3.5 w-3.5" /> List
+                <List className="h-3.5 w-3.5" /> {t("explore.listView")}
               </button>
               <button
                 type="button"
@@ -533,7 +535,7 @@ export function ExploreClient() {
                   mobileView === "map" ? "bg-background text-foreground shadow-sm" : "text-secondary-text"
                 )}
               >
-                <MapIcon className="h-3.5 w-3.5" /> Map
+                <MapIcon className="h-3.5 w-3.5" /> {t("explore.mapView")}
               </button>
             </div>
             <select
@@ -597,8 +599,8 @@ export function ExploreClient() {
             <div>
               <h1 className="text-lg font-semibold tracking-tight text-foreground">{heading}</h1>
               <p className="text-xs text-muted-foreground">
-                Showing {results.length} {results.length === 1 ? "property" : "properties"}
-                {selectedCollege ? ` · sorted by proximity to ${selectedCollege.name}` : ""}
+                {t("explore.showingCount", { count: results.length })}
+                {selectedCollege ? ` · ${t("explore.sortedByProximity", { college: selectedCollege.name })}` : ""}
               </p>
             </div>
             {activeCount > 0 && (
@@ -607,7 +609,7 @@ export function ExploreClient() {
                 onClick={handleReset}
                 className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-border cursor-pointer"
               >
-                <X className="h-3 w-3" /> Reset filters
+                <X className="h-3 w-3" /> {t("explore.resetFilters")}
               </button>
             )}
           </div>
@@ -643,13 +645,13 @@ export function ExploreClient() {
                 icon={<SearchX className="h-6 w-6" />}
                 title={
                   filters.area
-                    ? `No stays found in ${filters.area}.`
+                    ? t("explore.noResultsArea", { area: filters.area })
                     : selectedCollege
-                      ? `No stays found near ${selectedCollege.shortName}.`
-                      : "No stays found."
+                      ? t("explore.noResultsCollege", { college: selectedCollege.shortName })
+                      : t("explore.noResults")
                 }
-                description="Try another location or adjust your filters."
-                actionLabel={activeCount > 0 || userCoords || filters.query ? "Reset all filters" : undefined}
+                description={t("explore.tryAdjusting")}
+                actionLabel={activeCount > 0 || userCoords || filters.query ? t("explore.resetAllFilters") : undefined}
                 onAction={activeCount > 0 || userCoords || filters.query ? handleReset : undefined}
               />
             )
@@ -713,15 +715,15 @@ export function ExploreClient() {
       <Drawer
         open={filterDrawerOpen}
         onClose={() => setFilterDrawerOpen(false)}
-        title={`Filters${activeCount > 0 ? ` (${activeCount})` : ""}`}
+        title={`${t("explore.filters")}${activeCount > 0 ? ` (${activeCount})` : ""}`}
         placement="bottom"
         footer={
           <div className="flex gap-2">
             <Button variant="outline" className="flex-1" onClick={handleReset}>
-              Reset
+              {t("common.reset")}
             </Button>
             <Button className="flex-1" onClick={() => setFilterDrawerOpen(false)}>
-              Show {results.length} PGs
+              {t("explore.showPgsCount", { count: results.length })}
             </Button>
           </div>
         }

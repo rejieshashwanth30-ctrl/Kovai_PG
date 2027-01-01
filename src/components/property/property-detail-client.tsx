@@ -14,6 +14,7 @@ import {
   Home,
 } from "lucide-react";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { PropertyGallery } from "./property-gallery";
 import { PropertyHeader } from "./property-header";
 import { PropertyFacilities } from "./property-facilities";
@@ -49,6 +50,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
     submitReview,
     replyToReview,
   } = useMarketplace();
+  const { t } = useLanguage();
 
   const property = properties.find((p) => p.id === propertyId);
   const owner = property ? owners.find((o) => o.id === property.ownerId) : undefined;
@@ -83,9 +85,9 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
       <div className="mx-auto max-w-3xl px-4 py-16">
         <EmptyState
           icon={<Home className="h-6 w-6" />}
-          title="Property not found"
-          description="This listing may have been removed or paused by the owner."
-          actionLabel="Explore available PGs"
+          title={t("property.notFoundTitle")}
+          description={t("property.notFoundDesc")}
+          actionLabel={t("property.exploreAvailable")}
           actionHref="/explore"
         />
       </div>
@@ -163,33 +165,37 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           {/* Clean info blocks */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)]">
-              <p className="text-[11px] font-medium text-muted-foreground">Rent</p>
+              <p className="text-[11px] font-medium text-muted-foreground">{t("property.rent")}</p>
               <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
-                {startingRent > 0 ? `${formatINR(startingRent)}/mo` : "On request"}
+                {startingRent > 0 ? `${formatINR(startingRent)}${t("common.perMonth")}` : t("property.onRequest")}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)]">
-              <p className="text-[11px] font-medium text-muted-foreground">Room type</p>
+              <p className="text-[11px] font-medium text-muted-foreground">{t("property.roomType")}</p>
               <p className="mt-1 text-sm font-semibold text-foreground">
-                {primaryRoom?.label ?? "Shared"}
+                {primaryRoom?.label ?? t("common.sharedRoom")}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)]">
-              <p className="text-[11px] font-medium text-muted-foreground">Availability</p>
+              <p className="text-[11px] font-medium text-muted-foreground">{t("property.availability")}</p>
               <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
-                {property.availability.availableBeds}{" "}
-                {property.availability.availableBeds === 1 ? "bed" : "beds"}
+                {t("common.bedAvailable", { count: property.availability.availableBeds })}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)]">
-              <p className="text-[11px] font-medium text-muted-foreground">Suitable for</p>
+              <p className="text-[11px] font-medium text-muted-foreground">{t("property.suitableFor")}</p>
               <p className="mt-1 text-sm font-semibold text-foreground flex items-center gap-1">
-                <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0" /> Students
+                <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0" /> {t("property.students")}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface/60 p-3.5 shadow-[var(--shadow-subtle)] col-span-2 sm:col-span-2 lg:col-span-1">
-              <p className="text-[11px] font-medium text-muted-foreground">Accommodation for</p>
-              <p className="mt-1 text-sm font-semibold text-foreground">{getGenderDisplayLabel(property.gender)}</p>
+              <p className="text-[11px] font-medium text-muted-foreground">{t("property.accommodationFor")}</p>
+              <p className="mt-1 text-sm font-semibold text-foreground">
+                {(() => {
+                  const g = getGenderDisplayLabel(property.gender);
+                  return g === "Girls" ? t("common.girls") : g === "Mixed" ? t("common.mixed") : t("common.boys");
+                })()}
+              </p>
             </div>
           </div>
 
@@ -201,7 +207,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
 
           {/* Description & Highlights */}
           <section className="space-y-4">
-            <h2 className="text-lg font-semibold text-foreground">About this property</h2>
+            <h2 className="text-lg font-semibold text-foreground">{t("property.aboutProperty")}</h2>
             <p className="text-sm sm:text-[15px] leading-relaxed text-secondary-text">
               {property.description}
             </p>
@@ -219,16 +225,16 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
 
           {/* Rooms & Pricing */}
           <section className="space-y-4">
-            <h2 className="text-lg font-semibold text-foreground">Room Options &amp; Rent</h2>
+            <h2 className="text-lg font-semibold text-foreground">{t("property.roomsAndRent")}</h2>
             <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
               <table className="w-full min-w-[520px] text-left text-sm">
                 <thead className="border-b border-border bg-surface text-xs font-semibold text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Room Type</th>
-                    <th className="px-4 py-3">Monthly Rent</th>
-                    <th className="px-4 py-3">Deposit</th>
-                    <th className="px-4 py-3">Specs</th>
-                    <th className="px-4 py-3 text-right">Beds Open</th>
+                    <th className="px-4 py-3">{t("property.roomType")}</th>
+                    <th className="px-4 py-3">{t("filters.monthlyRent")}</th>
+                    <th className="px-4 py-3">{t("property.deposit")}</th>
+                    <th className="px-4 py-3">{t("property.specs")}</th>
+                    <th className="px-4 py-3 text-right">{t("property.bedsOpenHeader")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -248,8 +254,8 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                       </td>
                       <td className="px-4 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
                         {[
-                          room.attachedBathroom ? "Attached bath" : "Common bath",
-                          room.ac ? "AC" : "Non-AC",
+                          room.attachedBathroom ? t("property.attachedBath") : t("property.commonBath"),
+                          room.ac ? t("property.ac") : t("property.nonAc"),
                         ].join(" · ")}
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -260,7 +266,9 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                               : "text-xs font-medium text-muted-foreground"
                           }
                         >
-                          {room.availableBeds > 0 ? `${room.availableBeds} open` : "Full"}
+                          {room.availableBeds > 0
+                            ? t("common.bedsOpen", { count: room.availableBeds })
+                            : t("property.full")}
                         </span>
                       </td>
                     </tr>
@@ -270,12 +278,15 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             </div>
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
               <span>
-                Notice period: {property.noticePeriodDays} days prior notice before vacating · Last updated: {formatRelativeTime(lastUpdatedTs)}
+                {t("property.noticeLine", {
+                  days: property.noticePeriodDays,
+                  time: formatRelativeTime(lastUpdatedTs),
+                })}
               </span>
               {staleListing && (
                 <span className="inline-flex items-center gap-1 font-medium text-warning">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  Availability may have changed
+                  {t("property.availabilityMayChange")}
                 </span>
               )}
             </p>
@@ -289,10 +300,10 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 id="monthly-cost-heading" className="text-lg font-semibold text-foreground">
-                  Monthly Cost
+                  {t("property.monthlyCost")}
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Transparent recurring estimate — missing charges are never invented.
+                  {t("property.monthlyCostSub")}
                 </p>
               </div>
               {property.rooms.length > 1 && (
@@ -327,13 +338,13 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
                     {item.status === "amount" && item.amount !== null
                       ? formatINR(item.amount)
                       : item.status === "included"
-                        ? "Included"
-                        : "Not specified"}
+                        ? t("common.included")
+                        : t("common.notSpecified")}
                   </span>
                 </div>
               ))}
               <div className="flex items-center justify-between pt-3 font-semibold text-foreground">
-                <span>Estimated monthly</span>
+                <span>{t("property.estimatedMonthly")}</span>
                 <span className="text-base tabular-nums">
                   {formatINR(monthlyCost.estimatedMonthlyTotal)}
                   {monthlyCost.hasUnspecifiedCharges ? "+" : ""}
@@ -343,14 +354,14 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
 
             {monthlyCost.hasUnspecifiedCharges && (
               <p className="text-xs text-muted-foreground">
-                Some charges are marked &ldquo;Not specified&rdquo; by the owner. Confirm food, electricity, and maintenance before moving in.
+                {t("property.unspecifiedNote")}
               </p>
             )}
 
             <div className="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm">
               <div>
-                <p className="font-medium text-foreground">Security Deposit</p>
-                <p className="text-[11px] text-muted-foreground">One-time refundable deposit (not included in monthly cost)</p>
+                <p className="font-medium text-foreground">{t("property.securityDeposit")}</p>
+                <p className="text-[11px] text-muted-foreground">{t("property.securityDepositSub")}</p>
               </div>
               <span className="font-semibold text-foreground tabular-nums">
                 {formatINR(monthlyCost.securityDeposit)}
@@ -364,7 +375,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           {/* Nearby Colleges — Major Differentiator */}
           <section aria-labelledby="nearby-colleges-heading" className="space-y-4">
             <h2 id="nearby-colleges-heading" className="text-lg font-semibold text-foreground">
-              Nearby Colleges
+              {t("property.nearbyColleges")}
             </h2>
             <div className="divide-y divide-border rounded-xl border border-border bg-card">
               {property.nearbyColleges.map((nc) => {
@@ -413,22 +424,21 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           <section aria-labelledby="reviews-heading" className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 id="reviews-heading" className="text-lg font-semibold text-foreground">
-                Student Reviews
+                {t("property.studentReviews")}
               </h2>
               {property.rating !== null && (
                 <span className="inline-flex items-center gap-1 text-sm font-semibold text-foreground">
                   <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
-                  {property.rating.toFixed(1)} · {property.reviewsCount}{" "}
-                  {property.reviewsCount === 1 ? "review" : "reviews"}
+                  {property.rating.toFixed(1)} · {t("common.reviewCount", { count: property.reviewsCount })}
                 </span>
               )}
             </div>
 
             {property.reviews.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-8 text-center">
-                <p className="text-sm font-semibold text-foreground">No reviews yet</p>
+                <p className="text-sm font-semibold text-foreground">{t("common.noReviewsYet")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  This is a recent listing. Be careful to inspect the property in person before paying a deposit.
+                  {t("property.noReviewsDesc")}
                 </p>
               </div>
             ) : (
@@ -535,7 +545,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           {/* Report inaccurate listing */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
             <p className="text-xs text-muted-foreground">
-              Notice outdated rent or bed availability on this listing?
+              {t("property.noticeOutdated")}
             </p>
             <button
               type="button"
@@ -543,7 +553,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-secondary-text transition-colors hover:bg-danger-subtle hover:text-danger cursor-pointer"
             >
               <Flag className="h-3.5 w-3.5" />
-              Report Listing
+              {t("property.reportListing")}
             </button>
           </div>
         </div>
@@ -567,9 +577,9 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
       {similarProperties.length > 0 && (
         <section className="mt-16 border-t border-border pt-10">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-semibold text-foreground">Similar stays nearby</h2>
+            <h2 className="text-xl font-semibold text-foreground">{t("property.similarStays")}</h2>
             <Link href="/explore" className="text-sm font-semibold text-primary hover:underline">
-              View all
+              {t("common.viewAll")}
             </Link>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -587,7 +597,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             {startingRent > 0 ? formatINR(startingRent) : "Enquire"}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {startingRent > 0 ? "per month" : "for rent"}
+            {startingRent > 0 ? t("common.perMonthFull") : t("property.rent")}
           </p>
         </div>
         <Button
@@ -596,7 +606,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
           className="flex-1 min-w-0 px-2.5 text-xs sm:text-sm"
           onClick={() => setEnquiryOpen(true)}
         >
-          I&apos;m Interested
+          {t("property.imInterested")}
         </Button>
         {whatsappAvailable ? (
           <a
@@ -606,7 +616,7 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
             className="inline-flex h-11 flex-1 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-primary-hover transition-colors"
           >
             <MessageCircle className="h-4 w-4 shrink-0" />
-            {session.isAuthenticated ? "WhatsApp" : "Sign in"}
+            {session.isAuthenticated ? "WhatsApp" : t("nav.login")}
           </a>
         ) : (
           <Button size="lg" className="flex-1 min-w-0 px-2.5 text-xs sm:text-sm" onClick={() => setEnquiryOpen(true)}>

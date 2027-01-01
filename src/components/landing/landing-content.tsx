@@ -28,6 +28,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { LocationSearch } from "@/components/search/location-search";
 import { PropertyCard } from "@/components/property/property-card";
@@ -36,44 +37,36 @@ import { buttonStyles } from "@/components/ui/button";
 import { getPrimaryImage } from "@/lib/property-utils";
 import { cn } from "@/lib/utils";
 
-const PROBLEM_POINTS = [
-  "Google searches with mixed outdated results",
-  "Asking friends and relatives across hostels",
-  "Scrolling WhatsApp groups and random social media posts",
-  "Dealing with brokers and unclear monthly pricing",
-  "Physically visiting multiple places just to check beds",
-  "Calling several owners to confirm availability",
-];
-
-const CONSEQUENCE_POINTS = [
-  "Outdated rent and availability",
-  "Scattered photos and missing rules",
-  "Hard to compare distance from college",
-  "Wasted commute time and phone calls",
-];
+const PROBLEM_KEYS = ["home.p1", "home.p2", "home.p3", "home.p4", "home.p5", "home.p6"] as const;
+const CONSEQUENCE_KEYS = ["home.c1", "home.c2", "home.c3", "home.c4"] as const;
 
 const PLATFORM_FEATURES = [
-  { icon: Search, title: "Smart Search", desc: "Find PGs by area, college, landmark, and location." },
-  { icon: IndianRupee, title: "Clear Pricing", desc: "See monthly rent, deposit, and sharing details upfront." },
-  { icon: MapPin, title: "Location First", desc: "Know exactly where the property is and how far it is from campus." },
-  { icon: Clock, title: "Availability", desc: "See whether rooms are available, limited, full, or outdated." },
-  { icon: Scale, title: "Compare", desc: "Compare saved properties side by side on rent and distance." },
-  { icon: PhoneCall, title: "Direct Contact", desc: "Connect directly with property owners via enquiry or WhatsApp." },
-  { icon: BadgeCheck, title: "Verified Listings", desc: "Identify properties reviewed by the Kovai PG admin team." },
-  { icon: Heart, title: "Save & Return", desc: "Save properties you want to revisit and compare later." },
-  { icon: Bell, title: "Availability Alerts", desc: "Get notified when a full PG you saved opens up." },
-];
+  { icon: Search, titleKey: "home.f1Title", descKey: "home.f1Desc" },
+  { icon: IndianRupee, titleKey: "home.f2Title", descKey: "home.f2Desc" },
+  { icon: MapPin, titleKey: "home.f3Title", descKey: "home.f3Desc" },
+  { icon: Clock, titleKey: "home.f4Title", descKey: "home.f4Desc" },
+  { icon: Scale, titleKey: "home.f5Title", descKey: "home.f5Desc" },
+  { icon: PhoneCall, titleKey: "home.f6Title", descKey: "home.f6Desc" },
+  { icon: BadgeCheck, titleKey: "home.f7Title", descKey: "home.f7Desc" },
+  { icon: Heart, titleKey: "home.f8Title", descKey: "home.f8Desc" },
+  { icon: Bell, titleKey: "home.f9Title", descKey: "home.f9Desc" },
+] as const;
 
 const TRUST_PRINCIPLES = [
-  { icon: Check, label: "Clear property information" },
-  { icon: MapPin, label: "Location-aware discovery" },
-  { icon: Clock, label: "Availability updates & timestamps" },
-  { icon: PhoneCall, label: "Direct owner contact" },
-  { icon: Flag, label: "Property reporting" },
-  { icon: ShieldCheck, label: "Admin verification queue" },
-  { icon: Star, label: "Student review system" },
-  { icon: AlertCircle, label: "Listing freshness indicators" },
-];
+  { icon: Check, key: "home.t1" },
+  { icon: MapPin, key: "home.t2" },
+  { icon: Clock, key: "home.t3" },
+  { icon: PhoneCall, key: "home.t4" },
+  { icon: Flag, key: "home.t5" },
+  { icon: ShieldCheck, key: "home.t6" },
+  { icon: Star, key: "home.t7" },
+  { icon: AlertCircle, key: "home.t8" },
+] as const;
+
+const OWNER_BENEFIT_KEYS = [
+  "home.ob1", "home.ob2", "home.ob3", "home.ob4",
+  "home.ob5", "home.ob6", "home.ob7", "home.ob8",
+] as const;
 
 const POPULAR_CHIP_NAMES = [
   "Peelamedu",
@@ -89,27 +82,27 @@ const POPULAR_CHIP_NAMES = [
 const HERO_SLIDES = [
   {
     id: "pgs",
-    title: "Find your stay in Kovai",
-    subtitle: "PGs · Rooms · Hostels across Coimbatore",
-    ctaLabel: "Explore PGs",
+    titleKey: "home.slidePgsTitle",
+    subtitleKey: "home.slidePgsSubtitle",
+    ctaKey: "home.slidePgsCta",
     href: "/explore?q=PG",
     image: "/hero/pg-room.webp",
     alt: "Clean modern PG room in Coimbatore with study desk, single bed, and natural daylight",
   },
   {
     id: "rooms",
-    title: "Private & shared rooms",
-    subtitle: "Compare rent, sharing options, and availability",
-    ctaLabel: "Browse Rooms",
+    titleKey: "home.slideRoomsTitle",
+    subtitleKey: "home.slideRoomsSubtitle",
+    ctaKey: "home.slideRoomsCta",
     href: "/explore?q=Room",
     image: "/hero/shared-room.webp",
     alt: "Bright two-sharing student room in Coimbatore with wooden beds, wardrobe, and natural light",
   },
   {
     id: "hostels",
-    title: "Hostels near your college",
-    subtitle: "Direct owner contact · No brokerage",
-    ctaLabel: "Explore Hostels",
+    titleKey: "home.slideHostelsTitle",
+    subtitleKey: "home.slideHostelsSubtitle",
+    ctaKey: "home.slideHostelsCta",
     href: "/explore?q=Hostel",
     image: "/hero/hostel-exterior.webp",
     alt: "Modern three-story student hostel building in a quiet Coimbatore neighbourhood",
@@ -119,24 +112,24 @@ const HERO_SLIDES = [
 const STAY_CATEGORIES = [
   {
     id: "pgs",
-    title: "PGs",
-    desc: "Comfortable stays",
+    titleKey: "home.catPgs",
+    descKey: "home.catPgsDesc",
     href: "/explore?q=PG",
     icon: BedDouble,
     iconClass: "bg-primary-subtle text-primary",
   },
   {
     id: "rooms",
-    title: "Rooms",
-    desc: "Private & shared",
+    titleKey: "home.catRooms",
+    descKey: "home.catRoomsDesc",
     href: "/explore?q=Room",
     icon: DoorOpen,
     iconClass: "bg-amber-50 text-amber-700",
   },
   {
     id: "hostels",
-    title: "Hostels",
-    desc: "Near campuses",
+    titleKey: "home.catHostels",
+    descKey: "home.catHostelsDesc",
     href: "/explore?q=Hostel",
     icon: Building2,
     iconClass: "bg-success-subtle text-success",
@@ -146,6 +139,7 @@ const STAY_CATEGORIES = [
 export function LandingContent() {
   const router = useRouter();
   const { properties, locations, showToast } = useMarketplace();
+  const { t } = useLanguage();
   const [activeSlide, setActiveSlide] = useState(0);
 
   const activeProperties = properties.filter(
@@ -189,16 +183,16 @@ export function LandingContent() {
     navigator.geolocation.getCurrentPosition(
       () => {
         showToast({
-          title: "Location detected",
-          description: "Showing PGs sorted by distance in Coimbatore.",
+          title: t("home.locationDetected"),
+          description: t("home.locationDetectedDesc"),
           variant: "success",
         });
         router.push("/explore?distance=5&sort=distance");
       },
       () => {
         showToast({
-          title: "Location permission declined",
-          description: "Pick a Coimbatore area or college below instead.",
+          title: t("home.locationDeclined"),
+          description: t("home.locationDeclinedDesc"),
           variant: "warning",
         });
         router.push("/explore");
@@ -216,10 +210,10 @@ export function LandingContent() {
             <div className="hero-enter flex items-baseline justify-between gap-3 lg:max-w-[390px] lg:shrink-0 lg:flex-col lg:items-start lg:gap-0">
               <div className="min-w-0">
                 <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[28px] xl:text-[32px] lg:leading-[1.15]">
-                  Find your perfect PG in Kovai.
+                  {t("home.heroHeading")}
                 </h1>
                 <p className="mt-0.5 hidden text-sm text-secondary-text sm:block lg:mt-1.5">
-                  Discover PGs, hostels and shared rooms across Coimbatore.
+                  {t("home.heroSubtitle")}
                 </p>
               </div>
               <Link
@@ -228,8 +222,8 @@ export function LandingContent() {
               >
                 <span>
                   {activeProperties.length > 0
-                    ? `Browse all ${activeProperties.length} ${activeProperties.length === 1 ? "listing" : "listings"}`
-                    : "Explore all"}
+                    ? t("home.browseAll", { count: activeProperties.length })
+                    : t("home.exploreAll")}
                 </span>
                 <ArrowRight
                   className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
@@ -240,9 +234,9 @@ export function LandingContent() {
 
             <div className="hero-enter max-w-3xl lg:flex-1 lg:max-w-[620px]" style={{ animationDelay: "60ms" }}>
               <LocationSearch
-                label="Where do you want to stay?"
-                placeholder="Search PGs, areas or colleges"
-                submitLabel="Search"
+                label={t("search.label")}
+                placeholder={t("search.placeholder")}
+                submitLabel={t("search.submitLabel")}
                 size="lg"
                 onUseMyLocation={handleUseMyLocation}
               />
@@ -277,13 +271,13 @@ export function LandingContent() {
                   />
                   <div className="absolute inset-0 flex flex-col justify-end p-5 text-white">
                     <h2 className="text-xl font-semibold tracking-tight leading-tight sm:text-2xl">
-                      {slide.title}
+                      {t(slide.titleKey)}
                     </h2>
                     <p className="mt-1 max-w-[26ch] text-xs font-medium text-white/90 sm:text-sm">
-                      {slide.subtitle}
+                      {t(slide.subtitleKey)}
                     </p>
                     <span className="mt-3.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-900 shadow-sm">
-                      {slide.ctaLabel}
+                      {t(slide.ctaKey)}
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   </div>
@@ -322,10 +316,10 @@ export function LandingContent() {
                         Find. Compare. Stay. — Coimbatore
                       </p>
                       <h2 className="mt-3 max-w-lg text-3xl font-semibold tracking-tight leading-[1.12] xl:text-[34px]">
-                        {slide.title}
+                        {t(slide.titleKey)}
                       </h2>
                       <p className="mt-2 max-w-md text-sm text-white/90 xl:text-base">
-                        {slide.subtitle}
+                        {t(slide.subtitleKey)}
                       </p>
                       <div className="mt-5">
                         <Link
@@ -333,7 +327,7 @@ export function LandingContent() {
                           tabIndex={idx === activeSlide ? 0 : -1}
                           className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-slate-900 shadow-sm transition-colors hover:bg-surface"
                         >
-                          {slide.ctaLabel}
+                          {t(slide.ctaKey)}
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </Link>
                       </div>
@@ -365,7 +359,7 @@ export function LandingContent() {
                     key={slide.id}
                     type="button"
                     onClick={() => setActiveSlide(idx)}
-                    aria-label={`Show ${slide.ctaLabel}`}
+                    aria-label={`Show ${t(slide.ctaKey)}`}
                     aria-current={idx === activeSlide ? "true" : undefined}
                     className={cn(
                       "h-2 rounded-full transition-all cursor-pointer",
@@ -381,13 +375,13 @@ export function LandingContent() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                Explore stays
+                {t("home.exploreStays")}
               </h2>
               <Link
                 href="/explore"
                 className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline sm:hidden"
               >
-                Browse all
+                {t("home.browseAllShort")}
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
@@ -412,10 +406,10 @@ export function LandingContent() {
                     </span>
                     <div className="min-w-0">
                       <p className="text-[15px] font-semibold leading-tight text-foreground">
-                        {cat.title}
+                        {t(cat.titleKey)}
                       </p>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        {cat.desc}
+                        {t(cat.descKey)}
                       </p>
                     </div>
                     <ChevronRight
@@ -432,22 +426,22 @@ export function LandingContent() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                Popular in Kovai
+                {t("home.popularInKovai")}
               </h2>
               <Link
                 href="/explore#locations"
                 className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
               >
-                See all
+                {t("common.seeAll")}
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
 
             {popularLocations.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border-strong bg-surface px-5 py-8 text-center">
-                <p className="text-sm font-medium text-foreground">No locations available yet.</p>
+                <p className="text-sm font-medium text-foreground">{t("home.noLocationsYet")}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Coimbatore localities will appear here as listings go live.
+                  {t("home.noLocationsDesc")}
                 </p>
               </div>
             ) : (
@@ -476,7 +470,7 @@ export function LandingContent() {
                             {loc.name}
                           </p>
                           <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-white/90">
-                            Explore stays
+                            {t("home.exploreStaysCta")}
                             <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                           </p>
                         </div>
@@ -498,7 +492,7 @@ export function LandingContent() {
                           {loc.name}
                         </p>
                         <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-primary">
-                          Explore stays
+                          {t("home.exploreStaysCta")}
                           <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                         </p>
                       </div>
@@ -517,44 +511,44 @@ export function LandingContent() {
           <div className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
             <div className="lg:col-span-5 space-y-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-                Why Kovai PG Exists
+                {t("home.whyEyebrow")}
               </p>
               <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
-                Finding a PG shouldn&apos;t be this difficult.
+                {t("home.whyTitle")}
               </h2>
               <p className="text-sm sm:text-[15px] leading-relaxed text-secondary-text">
-                Students moving to Coimbatore end up chasing fragmented information across too many channels — wasting days calling places that are already full.
+                {t("home.whyDesc")}
               </p>
             </div>
 
             <div className="lg:col-span-7 grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-border bg-background p-5 sm:p-6 shadow-[var(--shadow-subtle)] space-y-3.5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  What students deal with today
+                  {t("home.problemsTitle")}
                 </p>
                 <ul className="space-y-2.5 text-sm leading-snug text-secondary-text">
-                  {PROBLEM_POINTS.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
+                  {PROBLEM_KEYS.map((key) => (
+                    <li key={key} className="flex items-start gap-2.5">
                       <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-border-strong shrink-0" />
-                      <span>{item}</span>
+                      <span>{t(key)}</span>
                     </li>
                   ))}
                 </ul>
               </div>
               <div className="rounded-xl border border-primary-border bg-primary-subtle/40 p-5 sm:p-6 shadow-[var(--shadow-subtle)] flex flex-col space-y-3.5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-                  This usually results in
+                  {t("home.consequencesTitle")}
                 </p>
                 <ul className="space-y-2.5 text-sm leading-snug text-foreground">
-                  {CONSEQUENCE_POINTS.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
+                  {CONSEQUENCE_KEYS.map((key) => (
+                    <li key={key} className="flex items-start gap-2.5">
                       <AlertCircle className="h-4 w-4 mt-0.5 text-warning shrink-0" />
-                      <span>{item}</span>
+                      <span>{t(key)}</span>
                     </li>
                   ))}
                 </ul>
                 <p className="mt-auto border-t border-primary-border/80 pt-3.5 text-sm font-semibold text-primary">
-                  Kovai PG brings it all together.
+                  {t("home.bringsTogether")}
                 </p>
               </div>
             </div>
@@ -567,17 +561,17 @@ export function LandingContent() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
           <div>
             <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
-              Stays near Coimbatore campuses
+              {t("home.staysNearCampuses")}
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-              Listings with verified status indicators, transparent rent, and owner-updated bed counts.
+              {t("home.staysNearCampusesDesc")}
             </p>
           </div>
           <Link
             href="/explore"
             className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline shrink-0"
           >
-            <span>Explore all listings</span>
+            <span>{t("home.exploreAllListings")}</span>
             <ArrowRight
               className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
               aria-hidden="true"
@@ -587,9 +581,9 @@ export function LandingContent() {
 
         {featured.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-12 sm:py-14 text-center space-y-2">
-            <p className="text-base font-semibold text-foreground">No PGs available yet</p>
+            <p className="text-base font-semibold text-foreground">{t("home.noPgsYet")}</p>
             <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
-              We&apos;re bringing real PGs, hostels and shared rooms across Coimbatore to Kovai PG. Please check back soon.
+              {t("home.noPgsYetDesc")}
             </p>
           </div>
         ) : (
@@ -606,10 +600,10 @@ export function LandingContent() {
         <div className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="max-w-xl mb-6 sm:mb-8">
             <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
-              Find a PG near your college
+              {t("home.nearCollegeTitle")}
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-              Select your campus to compare hostels and rooms sorted by distance from the gate.
+              {t("home.nearCollegeDesc")}
             </p>
           </div>
 
@@ -655,7 +649,7 @@ export function LandingContent() {
                             : "text-muted-foreground"
                         )}
                       >
-                        {within > 0 ? `${within} nearby` : "Browse area"}
+                        {within > 0 ? t("home.nearbyCount", { count: within }) : t("home.browseArea")}
                       </span>
                     </p>
                   </div>
@@ -671,17 +665,17 @@ export function LandingContent() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6 sm:mb-8">
           <div className="max-w-xl">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-              Features
+              {t("home.featuresEyebrow")}
             </p>
             <h2 className="mt-1.5 text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
-              Everything you need to find the right stay.
+              {t("home.featuresTitle")}
             </h2>
           </div>
           <Link
             href="/features"
             className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline shrink-0"
           >
-            <span>View all features</span>
+            <span>{t("home.viewAllFeatures")}</span>
             <ArrowRight
               className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
               aria-hidden="true"
@@ -694,15 +688,15 @@ export function LandingContent() {
             const Icon = f.icon;
             return (
               <div
-                key={f.title}
+                key={f.titleKey}
                 className="flex min-w-0 h-full items-start gap-3.5 rounded-xl border border-border bg-card p-4 sm:p-5 shadow-[var(--shadow-subtle)] transition-all duration-200 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
                   <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 space-y-1">
-                  <h3 className="text-[15px] font-semibold leading-snug text-foreground">{f.title}</h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
+                  <h3 className="text-[15px] font-semibold leading-snug text-foreground">{t(f.titleKey)}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{t(f.descKey)}</p>
                 </div>
               </div>
             );
@@ -715,34 +709,34 @@ export function LandingContent() {
         <div className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
           <div className="lg:col-span-6 space-y-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-              About Kovai PG
+              {t("home.aboutEyebrow")}
             </p>
             <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
-              Built for students. Designed for better stays.
+              {t("home.aboutTitle")}
             </h2>
             <p className="text-sm sm:text-[15px] leading-relaxed text-secondary-text">
-              Kovai PG is a student-focused accommodation discovery platform built to make finding a PG in Coimbatore simpler, faster and more transparent. Help students spend less time searching and more time settling into the right place.
+              {t("home.aboutDesc")}
             </p>
             <div className="pt-1">
               <Link href="/about" className={buttonStyles("outline", "md")}>
-                Read our story
+                {t("home.readOurStory")}
               </Link>
             </div>
           </div>
 
           <div className="lg:col-span-6 rounded-xl border border-border bg-background p-5 sm:p-7 shadow-[var(--shadow-subtle)] space-y-4">
             <h3 className="text-base font-semibold tracking-tight text-foreground">
-              Why students can trust Kovai PG
+              {t("home.trustTitle")}
             </h3>
             <ul className="grid gap-3 sm:grid-cols-2 text-sm text-secondary-text">
               {TRUST_PRINCIPLES.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <li key={item.label} className="flex items-center gap-2.5 min-w-0">
+                  <li key={item.key} className="flex items-center gap-2.5 min-w-0">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
-                    <span className="leading-snug">{item.label}</span>
+                    <span className="leading-snug">{t(item.key)}</span>
                   </li>
                 );
               })}
@@ -758,38 +752,29 @@ export function LandingContent() {
             <div className="lg:col-span-8 space-y-4">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
                 <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                For Property Owners
+                {t("home.forOwnersEyebrow")}
               </div>
               <h2 className="text-balance text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-foreground">
-                Have a PG in Coimbatore?
+                {t("home.forOwnersTitle")}
               </h2>
               <p className="text-sm sm:text-[15px] leading-relaxed text-secondary-text">
-                Reach students who are actively looking for a place to stay.
+                {t("home.forOwnersDesc")}
               </p>
               <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-[13px] font-medium text-foreground pt-1">
-                {[
-                  "List your property",
-                  "Add photos",
-                  "Update availability",
-                  "Receive enquiries",
-                  "Track views & saves",
-                  "See contact activity",
-                  "Manage multiple properties",
-                  "Build trust through verification",
-                ].map((benefit) => (
-                  <li key={benefit} className="flex items-center gap-2">
+                {OWNER_BENEFIT_KEYS.map((key) => (
+                  <li key={key} className="flex items-center gap-2">
                     <Check className="h-3.5 w-3.5 text-success shrink-0" aria-hidden="true" />
-                    <span>{benefit}</span>
+                    <span>{t(key)}</span>
                   </li>
                 ))}
               </ul>
             </div>
             <div className="lg:col-span-4 flex flex-col gap-3">
               <Link href="/owner/login" className={buttonStyles("primary", "lg", "w-full justify-center")}>
-                List Your PG
+                {t("nav.listYourPg")}
               </Link>
               <Link href="/owner/login" className={buttonStyles("outline", "lg", "w-full justify-center bg-background")}>
-                Owner Login
+                {t("home.ownerLogin")}
               </Link>
             </div>
           </div>

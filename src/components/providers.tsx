@@ -2,9 +2,17 @@
 
 import { useEffect } from "react";
 import { MarketplaceProvider } from "@/context/marketplace-context";
+import { LanguageProvider } from "@/context/language-context";
 import { ToastContainer } from "@/components/ui/toast";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  initialLocale = DEFAULT_LOCALE,
+  children,
+}: {
+  initialLocale?: Locale;
+  children: React.ReactNode;
+}) {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
 
@@ -23,7 +31,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               return "";
             }
           })();
-          if (scopePath === "/" || scriptUrl.endsWith("/sw.js") && !scriptUrl.endsWith("/admin/sw.js")) {
+          if (scopePath === "/" || (scriptUrl.endsWith("/sw.js") && !scriptUrl.endsWith("/admin/sw.js"))) {
             void reg.unregister();
           }
         }
@@ -45,9 +53,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <MarketplaceProvider>
-      {children}
-      <ToastContainer />
-    </MarketplaceProvider>
+    <LanguageProvider initialLocale={initialLocale}>
+      <MarketplaceProvider>
+        {children}
+        <ToastContainer />
+      </MarketplaceProvider>
+    </LanguageProvider>
   );
 }

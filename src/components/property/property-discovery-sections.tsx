@@ -1,3 +1,5 @@
+"use client";
+
 import {
   AlertCircle,
   Bike,
@@ -16,15 +18,20 @@ import {
 } from "lucide-react";
 import type { Property } from "@/types/domain";
 import { Badge } from "@/components/ui/badge";
+import { useLanguage } from "@/context/language-context";
 import {
   SPOKEN_LANGUAGE_LABELS,
   getCommuteRows,
   getHouseRuleRows,
   getPropertyFoodSummary,
   getValidLanguages,
+  isValidClockTime,
+  normalizeClockTime,
+  APPROX_WALK_TIME_LABELS,
 } from "@/lib/property-features";
 
 export function PropertyLanguagesSection({ property }: { property: Property }) {
+  const { t } = useLanguage();
   const validLanguages = getValidLanguages(property.languagesSpoken);
 
   return (
@@ -36,15 +43,15 @@ export function PropertyLanguagesSection({ property }: { property: Property }) {
         <div className="flex items-center gap-2">
           <Languages className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
           <h2 id="languages-heading" className="text-base font-semibold text-foreground">
-            Languages Spoken
+            {t("property.languagesSpoken")}
           </h2>
         </div>
         <p className="text-xs text-muted-foreground">
-          Spoken by the owner, warden, or staff.
+          {t("property.languagesSpokenSub")}
         </p>
       </div>
       {validLanguages.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Language information not provided</p>
+        <p className="text-xs text-muted-foreground">{t("property.languagesNotProvided")}</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {validLanguages.map((code) => (
@@ -61,8 +68,48 @@ export function PropertyLanguagesSection({ property }: { property: Property }) {
   );
 }
 
+const FOOD_TYPE_KEY: Record<string, string> = {
+  SOUTH_INDIAN: "featuresLabels.southIndian",
+  NORTH_INDIAN: "featuresLabels.northIndian",
+};
+const DIETARY_KEY: Record<string, string> = {
+  VEGETARIAN: "featuresLabels.vegetarian",
+  NON_VEGETARIAN: "featuresLabels.nonVegetarian",
+};
+const LAUNDRY_KEY: Record<string, string> = {
+  WASHING_MACHINE: "featuresLabels.washingMachine",
+  LAUNDRY_SERVICE: "featuresLabels.laundryService",
+  SELF_LAUNDRY: "featuresLabels.selfLaundry",
+  NOT_AVAILABLE: "featuresLabels.notAvailable",
+};
+const POWER_KEY: Record<string, string> = {
+  FULL: "featuresLabels.powerFull",
+  COMMON_AREA: "featuresLabels.powerCommon",
+  PARTIAL: "featuresLabels.powerPartial",
+  NONE: "featuresLabels.powerNone",
+};
+const PARKING_KEY: Record<string, string> = {
+  COVERED: "featuresLabels.parkingCovered",
+  OPEN: "featuresLabels.parkingOpen",
+  LIMITED: "featuresLabels.parkingLimited",
+  NONE: "featuresLabels.parkingNone",
+};
+
 export function PropertyFoodSection({ property }: { property: Property }) {
+  const { t } = useLanguage();
   const food = getPropertyFoodSummary(property);
+  const foodTypeLabels =
+    food.foodAvailable === false
+      ? []
+      : (property.foodTypes ?? [])
+          .map((code) => (FOOD_TYPE_KEY[code] ? t(FOOD_TYPE_KEY[code]) : null))
+          .filter((v): v is string => Boolean(v));
+  const dietaryLabels =
+    food.foodAvailable === false
+      ? []
+      : (property.dietaryOptions ?? [])
+          .map((code) => (DIETARY_KEY[code] ? t(DIETARY_KEY[code]) : null))
+          .filter((v): v is string => Boolean(v));
 
   return (
     <section
@@ -73,25 +120,25 @@ export function PropertyFoodSection({ property }: { property: Property }) {
         <div className="flex items-center gap-2">
           <Utensils className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
           <h2 id="food-details-heading" className="text-base font-semibold text-foreground">
-            Food &amp; Cooking
+            {t("property.foodAndCooking")}
           </h2>
         </div>
         <p className="text-xs text-muted-foreground">
-          Meal availability, cuisine, and kitchen access.
+          {t("property.foodAndCookingSub")}
         </p>
       </div>
       {!food.hasAnyData ? (
-        <p className="text-xs text-muted-foreground">Food details not provided</p>
+        <p className="text-xs text-muted-foreground">{t("property.foodNotProvidedInfo")}</p>
       ) : (
         <div className="space-y-2.5">
           <div className="flex flex-wrap gap-2">
             {food.foodAvailable === true && (
-              <Badge variant="success">Food Provided</Badge>
+              <Badge variant="success">{t("property.foodProvided")}</Badge>
             )}
             {food.foodAvailable === false && (
-              <Badge variant="neutral">Food Not Provided</Badge>
+              <Badge variant="neutral">{t("property.foodNotProvided")}</Badge>
             )}
-            {food.foodTypes.map((label) => (
+            {foodTypeLabels.map((label) => (
               <span
                 key={label}
                 className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground"
@@ -99,7 +146,7 @@ export function PropertyFoodSection({ property }: { property: Property }) {
                 {label}
               </span>
             ))}
-            {food.dietaryOptions.map((label) => (
+            {dietaryLabels.map((label) => (
               <span
                 key={label}
                 className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground"
@@ -109,18 +156,18 @@ export function PropertyFoodSection({ property }: { property: Property }) {
             ))}
             {food.selfCookingAllowed === true && (
               <span className="inline-flex items-center rounded-full border border-primary-border bg-primary-subtle px-3 py-1 text-xs font-medium text-primary">
-                Self Cooking Allowed
+                {t("property.selfCookingAllowed")}
               </span>
             )}
             {food.kitchenAvailable === true && (
               <span className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-foreground">
-                Kitchen Available
+                {t("property.kitchenAvailable")}
               </span>
             )}
           </div>
           {food.selfCookingAllowed === false && food.kitchenAvailable === false && food.foodAvailable === false && (
             <p className="text-xs text-muted-foreground">
-              Meals and kitchen access are not provided at this property.
+              {t("property.noMealsOrKitchen")}
             </p>
           )}
         </div>
@@ -138,9 +185,65 @@ const HOUSE_RULE_ICONS: Record<string, React.ReactNode> = {
 };
 
 export function PropertyHouseRulesSection({ property }: { property: Property }) {
-  const rows = getHouseRuleRows(property);
-  const extraRules = (property.houseRules ?? []).filter((r) => Boolean(r?.trim()));
+  const { t } = useLanguage();
+  const rows: Array<{ key: string; label: string; value: string }> = [];
 
+  if (property.curfewTime?.trim()) {
+    if (property.curfewTime.trim().toUpperCase() === "NO_CURFEW") {
+      rows.push({ key: "curfew", label: t("property.gateCurfew"), value: t("property.noCurfew") });
+    } else if (isValidClockTime(property.curfewTime)) {
+      rows.push({
+        key: "curfew",
+        label: t("property.gateCurfew"),
+        value: normalizeClockTime(property.curfewTime),
+      });
+    }
+  }
+
+  if (property.visitorPolicy === "ALLOWED") {
+    rows.push({ key: "visitors", label: t("property.visitors"), value: t("featuresLabels.visitorsAllowed") });
+  } else if (property.visitorPolicy === "NOT_ALLOWED") {
+    rows.push({ key: "visitors", label: t("property.visitors"), value: t("featuresLabels.visitorsNotAllowed") });
+  } else if (property.visitorPolicy === "FAMILY_ONLY") {
+    rows.push({ key: "visitors", label: t("property.visitors"), value: t("featuresLabels.visitorsFamilyOnly") });
+  } else if (property.visitorPolicy === "ALLOWED_UNTIL") {
+    const cleanTime = property.visitorTime && isValidClockTime(property.visitorTime) ? normalizeClockTime(property.visitorTime) : null;
+    rows.push({
+      key: "visitors",
+      label: t("property.visitors"),
+      value: cleanTime ? t("featuresLabels.visitorsUntil", { time: cleanTime }) : t("featuresLabels.visitorsAllowed"),
+    });
+  }
+
+  if (
+    typeof property.noticePeriodDays === "number" &&
+    Number.isFinite(property.noticePeriodDays) &&
+    property.noticePeriodDays >= 0
+  ) {
+    rows.push({
+      key: "notice",
+      label: t("property.noticePeriod"),
+      value:
+        property.noticePeriodDays === 0
+          ? t("property.noNotice")
+          : t("property.daysCount", { count: property.noticePeriodDays }),
+    });
+  }
+
+  if (property.laundryOptions && property.laundryOptions.length > 0) {
+    const labels = Array.from(new Set(property.laundryOptions))
+      .map((opt) => (LAUNDRY_KEY[opt] ? t(LAUNDRY_KEY[opt]) : null))
+      .filter((v): v is string => Boolean(v));
+    if (labels.length > 0) {
+      rows.push({ key: "laundry", label: t("property.laundry"), value: labels.join(", ") });
+    }
+  }
+
+  if (property.powerBackup && POWER_KEY[property.powerBackup]) {
+    rows.push({ key: "power", label: t("property.powerBackup"), value: t(POWER_KEY[property.powerBackup]) });
+  }
+
+  const extraRules = (property.houseRules ?? []).filter((r) => Boolean(r?.trim()));
   if (rows.length === 0 && extraRules.length === 0) return null;
 
   const summaryPreview = rows
@@ -187,7 +290,7 @@ export function PropertyHouseRulesSection({ property }: { property: Property }) 
       <details className="group md:hidden rounded-xl border border-border bg-card shadow-[var(--shadow-subtle)]">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-foreground">House Rules</h2>
+            <h2 className="text-base font-semibold text-foreground">{t("property.houseRules")}</h2>
             {summaryPreview && (
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{summaryPreview}</p>
             )}
@@ -203,7 +306,7 @@ export function PropertyHouseRulesSection({ property }: { property: Property }) 
       {/* Desktop: clean expanded card */}
       <div className="hidden md:block space-y-3">
         <h2 id="house-rules-heading" className="text-lg font-semibold text-foreground">
-          House Rules
+          {t("property.houseRules")}
         </h2>
         <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-subtle)]">
           {cardBody}
@@ -221,17 +324,48 @@ const COMMUTE_ICONS: Record<string, React.ReactNode> = {
 };
 
 export function PropertyGettingAroundSection({ property }: { property: Property }) {
-  const rows = getCommuteRows(property);
+  const { t } = useLanguage();
+  const rows: Array<{ key: string; label: string; value: string }> = [];
+
+  if (property.nearestMainRoad?.trim()) {
+    rows.push({
+      key: "mainRoad",
+      label: t("property.nearestMainRoad"),
+      value: property.nearestMainRoad.trim(),
+    });
+  }
+  if (property.nearestBusStop?.trim()) {
+    rows.push({
+      key: "busStop",
+      label: t("property.nearestBusStop"),
+      value: property.nearestBusStop.trim(),
+    });
+  }
+  if (property.approxWalkTime && property.approxWalkTime in APPROX_WALK_TIME_LABELS) {
+    const walkText =
+      property.approxWalkTime === "UNDER_5"
+        ? t("featuresLabels.walkUnder5")
+        : t("featuresLabels.walkApprox", { range: APPROX_WALK_TIME_LABELS[property.approxWalkTime] });
+    rows.push({ key: "walk", label: t("property.walkingTime"), value: walkText });
+  }
+  if (property.twoWheelerParking && PARKING_KEY[property.twoWheelerParking]) {
+    rows.push({
+      key: "parking",
+      label: t("property.twoWheelerParking"),
+      value: t(PARKING_KEY[property.twoWheelerParking]),
+    });
+  }
+
   if (rows.length === 0) return null;
 
   return (
     <section aria-labelledby="getting-around-heading" className="space-y-3">
       <div className="space-y-0.5">
         <h2 id="getting-around-heading" className="text-lg font-semibold text-foreground">
-          Getting Around
+          {t("property.gettingAround")}
         </h2>
         <p className="text-xs text-muted-foreground">
-          Owner-provided local commute notes for daily travel.
+          {t("property.gettingAroundSub")}
         </p>
       </div>
       <dl className="grid gap-3 sm:grid-cols-2 rounded-xl border border-border bg-card p-4 sm:p-5 shadow-[var(--shadow-subtle)]">

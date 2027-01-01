@@ -12,36 +12,37 @@ import {
   Building2,
 } from "lucide-react";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { formatBadgeCount } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
 interface BottomNavItem {
   href: string;
-  label: string;
+  labelKey: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const MARKETPLACE_ITEMS: BottomNavItem[] = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/explore", label: "Explore", icon: Search },
-  { href: "/saved", label: "Saved", icon: Heart },
-  { href: "/enquiries", label: "Enquiries", icon: MessageSquare },
-  { href: "/profile", label: "Profile", icon: User },
+  { href: "/", labelKey: "bottomNav.home", icon: Home },
+  { href: "/explore", labelKey: "bottomNav.explore", icon: Search },
+  { href: "/saved", labelKey: "bottomNav.saved", icon: Heart },
+  { href: "/enquiries", labelKey: "bottomNav.enquiries", icon: MessageSquare },
+  { href: "/profile", labelKey: "bottomNav.profile", icon: User },
 ];
 
 const STUDENT_ITEMS: BottomNavItem[] = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/explore", label: "Explore", icon: Search },
-  { href: "/student/saved", label: "Saved", icon: Heart },
-  { href: "/student/enquiries", label: "Enquiries", icon: MessageSquare },
-  { href: "/student/profile", label: "Profile", icon: User },
+  { href: "/", labelKey: "bottomNav.home", icon: Home },
+  { href: "/explore", labelKey: "bottomNav.explore", icon: Search },
+  { href: "/student/saved", labelKey: "bottomNav.saved", icon: Heart },
+  { href: "/student/enquiries", labelKey: "bottomNav.enquiries", icon: MessageSquare },
+  { href: "/student/profile", labelKey: "bottomNav.profile", icon: User },
 ];
 
 const OWNER_ITEMS: BottomNavItem[] = [
-  { href: "/owner/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/owner/properties", label: "Properties", icon: Building2 },
-  { href: "/owner/enquiries", label: "Enquiries", icon: MessageSquare },
-  { href: "/owner/profile", label: "Profile", icon: User },
+  { href: "/owner/dashboard", labelKey: "bottomNav.dashboard", icon: LayoutDashboard },
+  { href: "/owner/properties", labelKey: "bottomNav.properties", icon: Building2 },
+  { href: "/owner/enquiries", labelKey: "bottomNav.enquiries", icon: MessageSquare },
+  { href: "/owner/profile", labelKey: "bottomNav.profile", icon: User },
 ];
 
 function isItemActive(href: string, pathname: string): boolean {
@@ -75,6 +76,7 @@ export function BottomNavigation({
 }) {
   const pathname = usePathname();
   const { unreadEnquiryCount } = useMarketplace();
+  const { t } = useLanguage();
   const items =
     variant === "owner"
       ? OWNER_ITEMS
@@ -127,7 +129,7 @@ export function BottomNavigation({
                     </span>
                   )}
                 </span>
-                <span>{item.label}</span>
+                <span className="truncate max-w-full px-0.5">{t(item.labelKey)}</span>
               </Link>
             </li>
           );

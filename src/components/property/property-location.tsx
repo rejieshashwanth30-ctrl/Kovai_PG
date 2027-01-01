@@ -6,6 +6,7 @@ import type { Property } from "@/types/domain";
 import { buttonStyles } from "@/components/ui/button";
 import { buildGoogleMapsDirectionsUrl } from "@/lib/location-links";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 
 const PropertyMap = dynamic(() => import("@/components/search/property-map"), {
   ssr: false,
@@ -18,13 +19,14 @@ const PropertyMap = dynamic(() => import("@/components/search/property-map"), {
 
 export function PropertyLocation({ property }: { property: Property }) {
   const { trackPropertyEvent } = useMarketplace();
+  const { t } = useLanguage();
   const directionsUrl = buildGoogleMapsDirectionsUrl(property.location.coordinates);
 
   return (
     <section aria-labelledby="location-heading" className="space-y-4">
       <div className="space-y-1">
         <h2 id="location-heading" className="text-lg font-semibold text-foreground">
-          Location &amp; Directions
+          {t("property.locationAndDirections")}
         </h2>
         <p className="flex items-start gap-1.5 text-sm text-secondary-text">
           <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -47,17 +49,17 @@ export function PropertyLocation({ property }: { property: Property }) {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-subtle)]">
             <div className="space-y-0.5">
               <p className="text-sm font-medium text-foreground">
-                Open this location in Google Maps
+                {t("property.openInGoogleMaps")}
               </p>
               <p className="text-xs text-muted-foreground">
-                Uses the property&apos;s saved pin as your navigation destination.
+                {t("property.googleMapsHint")}
               </p>
             </div>
             <a
               href={directionsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Get directions to this property in Google Maps"
+              aria-label={t("property.getDirections")}
               onClick={() => trackPropertyEvent(property.id, "DIRECTIONS_CLICK")}
               className={buttonStyles(
                 "primary",
@@ -66,7 +68,7 @@ export function PropertyLocation({ property }: { property: Property }) {
               )}
             >
               <MapPin className="h-4 w-4" aria-hidden="true" />
-              <span>Get Directions</span>
+              <span>{t("property.getDirections")}</span>
               <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
             </a>
           </div>
@@ -77,7 +79,7 @@ export function PropertyLocation({ property }: { property: Property }) {
           className="flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-6 text-sm text-muted-foreground"
         >
           <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Location unavailable</span>
+          <span>{t("property.locationUnavailable")}</span>
         </div>
       )}
     </section>

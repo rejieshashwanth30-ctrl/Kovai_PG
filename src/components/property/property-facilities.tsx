@@ -1,12 +1,16 @@
+"use client";
+
 import { FACILITY_MAP } from "@/data/facilities";
 import type { FacilityKey } from "@/types/domain";
+import { useLanguage } from "@/context/language-context";
 import { FacilityIcon } from "@/components/ui/facility-icon";
 
 export function PropertyFacilities({ facilities }: { facilities: FacilityKey[] }) {
+  const { t } = useLanguage();
   return (
     <section aria-labelledby="facilities-heading" className="space-y-4">
       <h2 id="facilities-heading" className="text-lg font-semibold text-foreground">
-        Facilities & Amenities
+        {t("property.facilitiesTitle")}
       </h2>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
         {facilities.map((key) => {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Globe } from "lucide-react";
 import { SPOKEN_LANGUAGES } from "@/lib/property-features";
+import { useLanguage } from "@/context/language-context";
 import { cn } from "@/lib/utils";
 
 /**
@@ -108,12 +109,13 @@ export function LanguagesMenu() {
  * closed mobile header bar stays untouched.
  */
 export function MobileLanguagesLinks({ onSelect }: { onSelect: () => void }) {
+  const { t } = useLanguage();
   return (
     <div className="my-2 border-t border-border pt-3 space-y-2">
       <div className="flex items-center gap-1.5 px-3">
         <Globe className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
         <p className="text-xs font-semibold text-foreground">
-          PGs by language spoken
+          {t("nav.pgLanguagesTitle")}
         </p>
       </div>
       <div className="flex flex-wrap gap-1.5 px-3">

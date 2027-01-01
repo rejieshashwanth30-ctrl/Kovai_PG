@@ -1,13 +1,39 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { cookies } from "next/headers";
+import { Inter, Noto_Sans_Tamil, Noto_Sans_Malayalam, Noto_Sans_Telugu } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { getSiteUrl } from "@/lib/site-url";
+import { LOCALE_COOKIE_NAME, LOCALE_META, resolveLocale } from "@/lib/i18n";
 import "./globals.css";
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
+});
+
+const notoTamil = Noto_Sans_Tamil({
+  subsets: ["tamil"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-ta",
+  display: "swap",
+  preload: false,
+});
+
+const notoMalayalam = Noto_Sans_Malayalam({
+  subsets: ["malayalam"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-ml",
+  display: "swap",
+  preload: false,
+});
+
+const notoTelugu = Noto_Sans_Telugu({
+  subsets: ["telugu"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-te",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -65,15 +91,21 @@ export const viewport: Viewport = {
   themeColor: "#2442AD",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const locale = resolveLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
+
   return (
-    <html lang="en" className={inter.variable}>
+    <html
+      lang={LOCALE_META[locale].htmlLang}
+      className={`${inter.variable} ${notoTamil.variable} ${notoMalayalam.variable} ${notoTelugu.variable}`}
+    >
       <body className="min-h-screen bg-background text-foreground antialiased">
-        <Providers>{children}</Providers>
+        <Providers initialLocale={locale}>{children}</Providers>
       </body>
     </html>
   );

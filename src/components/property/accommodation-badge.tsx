@@ -1,4 +1,7 @@
+"use client";
+
 import type { AccommodationType, GenderPreference } from "@/types/domain";
+import { useLanguage } from "@/context/language-context";
 import { cn } from "@/lib/utils";
 
 export type GenderCategoryCode = "BOYS" | "GIRLS" | "MIXED";
@@ -15,6 +18,21 @@ export function toGenderCategoryCode(gender: GenderPreference | string | null | 
   if (label === "Girls") return "GIRLS";
   if (label === "Mixed") return "MIXED";
   return "BOYS";
+}
+
+function getTypeKey(type: string): string | null {
+  switch (type) {
+    case "PG":
+      return "common.pg";
+    case "Hostel":
+      return "common.hostel";
+    case "Private Room":
+      return "common.privateRoom";
+    case "Shared Room":
+      return "common.sharedRoom";
+    default:
+      return null;
+  }
 }
 
 interface AccommodationBadgeProps {
@@ -34,7 +52,16 @@ export function AccommodationBadge({
   size = "sm",
   className,
 }: AccommodationBadgeProps) {
+  const { t } = useLanguage();
   const label = getGenderDisplayLabel(gender);
+  const localizedGender =
+    label === "Girls"
+      ? t("common.girls")
+      : label === "Mixed"
+        ? t("common.mixed")
+        : t("common.boys");
+  const typeKey = type ? getTypeKey(type) : null;
+  const localizedType = type ? (typeKey ? t(typeKey) : type) : "";
 
   const tone =
     label === "Girls"
@@ -61,8 +88,8 @@ export function AccommodationBadge({
     >
       <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", dotColor)} aria-hidden="true" />
       <span>
-        {label}
-        {type ? ` · ${type}` : ""}
+        {localizedGender}
+        {localizedType ? ` · ${localizedType}` : ""}
       </span>
     </span>
   );

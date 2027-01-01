@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BadgeCheck, ChevronRight, Heart, MapPin, Share2, Star } from "lucide-react";
 import type { Property } from "@/types/domain";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { Badge } from "@/components/ui/badge";
 import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 export function PropertyHeader({ property }: { property: Property }) {
   const { savedIds, toggleSaved, showToast } = useMarketplace();
+  const { t } = useLanguage();
   const isSaved = savedIds.includes(property.id);
 
   async function handleShare() {
@@ -20,7 +22,7 @@ export function PropertyHeader({ property }: { property: Property }) {
         await navigator.share({ title: property.name, text: `${property.name} in ${property.location.area}`, url });
       } else {
         await navigator.clipboard.writeText(url);
-        showToast({ title: "Link copied", description: "Share this PG with your friends.", variant: "success" });
+        showToast({ title: t("property.linkCopied"), description: t("property.linkCopiedDesc"), variant: "success" });
       }
     } catch {
       // User cancelled share sheet
@@ -31,11 +33,11 @@ export function PropertyHeader({ property }: { property: Property }) {
     <div className="space-y-4">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground overflow-x-auto no-scrollbar">
         <Link href="/" className="hover:text-foreground whitespace-nowrap">
-          Home
+          {t("bottomNav.home")}
         </Link>
         <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <Link href="/explore" className="hover:text-foreground whitespace-nowrap">
-          Explore
+          {t("nav.explore")}
         </Link>
         <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <Link
@@ -55,10 +57,10 @@ export function PropertyHeader({ property }: { property: Property }) {
             {property.verificationStatus === "verified" ? (
               <Badge variant="success" className="gap-1">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Kovai PG Verified
+                {t("common.kovaiVerified")}
               </Badge>
             ) : (
-              <Badge variant="warning">Pending Verification</Badge>
+              <Badge variant="warning">{t("property.pendingVerification")}</Badge>
             )}
             {property.isNew && <Badge variant="primary">NEW</Badge>}
           </div>
@@ -77,11 +79,11 @@ export function PropertyHeader({ property }: { property: Property }) {
                 <Star className="h-4 w-4 fill-amber-500 text-amber-500" aria-hidden="true" />
                 {property.rating.toFixed(1)}
                 <span className="font-normal text-muted-foreground">
-                  ({property.reviewsCount} {property.reviewsCount === 1 ? "review" : "reviews"})
+                  ({t("common.reviewCount", { count: property.reviewsCount })})
                 </span>
               </span>
             ) : (
-              <span className="text-muted-foreground">No reviews yet</span>
+              <span className="text-muted-foreground">{t("common.noReviewsYet")}</span>
             )}
           </div>
         </div>
@@ -89,7 +91,7 @@ export function PropertyHeader({ property }: { property: Property }) {
         <div className="flex items-center gap-2 shrink-0">
           <Button variant="outline" size="sm" onClick={handleShare} className="h-10 sm:h-9 px-3.5">
             <Share2 className="h-4 w-4" />
-            Share
+            {t("common.share")}
           </Button>
           <Button
             variant="outline"
@@ -102,7 +104,7 @@ export function PropertyHeader({ property }: { property: Property }) {
               className={cn("h-4 w-4", isSaved ? "fill-danger text-danger" : "")}
               aria-hidden="true"
             />
-            {isSaved ? "Saved" : "Save"}
+            {isSaved ? t("common.saved") : t("common.save")}
           </Button>
         </div>
       </div>

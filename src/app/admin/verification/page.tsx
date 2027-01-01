@@ -13,12 +13,14 @@ import { Textarea } from "@/components/ui/input";
 import { PropertyImage } from "@/components/ui/property-image";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { getVerificationMeta } from "@/lib/property-utils";
 
 type QueueTab = "pending" | "changes_requested" | "rejected" | "verified";
 
 export default function AdminVerificationPage() {
   const { properties, owners, verifyProperty } = useMarketplace();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<QueueTab>("pending");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -71,7 +73,7 @@ export default function AdminVerificationPage() {
       <div className="space-y-6">
         <header className="border-b border-border pb-5">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Property Verification
+            {t("admin.verification")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Inspect listing details, address, and photographs. The Verified badge appears publicly only after approval.
@@ -169,7 +171,7 @@ export default function AdminVerificationPage() {
                           )
                         }
                       >
-                        <BadgeCheck className="h-4 w-4" /> Verify
+                        <BadgeCheck className="h-4 w-4" /> {t("admin.verify")}
                       </Button>
                     )}
                     {p.verificationStatus !== "changes_requested" && (
@@ -185,7 +187,7 @@ export default function AdminVerificationPage() {
                           )
                         }
                       >
-                        <AlertTriangle className="h-4 w-4 text-warning" /> Request Changes
+                        <AlertTriangle className="h-4 w-4 text-warning" /> {t("admin.requestChanges")}
                       </Button>
                     )}
                     {p.verificationStatus !== "rejected" && (
@@ -201,7 +203,7 @@ export default function AdminVerificationPage() {
                           )
                         }
                       >
-                        <XCircle className="h-4 w-4" /> Reject
+                        <XCircle className="h-4 w-4" /> {t("admin.reject")}
                       </Button>
                     )}
                   </div>

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { FoodPreference, Owner, PreferenceStrength, Property } from "@/types/domain";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -36,6 +37,7 @@ export function PropertyOwnerCard({
   onCloseEnquiry,
 }: PropertyOwnerCardProps) {
   const { sendEnquiry, trackPropertyEvent, session, currentStudent } = useMarketplace();
+  const { t } = useLanguage();
   const startingRent = getStartingRent(property);
 
   const [selectedRoom, setSelectedRoom] = useState(
@@ -121,10 +123,10 @@ export function PropertyOwnerCard({
       <div className="rounded-xl border border-border bg-card p-5 space-y-5 shadow-[var(--shadow-subtle)]">
         <div className="flex items-baseline justify-between border-b border-border pb-4">
           <div>
-            <p className="text-xs font-medium text-muted-foreground">Starting rent</p>
+            <p className="text-xs font-medium text-muted-foreground">{t("property.startingRent")}</p>
             <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
               {formatINR(startingRent)}
-              <span className="text-sm font-normal text-muted-foreground"> / month</span>
+              <span className="text-sm font-normal text-muted-foreground"> / {t("common.perMonthFull")}</span>
             </p>
           </div>
           <span className="rounded-md bg-muted px-2 py-1 text-[11px] font-semibold text-secondary-text">
@@ -157,7 +159,7 @@ export function PropertyOwnerCard({
                 <p className="text-xs text-muted-foreground">
                   {memberYear ? `Member since ${memberYear} · ` : ""}
                   {owner.propertiesCount ?? 1} {(owner.propertiesCount ?? 1) === 1 ? "property" : "properties"} ·{" "}
-                  <span className="font-medium text-primary group-hover:underline">View profile</span>
+                  <span className="font-medium text-primary group-hover:underline">{t("property.viewProfile")}</span>
                 </p>
               </div>
             </Link>
@@ -167,7 +169,7 @@ export function PropertyOwnerCard({
                 O
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">Property Owner</p>
+                <p className="truncate text-sm font-semibold text-foreground">{t("property.propertyOwner")}</p>
                 <p className="text-xs text-muted-foreground">Coimbatore</p>
               </div>
             </div>
@@ -182,7 +184,7 @@ export function PropertyOwnerCard({
         <div className="space-y-2.5">
           <Button size="lg" className="w-full" onClick={onOpenEnquiry}>
             <Send className="h-4 w-4" aria-hidden="true" />
-            I&apos;m Interested
+            {t("property.imInterested")}
           </Button>
 
           <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
@@ -194,16 +196,16 @@ export function PropertyOwnerCard({
                 className="inline-flex h-11 sm:h-10 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-semibold text-foreground whitespace-nowrap hover:border-primary hover:text-primary transition-colors"
               >
                 <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {session.isAuthenticated ? "WhatsApp Owner" : "Sign in to Chat"}
+                {session.isAuthenticated ? t("property.whatsappOwner") : t("property.signInToChat")}
               </a>
             ) : (
               <Button variant="outline" size="md" className="h-11 sm:h-10 text-xs font-semibold px-2.5" disabled>
-                No WhatsApp
+                {t("property.noWhatsapp")}
               </Button>
             )}
             <Button variant="outline" size="md" className="h-11 sm:h-10 text-xs font-semibold px-2.5" onClick={handleCallOwner}>
               <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Call Owner
+              {t("property.callOwner")}
             </Button>
           </div>
         </div>
@@ -211,7 +213,7 @@ export function PropertyOwnerCard({
         <div className="flex items-start gap-2 text-[11px] text-muted-foreground leading-relaxed">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5 text-success" aria-hidden="true" />
           <span>
-            Phone numbers remain masked publicly ({owner?.maskedPhone ?? "+91 ••••• ••000"}).
+            {t("property.maskedPhoneNote", { phone: owner?.maskedPhone ?? "+91 ••••• ••000" })}
           </span>
         </div>
       </div>
@@ -260,7 +262,7 @@ export function PropertyOwnerCard({
       <Modal
         open={enquiryOpen}
         onClose={handleClose}
-        title={submitted ? "Enquiry sent successfully." : "I'm Interested"}
+        title={submitted ? t("property.enquirySuccess") : t("property.imInterested")}
         description={
           submitted
             ? undefined
@@ -270,17 +272,17 @@ export function PropertyOwnerCard({
         {!session.isAuthenticated ? (
           <div className="space-y-4 py-2 text-center">
             <p className="text-sm text-secondary-text">
-              Please sign in with your student account to send a structured enquiry and track the owner&apos;s response.
+              {t("property.signInToEnquire")}
             </p>
             <div className="flex gap-2.5">
               <Button variant="outline" className="flex-1" onClick={handleClose}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Link
                 href={`/login?next=${encodeURIComponent(`/property/${property.id}`)}`}
                 className={buttonStyles("primary", "md", "flex-1")}
               >
-                Sign in
+                {t("nav.login")}
               </Link>
             </div>
           </div>
@@ -291,7 +293,7 @@ export function PropertyOwnerCard({
             </div>
             <div className="space-y-1">
               <h3 className="text-base font-semibold text-foreground">
-                Enquiry sent successfully.
+                {t("property.enquirySuccess")}
               </h3>
               <p className="max-w-sm text-sm text-muted-foreground">
                 The owner can now contact you regarding the{" "}
@@ -301,10 +303,10 @@ export function PropertyOwnerCard({
             </div>
             <div className="flex w-full gap-2 pt-2">
               <Button variant="outline" className="flex-1" onClick={handleClose}>
-                Done
+                {t("common.close")}
               </Button>
               <Link href="/student/enquiries" className={buttonStyles("primary", "md", "flex-1")}>
-                View My Enquiries
+                {t("property.viewMyEnquiries")}
               </Link>
             </div>
           </div>
@@ -401,10 +403,10 @@ export function PropertyOwnerCard({
 
             <div className="flex gap-2.5 pt-2">
               <Button type="button" variant="outline" className="flex-1" onClick={handleClose}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button type="submit" className="flex-1" loading={submitting} disabled={submitting}>
-                {submitting ? "Sending..." : "Send Enquiry"}
+                {submitting ? t("common.loading") : t("property.sendEnquiry")}
               </Button>
             </div>
           </form>

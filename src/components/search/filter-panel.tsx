@@ -15,6 +15,7 @@ import { DEMO_COLLEGES } from "@/data/locations";
 import { FACILITIES } from "@/data/facilities";
 import { FOOD_FILTER_OPTIONS, SPOKEN_LANGUAGES } from "@/lib/property-features";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -64,6 +65,36 @@ function toggleItem<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
 }
 
+const FOOD_FILTER_KEYS: Record<FoodFilterKey, string> = {
+  food_available: "filters.foodAvailable",
+  vegetarian: "filters.vegetarian",
+  non_vegetarian: "filters.nonVegetarian",
+  self_cooking: "filters.selfCooking",
+  north_indian: "filters.northIndian",
+  south_indian: "filters.southIndian",
+};
+
+const SHARING_KEYS: Record<SharingType, string> = {
+  1: "filters.single",
+  2: "filters.double",
+  3: "filters.triple",
+  4: "filters.fourPlus",
+};
+
+const GENDER_KEYS: Record<string, string> = {
+  "": "common.all",
+  Boys: "common.boys",
+  Girls: "common.girls",
+  Unisex: "common.mixed",
+};
+
+const TYPE_KEYS: Record<AccommodationType, string> = {
+  PG: "common.pg",
+  Hostel: "common.hostel",
+  "Private Room": "common.privateRoom",
+  "Shared Room": "common.sharedRoom",
+};
+
 export function FilterPanel({
   filters,
   onChange,
@@ -71,6 +102,7 @@ export function FilterPanel({
   onUseCurrentLocation,
 }: FilterPanelProps) {
   const { locations } = useMarketplace();
+  const { t } = useLanguage();
   const activeLocations = locations.filter((l) => l.active);
 
   return (
@@ -78,23 +110,23 @@ export function FilterPanel({
       {/* Location */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Location</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t("filters.location")}</h3>
           {onUseCurrentLocation && (
             <button
               type="button"
               onClick={onUseCurrentLocation}
               className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
             >
-              <MapPin className="h-3 w-3" /> Use current
+              <MapPin className="h-3 w-3" /> {t("filters.useCurrent")}
             </button>
           )}
         </div>
         <Select
-          label="Area / Locality"
+          label={t("filters.areaLabel")}
           value={filters.area}
           onChange={(e) => onChange({ ...filters, area: e.target.value, collegeId: "" })}
         >
-          <option value="">All Coimbatore areas</option>
+          <option value="">{t("filters.allAreas")}</option>
           {activeLocations.map((loc) => (
             <option key={loc.id} value={loc.name}>
               {loc.name}
@@ -102,11 +134,11 @@ export function FilterPanel({
           ))}
         </Select>
         <Select
-          label="Near College"
+          label={t("filters.nearCollege")}
           value={filters.collegeId}
           onChange={(e) => onChange({ ...filters, collegeId: e.target.value, area: "" })}
         >
-          <option value="">Any college</option>
+          <option value="">{t("filters.anyCollege")}</option>
           {DEMO_COLLEGES.map((col) => (
             <option key={col.id} value={col.id}>
               {col.shortName} — {col.area}
@@ -119,9 +151,9 @@ export function FilterPanel({
       <section className="space-y-2 border-t border-border pt-5">
         <div className="space-y-0.5">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-            Languages Spoken
+            {t("filters.languagesSpoken")}
           </h3>
-          <p className="text-[11px] text-muted-foreground">Owner, warden, or staff</p>
+          <p className="text-[11px] text-muted-foreground">{t("filters.languagesHelper")}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {SPOKEN_LANGUAGES.map((lang) => {
@@ -154,7 +186,7 @@ export function FilterPanel({
       {/* Food */}
       <section className="space-y-2.5 border-t border-border pt-5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-          Food
+          {t("filters.food")}
         </h3>
         <div className="grid grid-cols-2 gap-2">
           {FOOD_FILTER_OPTIONS.map((opt) => {
@@ -175,7 +207,7 @@ export function FilterPanel({
                   }
                   className="h-4 w-4 shrink-0 rounded accent-primary"
                 />
-                <span className="truncate">{opt.label}</span>
+                <span className="truncate">{t(FOOD_FILTER_KEYS[opt.value])}</span>
               </label>
             );
           })}
@@ -184,7 +216,7 @@ export function FilterPanel({
 
       {/* Distance */}
       <section className="space-y-2.5 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Distance</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t("filters.distance")}</h3>
         <div className="grid grid-cols-2 gap-2">
           {DISTANCE_OPTIONS.map((km) => {
             const active = filters.maxDistanceKm === km;
@@ -200,7 +232,7 @@ export function FilterPanel({
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
                 )}
               >
-                Within {km} km
+                {t("filters.withinKm", { km })}
               </button>
             );
           })}
@@ -209,7 +241,7 @@ export function FilterPanel({
 
       {/* Rent */}
       <section className="space-y-3 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Monthly Rent</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t("filters.monthlyRent")}</h3>
         <div className="flex flex-wrap gap-1.5">
           {RENT_PRESETS.map((preset) => {
             const active = filters.minRent === preset.min && filters.maxRent === preset.max;
@@ -241,7 +273,7 @@ export function FilterPanel({
             type="number"
             min={0}
             step={500}
-            label="Min (₹)"
+            label={t("filters.minRent")}
             placeholder="e.g. 4000"
             value={filters.minRent ?? ""}
             onChange={(e) =>
@@ -252,7 +284,7 @@ export function FilterPanel({
             type="number"
             min={0}
             step={500}
-            label="Max (₹)"
+            label={t("filters.maxRent")}
             placeholder="e.g. 9000"
             value={filters.maxRent ?? ""}
             onChange={(e) =>
@@ -264,7 +296,7 @@ export function FilterPanel({
 
       {/* Accommodation */}
       <section className="space-y-2.5 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Accommodation</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t("filters.accommodation")}</h3>
         <div className="flex flex-wrap gap-1.5">
           {ACCOMMODATION_TYPES.map((type) => {
             const active = filters.types.includes(type);
@@ -280,7 +312,7 @@ export function FilterPanel({
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
                 )}
               >
-                {type}
+                {t(TYPE_KEYS[type])}
               </button>
             );
           })}
@@ -289,7 +321,7 @@ export function FilterPanel({
 
       {/* Sharing */}
       <section className="space-y-2.5 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Sharing</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t("filters.sharing")}</h3>
         <div className="grid grid-cols-2 gap-2">
           {SHARING_OPTIONS.map((opt) => {
             const active = filters.sharing.includes(opt.value);
@@ -305,7 +337,7 @@ export function FilterPanel({
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
                 )}
               >
-                {opt.label}
+                {t(SHARING_KEYS[opt.value])}
               </button>
             );
           })}
@@ -314,7 +346,7 @@ export function FilterPanel({
 
       {/* Accommodation for */}
       <section className="space-y-2.5 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Accommodation for</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t("filters.accommodationFor")}</h3>
         <div className="grid grid-cols-2 gap-2">
           {GENDER_OPTIONS.map((opt) => {
             const active = filters.gender === opt.value;
@@ -330,7 +362,7 @@ export function FilterPanel({
                     : "border-border bg-background text-secondary-text hover:border-border-strong"
                 )}
               >
-                {opt.label}
+                {t(GENDER_KEYS[opt.value] ?? "common.all")}
               </button>
             );
           })}
@@ -339,7 +371,7 @@ export function FilterPanel({
 
       {/* Facilities */}
       <section className="space-y-2.5 border-t border-border pt-5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">Facilities</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t("filters.facilities")}</h3>
         <div className="grid grid-cols-2 gap-2">
           {FILTER_FACILITIES.map((key) => {
             const meta = FACILITIES.find((f) => f.key === key);
@@ -367,7 +399,7 @@ export function FilterPanel({
       {/* Availability & Verification */}
       <section className="space-y-3 border-t border-border pt-5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-          Availability & Trust
+          {t("filters.availabilityAndTrust")}
         </h3>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -385,7 +417,7 @@ export function FilterPanel({
                 : "border-border bg-background text-secondary-text hover:border-border-strong"
             )}
           >
-            Available
+            {t("common.available")}
           </button>
           <button
             type="button"
@@ -402,12 +434,12 @@ export function FilterPanel({
                 : "border-border bg-background text-secondary-text hover:border-border-strong"
             )}
           >
-            Limited availability
+            {t("common.limitedAvailability")}
           </button>
         </div>
 
         <label className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2.5 text-sm cursor-pointer">
-          <span className="font-medium text-foreground text-xs">Verified properties only</span>
+          <span className="font-medium text-foreground text-xs">{t("filters.verifiedPropertiesOnly")}</span>
           <input
             type="checkbox"
             checked={filters.verifiedOnly}
@@ -418,7 +450,7 @@ export function FilterPanel({
       </section>
 
       <Button variant="outline" size="md" className="w-full" onClick={onReset}>
-        Reset all filters
+        {t("explore.resetAllFilters")}
       </Button>
     </div>
   );

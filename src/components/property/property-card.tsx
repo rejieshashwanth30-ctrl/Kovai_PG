@@ -26,6 +26,7 @@ import {
 } from "@/lib/property-features";
 import { FACILITY_MAP } from "@/data/facilities";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { Badge } from "@/components/ui/badge";
 import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import { PropertyImage } from "@/components/ui/property-image";
@@ -52,6 +53,7 @@ export function PropertyCard({
   compact = false,
 }: PropertyCardProps) {
   const { savedIds, toggleSaved, session } = useMarketplace();
+  const { t } = useLanguage();
   const isSaved = savedIds.includes(property.id);
   const isOwnListing = Boolean(
     session.isAuthenticated &&
@@ -100,8 +102,8 @@ export function PropertyCard({
 
   const availabilityText =
     property.availability.status === "full"
-      ? "Currently full"
-      : `${property.availability.availableBeds} ${property.availability.availableBeds === 1 ? "bed" : "beds"} available`;
+      ? t("common.currentlyFull")
+      : t("common.bedAvailable", { count: property.availability.availableBeds });
 
   return (
     <article
@@ -130,7 +132,7 @@ export function PropertyCard({
           {property.verificationStatus === "verified" && (
             <Badge variant="solid-dark" className="gap-1">
               <BadgeCheck className="h-3 w-3 text-emerald-300" aria-hidden="true" />
-              Kovai PG Verified
+              {t("common.kovaiVerified")}
             </Badge>
           )}
           {property.isNew && <Badge variant="primary" className="bg-background/95 border-transparent">NEW</Badge>}
@@ -151,7 +153,7 @@ export function PropertyCard({
             className={cn("h-3.5 w-3.5 transition-colors", isSaved ? "fill-danger text-danger" : "text-slate-700")}
             aria-hidden="true"
           />
-          <span className="hidden sm:inline">{isSaved ? "Saved" : "Save"}</span>
+          <span className="hidden sm:inline">{isSaved ? t("common.saved") : t("common.save")}</span>
         </button>
 
         {/* Carousel controls */}
@@ -218,7 +220,7 @@ export function PropertyCard({
               </span>
             ) : (
               <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">
-                No reviews yet
+                {t("common.noReviewsYet")}
               </span>
             )}
           </div>
@@ -229,7 +231,7 @@ export function PropertyCard({
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary-text">
             <span className="inline-flex items-center gap-1 font-medium text-foreground">
               <Navigation className="h-3 w-3 text-primary shrink-0" aria-hidden="true" />
-              {formatDistance(distValue)} from {distRef}
+              {t("card.fromRef", { distance: formatDistance(distValue), ref: distRef })}
             </span>
           </div>
         )}
@@ -242,10 +244,10 @@ export function PropertyCard({
                 <span className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
                   {formatINR(startingRent)}
                 </span>
-                <span className="text-xs font-medium text-muted-foreground"> / mo</span>
+                <span className="text-xs font-medium text-muted-foreground"> {t("common.perMonth")}</span>
               </>
             ) : (
-              <span className="text-sm font-medium text-muted-foreground">Rent not specified</span>
+              <span className="text-sm font-medium text-muted-foreground">{t("card.rentNotSpecified")}</span>
             )}
           </div>
           {primarySharing && (
@@ -280,14 +282,14 @@ export function PropertyCard({
                   <span className="inline-flex min-w-0 items-center gap-1">
                     <Clock className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="truncate">
-                      {curfewSummary === "No curfew" ? "No curfew" : `${curfewSummary} curfew`}
+                      {curfewSummary === "No curfew" ? t("property.noCurfew") : t("card.curfewSuffix", { time: curfewSummary })}
                     </span>
                   </span>
                 )}
                 {walkSummary && (
                   <span className="inline-flex min-w-0 items-center gap-1">
                     <Bus className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="truncate">{walkSummary} to bus stop</span>
+                    <span className="truncate">{t("card.toBusStop", { walk: walkSummary })}</span>
                   </span>
                 )}
               </div>
@@ -307,14 +309,18 @@ export function PropertyCard({
           <p className="mt-2 flex min-w-0 items-center gap-1 text-[11px] font-medium text-warning">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="truncate">
-              Availability may have changed · Updated {formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt)}
+              {t("card.availabilityMayChange", {
+                time: formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt),
+              })}
             </span>
           </p>
         ) : (
           <p className="mt-2 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="truncate">
-              Updated {formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt)}
+              {t("common.updatedAgo", {
+                time: formatRelativeTime(property.updatedAt ?? property.availability.lastUpdatedAt),
+              })}
             </span>
           </p>
         )}
@@ -351,14 +357,14 @@ export function PropertyCard({
                   href={`/owner/properties/${property.id}/edit`}
                   className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-primary-border bg-primary-subtle px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
                 >
-                  Edit
+                  {t("common.edit")}
                 </Link>
               )}
               <Link
                 href={`/property/${property.id}`}
                 className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-border-strong bg-background px-3.5 text-xs font-semibold text-foreground hover:border-primary hover:bg-primary-subtle/50 hover:text-primary transition-colors"
               >
-                View Details
+                {t("common.viewDetails")}
               </Link>
             </div>
           </div>

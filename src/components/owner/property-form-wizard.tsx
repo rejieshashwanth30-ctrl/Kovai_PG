@@ -57,6 +57,7 @@ import {
   SPOKEN_LANGUAGE_LABELS,
 } from "@/lib/property-features";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import {
   MIN_PROPERTY_DESCRIPTION_LENGTH,
   MIN_PROPERTY_NAME_LENGTH,
@@ -71,15 +72,15 @@ import { AccommodationBadge, toGenderCategoryCode } from "@/components/property/
 import { PropertyImage } from "@/components/ui/property-image";
 import { cn, formatINR } from "@/lib/utils";
 
-const STEPS = [
-  "Property Basics",
-  "Location & Commute",
-  "Rooms & Pricing",
-  "Languages & Food",
-  "House Rules & Facilities",
-  "Photos",
-  "Review & Publish",
-];
+const STEP_KEYS = [
+  "wizard.stepBasics",
+  "wizard.stepLocation",
+  "wizard.stepRooms",
+  "wizard.stepLanguagesFood",
+  "wizard.stepHouseRules",
+  "wizard.stepPhotos",
+  "wizard.stepReview",
+] as const;
 
 const PRESET_CURFEW_VALUES = new Set<string>(CURFEW_PRESETS.map((c) => c.value));
 
@@ -88,6 +89,7 @@ const MAX_UPLOAD_IMAGES = 12;
 export function PropertyFormWizard({ existingProperty }: { existingProperty?: Property }) {
   const router = useRouter();
   const { locations, addProperty, updateProperty } = useMarketplace();
+  const { t } = useLanguage();
 
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
@@ -535,7 +537,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       return;
     }
     setError("");
-    setStep((s) => Math.min(STEPS.length - 1, s + 1));
+    setStep((s) => Math.min(STEP_KEYS.length - 1, s + 1));
   }
 
   async function handlePublish() {
@@ -719,11 +721,11 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     <div className="space-y-6 max-w-3xl">
       {/* Progress bar */}
       <ol className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2">
-        {STEPS.map((label, idx) => {
+        {STEP_KEYS.map((labelKey, idx) => {
           const done = idx < step;
           const active = idx === step;
           return (
-            <li key={label} className="flex items-center gap-2 shrink-0">
+            <li key={labelKey} className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => idx <= step && setStep(idx)}
@@ -739,7 +741,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
                 <span className="flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-semibold">
                   {done ? <Check className="h-3.5 w-3.5" /> : idx + 1}
                 </span>
-                <span>{label}</span>
+                <span>{t(labelKey)}</span>
               </button>
             </li>
           );
@@ -748,7 +750,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
 
       <div className="rounded-xl border border-border bg-card p-6 space-y-5">
         <div className="border-b border-border pb-3">
-          <h2 className="text-lg font-semibold text-foreground">{STEPS[step]}</h2>
+          <h2 className="text-lg font-semibold text-foreground">{t(STEP_KEYS[step])}</h2>
         </div>
 
         {error && (
@@ -1598,15 +1600,15 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
             onClick={() => setStep((s) => Math.max(0, s - 1))}
             disabled={step === 0}
           >
-            <ChevronLeft className="h-4 w-4" /> Back
+            <ChevronLeft className="h-4 w-4" /> {t("common.back")}
           </Button>
-          {step < STEPS.length - 1 ? (
+          {step < STEP_KEYS.length - 1 ? (
             <Button onClick={nextStep}>
-              Continue <ChevronRight className="h-4 w-4" />
+              {t("common.continue")} <ChevronRight className="h-4 w-4" />
             </Button>
           ) : (
             <Button onClick={() => void handlePublish()} loading={saving} disabled={saving}>
-              {saving ? "Saving..." : existingProperty ? "Save Changes" : "Submit for Verification"}
+              {saving ? t("common.saving") : existingProperty ? t("owner.saveChanges") : t("owner.submitForVerification")}
             </Button>
           )}
         </div>

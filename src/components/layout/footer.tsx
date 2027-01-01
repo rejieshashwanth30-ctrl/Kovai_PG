@@ -1,7 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { KovaiPGLogo } from "@/components/ui/kovai-pg-logo";
+import { useLanguage } from "@/context/language-context";
 
 export function Footer() {
+  const { t } = useLanguage();
+
   return (
     <footer className="border-t border-border bg-surface text-secondary-text">
       <div className="mx-auto max-w-7xl lg:max-w-[1140px] px-4 py-12 sm:px-6 lg:px-8">
@@ -10,56 +15,56 @@ export function Footer() {
           <div className="space-y-4">
             <KovaiPGLogo href="/" size="footer" showTagline />
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Coimbatore&apos;s student accommodation discovery platform.
+              {t("footer.tagline")}
             </p>
           </div>
 
           {/* Explore */}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-              Explore
+              {t("footer.exploreTitle")}
             </h3>
             <ul className="mt-3.5 space-y-2.5 text-sm">
-              <li><Link href="/explore" className="hover:text-primary transition-colors">Explore PGs</Link></li>
-              <li><Link href="/explore#locations" className="hover:text-primary transition-colors">Popular Locations</Link></li>
-              <li><Link href="/explore?college=col-psg-tech" className="hover:text-primary transition-colors">Near Colleges</Link></li>
+              <li><Link href="/explore" className="hover:text-primary transition-colors">{t("footer.explorePgs")}</Link></li>
+              <li><Link href="/explore#locations" className="hover:text-primary transition-colors">{t("footer.popularLocations")}</Link></li>
+              <li><Link href="/explore?college=col-psg-tech" className="hover:text-primary transition-colors">{t("footer.nearColleges")}</Link></li>
             </ul>
           </div>
 
           {/* For Students */}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-              For Students
+              {t("footer.forStudentsTitle")}
             </h3>
             <ul className="mt-3.5 space-y-2.5 text-sm">
-              <li><Link href="/how-it-works" className="hover:text-primary transition-colors">How It Works</Link></li>
-              <li><Link href="/student/saved" className="hover:text-primary transition-colors">Saved PGs</Link></li>
-              <li><Link href="/help" className="hover:text-primary transition-colors">Help</Link></li>
+              <li><Link href="/how-it-works" className="hover:text-primary transition-colors">{t("footer.howItWorks")}</Link></li>
+              <li><Link href="/student/saved" className="hover:text-primary transition-colors">{t("footer.savedPgs")}</Link></li>
+              <li><Link href="/help" className="hover:text-primary transition-colors">{t("footer.help")}</Link></li>
             </ul>
           </div>
 
           {/* For Owners */}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-              For Owners
+              {t("footer.forOwnersTitle")}
             </h3>
             <ul className="mt-3.5 space-y-2.5 text-sm">
-              <li><Link href="/owner/login" className="hover:text-primary transition-colors">List Your PG</Link></li>
-              <li><Link href="/owner/login" className="hover:text-primary transition-colors">Owner Login</Link></li>
-              <li><Link href="/help#owners" className="hover:text-primary transition-colors">Owner Help</Link></li>
+              <li><Link href="/owner/login" className="hover:text-primary transition-colors">{t("footer.listYourPg")}</Link></li>
+              <li><Link href="/owner/login" className="hover:text-primary transition-colors">{t("footer.ownerLogin")}</Link></li>
+              <li><Link href="/help#owners" className="hover:text-primary transition-colors">{t("footer.ownerHelp")}</Link></li>
             </ul>
           </div>
 
           {/* Company */}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-              Company
+              {t("footer.companyTitle")}
             </h3>
             <ul className="mt-3.5 space-y-2.5 text-sm">
-              <li><Link href="/about" className="hover:text-primary transition-colors">About Us</Link></li>
-              <li><Link href="/contact" className="hover:text-primary transition-colors">Contact</Link></li>
-              <li><Link href="/privacy" className="hover:text-primary transition-colors">Privacy</Link></li>
-              <li><Link href="/terms" className="hover:text-primary transition-colors">Terms</Link></li>
+              <li><Link href="/about" className="hover:text-primary transition-colors">{t("footer.aboutUs")}</Link></li>
+              <li><Link href="/contact" className="hover:text-primary transition-colors">{t("footer.contact")}</Link></li>
+              <li><Link href="/privacy" className="hover:text-primary transition-colors">{t("footer.privacy")}</Link></li>
+              <li><Link href="/terms" className="hover:text-primary transition-colors">{t("footer.terms")}</Link></li>
             </ul>
           </div>
         </div>
@@ -69,9 +74,9 @@ export function Footer() {
             <p className="text-[11px] font-semibold tracking-wider text-secondary-text">
               BUILD &amp; DEVELOP BY REJIESH ASHWANTH V
             </p>
-            <p>© 2026 Kovai PG. All rights reserved.</p>
+            <p>{t("footer.allRightsReserved")}</p>
           </div>
-          <p>Find. Compare. Stay. · Coimbatore</p>
+          <p>{t("footer.cityTagline")}</p>
         </div>
       </div>
     </footer>

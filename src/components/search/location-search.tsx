@@ -15,6 +15,7 @@ import {
 import { buildSearchSuggestions, type SearchSuggestion } from "@/lib/search";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { cn } from "@/lib/utils";
 
 const RECENT_SEARCHES_KEY = "kovai_pg_recent_searches_v1";
@@ -65,24 +66,24 @@ function renderCompletionText(text: string, rawQuery: string) {
   );
 }
 
-function categoryLabelForKind(kind: SearchSuggestion["kind"]): string {
+function categoryLabelKeyForKind(kind: SearchSuggestion["kind"]): string {
   switch (kind) {
     case "college":
-      return "College";
+      return "search.kindCollege";
     case "near_college":
-      return "Nearby";
+      return "search.kindNearby";
     case "property":
-      return "Listing";
+      return "search.kindListing";
     default:
-      return "Area";
+      return "search.kindArea";
   }
 }
 
 export function LocationSearch({
   initialQuery = "",
-  placeholder = "Search PGs, areas or colleges",
+  placeholder,
   label,
-  submitLabel = "Search",
+  submitLabel,
   size = "lg",
   onSelectSuggestion,
   onSubmitQuery,
@@ -96,6 +97,9 @@ export function LocationSearch({
   const listboxId = `${baseId}-listbox`;
 
   const { locations, properties } = useMarketplace();
+  const { t } = useLanguage();
+  const resolvedPlaceholder = placeholder ?? t("search.placeholder");
+  const resolvedSubmitLabel = submitLabel ?? t("search.submitLabel");
   const [query, setQuery] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -343,8 +347,8 @@ export function LocationSearch({
               }}
               onFocus={() => setOpen(true)}
               onKeyDown={handleKeyDown}
-              placeholder={placeholder}
-              aria-label={label ? undefined : placeholder}
+              placeholder={resolvedPlaceholder}
+              aria-label={label ? undefined : resolvedPlaceholder}
               autoComplete="off"
               role="combobox"
               aria-expanded={showDropdown}
@@ -367,7 +371,7 @@ export function LocationSearch({
                 if (onSubmitQuery) onSubmitQuery("");
                 inputRef.current?.focus();
               }}
-              aria-label="Clear search"
+              aria-label={t("search.clearSearch")}
               className={cn(
                 "inline-flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer",
                 isLarge ? "h-8 w-8" : "h-7 w-7"
@@ -387,8 +391,8 @@ export function LocationSearch({
             <button
               type="button"
               onClick={onUseMyLocation}
-              aria-label="Use my current location"
-              title="Near me"
+              aria-label={t("common.nearMe")}
+              title={t("common.nearMe")}
               className={cn(
                 "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer",
                 "text-secondary-text transition-colors duration-150 hover:bg-surface hover:text-primary",
@@ -397,14 +401,14 @@ export function LocationSearch({
               )}
             >
               <LocateFixed className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <span className="hidden sm:inline">Near me</span>
+              <span className="hidden sm:inline">{t("common.nearMe")}</span>
             </button>
           </>
         )}
 
         <button
           type="submit"
-          aria-label={submitLabel}
+          aria-label={resolvedSubmitLabel}
           className={cn(
             "inline-flex shrink-0 items-center justify-center gap-2 font-semibold text-white bg-primary cursor-pointer",
             "transition-all duration-150 hover:bg-primary-hover active:scale-[0.98]",
@@ -418,7 +422,7 @@ export function LocationSearch({
           )}
         >
           {isLarge && <Search className="h-4 w-4 sm:h-[17px] sm:w-[17px]" aria-hidden="true" />}
-          <span className={isLarge ? "hidden sm:inline" : undefined}>{submitLabel}</span>
+          <span className={isLarge ? "hidden sm:inline" : undefined}>{resolvedSubmitLabel}</span>
         </button>
       </form>
 
@@ -432,7 +436,7 @@ export function LocationSearch({
           {visibleRecents.length > 0 && (
             <div className="border-b border-border">
               <div className="px-4 pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Recent searches
+                {t("search.recentSearches")}
               </div>
               <ul className="pb-1.5">
                 {visibleRecents.map((term, idx) => {
@@ -484,7 +488,7 @@ export function LocationSearch({
             <div>
               {!query.trim() && (
                 <div className="px-4 pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Popular colleges &amp; localities
+                  {t("search.popularTitle")}
                 </div>
               )}
               <ul className="max-h-72 overflow-y-auto py-1.5">
@@ -527,7 +531,7 @@ export function LocationSearch({
                           </span>
                         </span>
                         <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-secondary-text">
-                          {categoryLabelForKind(item.kind)}
+                          {t(categoryLabelKeyForKind(item.kind))}
                         </span>
                       </button>
                     </li>

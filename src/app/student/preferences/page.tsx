@@ -5,6 +5,7 @@ import { StudentShell } from "@/components/student/student-shell";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { FACILITIES } from "@/data/facilities";
 import { SPOKEN_LANGUAGES } from "@/lib/property-features";
@@ -20,6 +21,7 @@ import type {
 
 export default function StudentPreferencesPage() {
   const { currentStudent, locations, updateStudentProfile } = useMarketplace();
+  const { t } = useLanguage();
   const [collegeId, setCollegeId] = useState(currentStudent.collegeId ?? "");
   const [preferredArea, setPreferredArea] = useState(currentStudent.preferredArea ?? "");
   const [gender, setGender] = useState<GenderPreference | "">(currentStudent.gender ?? "");
@@ -103,24 +105,24 @@ export default function StudentPreferencesPage() {
     <StudentShell>
       <div className="max-w-2xl space-y-6">
         <header className="border-b border-border pb-5">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your Preferences</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("student.preferencesTitle")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Saved in your Kovai PG profile to rank matching PGs deterministically across budget, room availability, distance, food, Wi-Fi, and AC.
+            {t("student.preferencesDesc")}
           </p>
         </header>
 
         <form onSubmit={handleSave} className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-[var(--shadow-subtle)] space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="My College" value={collegeId} onChange={(e) => setCollegeId(e.target.value)}>
-              <option value="">Select college</option>
+            <Select label={t("student.myCollege")} value={collegeId} onChange={(e) => setCollegeId(e.target.value)}>
+              <option value="">{t("filters.anyCollege")}</option>
               {DEMO_COLLEGES.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.shortName} — {c.area}
                 </option>
               ))}
             </Select>
-            <Select label="Preferred Area" value={preferredArea} onChange={(e) => setPreferredArea(e.target.value)}>
-              <option value="">Any Coimbatore area</option>
+            <Select label={t("student.preferredArea")} value={preferredArea} onChange={(e) => setPreferredArea(e.target.value)}>
+              <option value="">{t("filters.allAreas")}</option>
               {locations.filter((l) => l.active).map((l) => (
                 <option key={l.id} value={l.name}>
                   {l.name}
@@ -217,9 +219,9 @@ export default function StudentPreferencesPage() {
           </div>
 
           <div className="space-y-2.5">
-            <p className="text-sm font-medium text-foreground">Languages I prefer</p>
+            <p className="text-sm font-medium text-foreground">{t("student.languagesIPrefer")}</p>
             <p className="text-xs text-muted-foreground">
-              Helps highlight stays where the owner or warden speaks your preferred language.
+              {t("student.languagesIPreferDesc")}
             </p>
             <div className="flex flex-wrap gap-2">
               {SPOKEN_LANGUAGES.map((lang) => {
@@ -245,7 +247,7 @@ export default function StudentPreferencesPage() {
           </div>
 
           <div className="space-y-2.5">
-            <p className="text-sm font-medium text-foreground">Additional must-have facilities</p>
+            <p className="text-sm font-medium text-foreground">{t("student.mustHaveFacilities")}</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {FACILITIES.map((f) => (
                 <label
@@ -265,7 +267,7 @@ export default function StudentPreferencesPage() {
           </div>
 
           <Button type="submit" size="md" loading={saving} disabled={saving}>
-            {saving ? "Saving..." : "Save preferences"}
+            {saving ? t("common.saving") : t("student.savePreferences")}
           </Button>
         </form>
       </div>
