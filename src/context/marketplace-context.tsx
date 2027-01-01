@@ -98,7 +98,7 @@ interface MarketplaceContextValue {
   logout: () => Promise<void>;
 
   // Analytics tracking
-  trackPropertyEvent: (propertyId: string, type: Exclude<AnalyticsEventType, "ENQUIRY_SENT" | "PROPERTY_SAVE" | "PROPERTY_UNSAVE">) => void;
+  trackPropertyEvent: (propertyId: string, type: Exclude<AnalyticsEventType, "ENQUIRY_SENT" | "PROPERTY_SAVE" | "PROPERTY_UNSAVE" | "QR_PREVIEW" | "QR_DOWNLOAD">) => void;
 
   // Student interactions (strictly backed by Neon PostgreSQL)
   toggleSaved: (propertyId: string) => Promise<ApiResult>;
@@ -648,7 +648,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const trackPropertyEvent = useCallback(
     (
       propertyId: string,
-      type: Exclude<AnalyticsEventType, "ENQUIRY_SENT" | "PROPERTY_SAVE" | "PROPERTY_UNSAVE">
+      type: Exclude<AnalyticsEventType, "ENQUIRY_SENT" | "PROPERTY_SAVE" | "PROPERTY_UNSAVE" | "QR_PREVIEW" | "QR_DOWNLOAD">
     ) => {
       fetch("/api/events", {
         method: "POST",
@@ -1087,6 +1087,20 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
             nearestBusStop: updates.nearestBusStop,
             approxWalkTime: updates.approxWalkTime,
             twoWheelerParking: updates.twoWheelerParking,
+            shortStayAvailable: updates.shortStayAvailable,
+            shortStayDailyAvailable: updates.shortStayDailyAvailable,
+            shortStayWeeklyAvailable: updates.shortStayWeeklyAvailable,
+            shortStayDailyPrice: updates.shortStayDailyPrice,
+            shortStayWeeklyPrice: updates.shortStayWeeklyPrice,
+            shortStayMinimumNights: updates.shortStayMinimumNights,
+            shortStayNotes: updates.shortStayNotes,
+            entranceCctv: updates.entranceCctv,
+            securityGuard: updates.securityGuard,
+            streetLighting: updates.streetLighting,
+            secureEntrance: updates.secureEntrance,
+            drinkingWaterSource: updates.drinkingWaterSource,
+            waterloggingStatus: updates.waterloggingStatus,
+            waterloggingNotes: updates.waterloggingNotes,
             foodCharge: updates.foodCharge,
             foodIncluded: updates.foodIncluded,
             electricityCharge: updates.electricityCharge,

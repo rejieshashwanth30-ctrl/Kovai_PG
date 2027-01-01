@@ -84,6 +84,11 @@ enum AnalyticsEventType {
   DIRECTIONS_CLICK
   IMAGE_VIEW
   MAP_VIEW
+  SHORT_STAY_VIEW
+  SAFETY_SECTION_VIEW
+  QR_PREVIEW
+  QR_DOWNLOAD
+  QR_SCAN
 }
 
 enum NotificationKind {
@@ -211,6 +216,20 @@ model Property {
   nearestBusStop        String?                   @map("nearest_bus_stop")
   approxWalkTime        String?                   @map("approx_walk_time")
   twoWheelerParking     String?                   @map("two_wheeler_parking")
+  shortStayAvailable    Boolean                   @default(false) @map("short_stay_available")
+  shortStayDailyAvailable Boolean                 @default(false) @map("short_stay_daily_available")
+  shortStayWeeklyAvailable Boolean                @default(false) @map("short_stay_weekly_available")
+  shortStayDailyPrice   Int?                      @map("short_stay_daily_price")
+  shortStayWeeklyPrice  Int?                      @map("short_stay_weekly_price")
+  shortStayMinimumNights Int?                     @map("short_stay_minimum_nights")
+  shortStayNotes        String?                   @map("short_stay_notes")
+  entranceCctv          String                    @default("NOT_PROVIDED") @map("entrance_cctv")
+  securityGuard         String                    @default("NOT_PROVIDED") @map("security_guard")
+  streetLighting        String                    @default("NOT_PROVIDED") @map("street_lighting")
+  secureEntrance        String                    @default("NOT_PROVIDED") @map("secure_entrance")
+  drinkingWaterSource   String                    @default("NOT_PROVIDED") @map("drinking_water_source")
+  waterloggingStatus    String                    @default("NOT_PROVIDED") @map("waterlogging_status")
+  waterloggingNotes     String?                   @map("waterlogging_notes")
   foodCharge            Int?                      @map("food_charge")
   foodIncluded          Boolean                   @default(false) @map("food_included")
   electricityCharge     Int?                      @map("electricity_charge")

@@ -3,12 +3,17 @@ import { getAllowedStorageOrigin } from "@/lib/site-url";
 import {
   APPROX_WALK_TIME_CODES,
   DIETARY_OPTION_CODES,
+  DRINKING_WATER_CODES,
   FOOD_TYPE_CODES,
   LAUNDRY_OPTION_CODES,
   POWER_BACKUP_CODES,
   SPOKEN_LANGUAGE_CODES,
+  STREET_LIGHTING_CODES,
   TWO_WHEELER_PARKING_CODES,
   VISITOR_POLICY_CODES,
+  WATERLOGGING_CODES,
+  YES_NO_NOT_PROVIDED_CODES,
+  containsExaggeratedSafetyClaim,
   isValidClockTime,
   isValidCurfewValue,
   normalizeClockTime,
@@ -138,6 +143,86 @@ export const laundryOptionEnum = z.enum(LAUNDRY_OPTION_CODES);
 export const powerBackupEnum = z.enum(POWER_BACKUP_CODES);
 export const approxWalkTimeEnum = z.enum(APPROX_WALK_TIME_CODES);
 export const twoWheelerParkingEnum = z.enum(TWO_WHEELER_PARKING_CODES);
+export const yesNoNotProvidedEnum = z.enum(YES_NO_NOT_PROVIDED_CODES);
+export const streetLightingEnum = z.enum(STREET_LIGHTING_CODES);
+export const drinkingWaterEnum = z.enum(DRINKING_WATER_CODES);
+export const waterloggingEnum = z.enum(WATERLOGGING_CODES);
+
+function addShortStayAndSafetyIssues(
+  val: {
+    shortStayAvailable?: boolean;
+    shortStayDailyAvailable?: boolean;
+    shortStayWeeklyAvailable?: boolean;
+    shortStayDailyPrice?: number | null;
+    shortStayWeeklyPrice?: number | null;
+    waterloggingNotes?: string | null;
+    shortStayNotes?: string | null;
+  },
+  ctx: z.RefinementCtx
+) {
+  if (val.shortStayAvailable === false) {
+    if (val.shortStayDailyAvailable === true || val.shortStayWeeklyAvailable === true) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["shortStayAvailable"],
+        message: "Enable short-stay availability before selecting daily or weekly options.",
+      });
+    }
+    if (typeof val.shortStayDailyPrice === "number" && val.shortStayDailyPrice > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["shortStayDailyPrice"],
+        message: "Daily price cannot be set when short-stay is unavailable.",
+      });
+    }
+    if (typeof val.shortStayWeeklyPrice === "number" && val.shortStayWeeklyPrice > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["shortStayWeeklyPrice"],
+        message: "Weekly price cannot be set when short-stay is unavailable.",
+      });
+    }
+  }
+
+  if (val.shortStayAvailable === true) {
+    if (!val.shortStayDailyAvailable && !val.shortStayWeeklyAvailable) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["shortStayAvailable"],
+        message: "Select at least Daily stay or Weekly stay when short-stay is enabled.",
+      });
+    }
+    if (val.shortStayDailyAvailable && (val.shortStayDailyPrice === null || val.shortStayDailyPrice === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["shortStayDailyPrice"],
+        message: "Enter a valid daily short-stay price.",
+      });
+    }
+    if (val.shortStayWeeklyAvailable && (val.shortStayWeeklyPrice === null || val.shortStayWeeklyPrice === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["shortStayWeeklyPrice"],
+        message: "Enter a valid weekly short-stay price.",
+      });
+    }
+  }
+
+  if (val.waterloggingNotes && containsExaggeratedSafetyClaim(val.waterloggingNotes)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["waterloggingNotes"],
+      message: "Please use factual descriptions rather than absolute claims like 'never floods' or '100% safe'.",
+    });
+  }
+  if (val.shortStayNotes && containsExaggeratedSafetyClaim(val.shortStayNotes)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["shortStayNotes"],
+      message: "Please avoid absolute safety claims in short-stay notes.",
+    });
+  }
+}
 
 const curfewTimeSchema = z
   .string()
@@ -272,6 +357,38 @@ export const propertyCreateSchema = z.object({
   nearestBusStop: z.string().trim().max(120, "Nearest bus stop cannot exceed 120 characters.").nullable().optional(),
   approxWalkTime: approxWalkTimeEnum.nullable().optional(),
   twoWheelerParking: twoWheelerParkingEnum.nullable().optional(),
+  shortStayAvailable: z.boolean().optional(),
+  shortStayDailyAvailable: z.boolean().optional(),
+  shortStayWeeklyAvailable: z.boolean().optional(),
+  shortStayDailyPrice: z
+    .number()
+    .int("Daily price must be a whole number.")
+    .min(100, "Daily price must be at least ₹100.")
+    .max(50000, "Daily price cannot exceed ₹50,000.")
+    .nullable()
+    .optional(),
+  shortStayWeeklyPrice: z
+    .number()
+    .int("Weekly price must be a whole number.")
+    .min(500, "Weekly price must be at least ₹500.")
+    .max(200000, "Weekly price cannot exceed ₹2,00,000.")
+    .nullable()
+    .optional(),
+  shortStayMinimumNights: z
+    .number()
+    .int("Minimum nights must be a whole number.")
+    .min(1, "Minimum stay must be at least 1 night.")
+    .max(30, "Minimum stay cannot exceed 30 nights.")
+    .nullable()
+    .optional(),
+  shortStayNotes: z.string().trim().max(300, "Short-stay notes cannot exceed 300 characters.").nullable().optional(),
+  entranceCctv: yesNoNotProvidedEnum.optional(),
+  securityGuard: yesNoNotProvidedEnum.optional(),
+  streetLighting: streetLightingEnum.optional(),
+  secureEntrance: yesNoNotProvidedEnum.optional(),
+  drinkingWaterSource: drinkingWaterEnum.optional(),
+  waterloggingStatus: waterloggingEnum.optional(),
+  waterloggingNotes: z.string().trim().max(300, "Waterlogging note cannot exceed 300 characters.").nullable().optional(),
   foodCharge: z.number().int().min(0).max(50000).nullable().optional(),
   foodIncluded: z.boolean().optional(),
   electricityCharge: z.number().int().min(0).max(50000).nullable().optional(),
@@ -324,6 +441,7 @@ export const propertyCreateSchema = z.object({
     });
   }
   addDiscoveryConsistencyIssues(v, ctx);
+  addShortStayAndSafetyIssues(v, ctx);
 });
 
 export type CreatePropertyInput = z.input<typeof propertyCreateSchema>;
@@ -391,6 +509,38 @@ export const propertyPatchSchema = z.object({
   nearestBusStop: z.string().trim().max(120, "Nearest bus stop cannot exceed 120 characters.").nullable().optional(),
   approxWalkTime: approxWalkTimeEnum.nullable().optional(),
   twoWheelerParking: twoWheelerParkingEnum.nullable().optional(),
+  shortStayAvailable: z.boolean().optional(),
+  shortStayDailyAvailable: z.boolean().optional(),
+  shortStayWeeklyAvailable: z.boolean().optional(),
+  shortStayDailyPrice: z
+    .number()
+    .int("Daily price must be a whole number.")
+    .min(100, "Daily price must be at least ₹100.")
+    .max(50000, "Daily price cannot exceed ₹50,000.")
+    .nullable()
+    .optional(),
+  shortStayWeeklyPrice: z
+    .number()
+    .int("Weekly price must be a whole number.")
+    .min(500, "Weekly price must be at least ₹500.")
+    .max(200000, "Weekly price cannot exceed ₹2,00,000.")
+    .nullable()
+    .optional(),
+  shortStayMinimumNights: z
+    .number()
+    .int("Minimum nights must be a whole number.")
+    .min(1, "Minimum stay must be at least 1 night.")
+    .max(30, "Minimum stay cannot exceed 30 nights.")
+    .nullable()
+    .optional(),
+  shortStayNotes: z.string().trim().max(300, "Short-stay notes cannot exceed 300 characters.").nullable().optional(),
+  entranceCctv: yesNoNotProvidedEnum.optional(),
+  securityGuard: yesNoNotProvidedEnum.optional(),
+  streetLighting: streetLightingEnum.optional(),
+  secureEntrance: yesNoNotProvidedEnum.optional(),
+  drinkingWaterSource: drinkingWaterEnum.optional(),
+  waterloggingStatus: waterloggingEnum.optional(),
+  waterloggingNotes: z.string().trim().max(300, "Waterlogging note cannot exceed 300 characters.").nullable().optional(),
   foodCharge: z.number().int().min(0).max(50000).nullable().optional(),
   foodIncluded: z.boolean().optional(),
   electricityCharge: z.number().int().min(0).max(50000).nullable().optional(),
@@ -425,6 +575,7 @@ export const propertyPatchSchema = z.object({
   facilities: z.array(facilityEnum).max(10).optional(),
 }).superRefine((v, ctx) => {
   addDiscoveryConsistencyIssues(v, ctx);
+  addShortStayAndSafetyIssues(v, ctx);
 });
 
 export const propertyVerifySchema = z.object({
@@ -493,6 +644,10 @@ export const reportCreateSchema = z.object({
     "Misleading information",
     "Misleading photos",
     "Incorrect information",
+    "Safety information appears incorrect",
+    "Water information appears incorrect",
+    "CCTV/security claim appears incorrect",
+    "Waterlogging information appears incorrect",
     "Inappropriate content",
     "Owner issue",
     "Other",
@@ -537,8 +692,18 @@ export const reviewReplySchema = z.object({
 
 export const eventSchema = z.object({
   propertyId: z.string().min(1).max(80),
-  // ENQUIRY_SENT, PROPERTY_SAVE, PROPERTY_UNSAVE are strictly recorded server-side inside transactions
-  type: z.enum(["PROPERTY_VIEW", "PHONE_CLICK", "WHATSAPP_CLICK", "DIRECTIONS_CLICK", "IMAGE_VIEW", "MAP_VIEW"]),
+  // ENQUIRY_SENT, PROPERTY_SAVE, PROPERTY_UNSAVE, QR_PREVIEW, QR_DOWNLOAD are strictly server-recorded
+  type: z.enum([
+    "PROPERTY_VIEW",
+    "PHONE_CLICK",
+    "WHATSAPP_CLICK",
+    "DIRECTIONS_CLICK",
+    "IMAGE_VIEW",
+    "MAP_VIEW",
+    "SHORT_STAY_VIEW",
+    "SAFETY_SECTION_VIEW",
+    "QR_SCAN",
+  ]),
 });
 
 export const savedSchema = z.object({

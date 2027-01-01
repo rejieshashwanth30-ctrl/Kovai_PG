@@ -1,14 +1,18 @@
 import type {
   ApproxWalkTime,
   DietaryOption,
+  DrinkingWaterSource,
   FoodFilterKey,
   FoodType,
   LaundryOption,
   PowerBackupOption,
   Property,
   SpokenLanguage,
+  StreetLightingStatus,
   TwoWheelerParking,
   VisitorPolicy,
+  WaterloggingStatus,
+  YesNoNotProvided,
 } from "@/types/domain";
 
 export const SPOKEN_LANGUAGE_CODES = [
@@ -532,4 +536,156 @@ export function getCommuteRows(
   if (parking) rows.push({ key: "parking", label: "Two-wheeler parking", value: parking });
 
   return rows;
+}
+
+export const YES_NO_NOT_PROVIDED_CODES = [
+  "YES",
+  "NO",
+  "NOT_PROVIDED",
+] as const satisfies readonly YesNoNotProvided[];
+
+export const STREET_LIGHTING_CODES = [
+  "GOOD",
+  "LIMITED",
+  "NOT_PROVIDED",
+] as const satisfies readonly StreetLightingStatus[];
+
+export const DRINKING_WATER_CODES = [
+  "RO",
+  "CORPORATION_WATER",
+  "BOREWELL",
+  "RO_AND_CORPORATION",
+  "OTHER",
+  "NOT_PROVIDED",
+] as const satisfies readonly DrinkingWaterSource[];
+
+export const WATERLOGGING_CODES = [
+  "NO_KNOWN_ISSUE",
+  "OCCASIONAL",
+  "REPORTED",
+  "NOT_PROVIDED",
+] as const satisfies readonly WaterloggingStatus[];
+
+const UNVERIFIED_CLAIM_RE =
+  /\b(100%\s*safe|guaranteed\s*safe|never\s*floods|flood[-\s]*proof|government\s*verified)\b/i;
+
+export function containsExaggeratedSafetyClaim(raw: string): boolean {
+  return UNVERIFIED_CLAIM_RE.test(raw);
+}
+
+export function hasShortStayInfo(property: {
+  shortStayAvailable?: boolean | null;
+  shortStayDailyAvailable?: boolean | null;
+  shortStayWeeklyAvailable?: boolean | null;
+  shortStayDailyPrice?: number | null;
+  shortStayWeeklyPrice?: number | null;
+}): boolean {
+  if (property.shortStayAvailable !== true) return false;
+  const hasDaily =
+    Boolean(property.shortStayDailyAvailable) &&
+    typeof property.shortStayDailyPrice === "number" &&
+    property.shortStayDailyPrice >= 100;
+  const hasWeekly =
+    Boolean(property.shortStayWeeklyAvailable) &&
+    typeof property.shortStayWeeklyPrice === "number" &&
+    property.shortStayWeeklyPrice >= 500;
+  return hasDaily || hasWeekly;
+}
+
+export function hasSafetyInfo(property: {
+  entranceCctv?: string | null;
+  securityGuard?: string | null;
+  streetLighting?: string | null;
+  secureEntrance?: string | null;
+  drinkingWaterSource?: string | null;
+  waterloggingStatus?: string | null;
+}): boolean {
+  return [
+    property.entranceCctv,
+    property.securityGuard,
+    property.streetLighting,
+    property.secureEntrance,
+    property.drinkingWaterSource,
+    property.waterloggingStatus,
+  ].some((v) => Boolean(v && v !== "NOT_PROVIDED"));
+}
+
+export function hasHouseRulesInfo(property: {
+  curfewTime?: string | null;
+  visitorPolicy?: string | null;
+  laundryOptions?: readonly string[] | null;
+  powerBackup?: string | null;
+  houseRules?: readonly string[] | null;
+}): boolean {
+  return Boolean(
+    property.curfewTime ||
+      property.visitorPolicy ||
+      (property.laundryOptions && property.laundryOptions.length > 0) ||
+      property.powerBackup ||
+      (property.houseRules && property.houseRules.length > 0)
+  );
+}
+
+export function hasCommuteInfo(property: {
+  nearestMainRoad?: string | null;
+  nearestBusStop?: string | null;
+  approxWalkTime?: string | null;
+  twoWheelerParking?: string | null;
+}): boolean {
+  return Boolean(
+    property.nearestMainRoad?.trim() ||
+      property.nearestBusStop?.trim() ||
+      property.approxWalkTime ||
+      property.twoWheelerParking
+  );
+}
+
+export function hasMoveInCostInfo(property: {
+  foodCharge?: number | null;
+  foodIncluded?: boolean | null;
+  electricityCharge?: number | null;
+  electricityIncluded?: boolean | null;
+  maintenanceCharge?: number | null;
+  maintenanceIncluded?: boolean | null;
+  otherMonthlyCharge?: number | null;
+}): boolean {
+  return Boolean(
+    property.foodIncluded ||
+      property.electricityIncluded ||
+      property.maintenanceIncluded ||
+      typeof property.foodCharge === "number" ||
+      typeof property.electricityCharge === "number" ||
+      typeof property.maintenanceCharge === "number" ||
+      typeof property.otherMonthlyCharge === "number"
+  );
+}
+
+export type PropertyFeatureBadgeKind =
+  | "short_stay"
+  | "safety"
+  | "move_in_cost"
+  | "house_rules"
+  | "getting_around"
+  | "languages"
+  | "qr_ready";
+
+/**
+ * Returns strictly truthful feature badges derived from actual populated property data.
+ * Never returns badges for missing/unavailable features.
+ */
+export function getAvailableFeatureBadges(property: Property): PropertyFeatureBadgeKind[] {
+  const badges: PropertyFeatureBadgeKind[] = [];
+  if (hasShortStayInfo(property)) badges.push("short_stay");
+  if (hasSafetyInfo(property)) badges.push("safety");
+  if (getValidLanguages(property.languagesSpoken).length > 0) badges.push("languages");
+  if (hasMoveInCostInfo(property)) badges.push("move_in_cost");
+  if (hasHouseRulesInfo(property)) badges.push("house_rules");
+  if (hasCommuteInfo(property)) badges.push("getting_around");
+  if (
+    property.verificationStatus === "verified" &&
+    (property.listingStatus === "active" || property.listingStatus === "full")
+  ) {
+    badges.push("qr_ready");
+  }
+  return badges;
 }

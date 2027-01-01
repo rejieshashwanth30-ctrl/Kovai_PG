@@ -1,19 +1,25 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Plus, Building2, Eye, Pause, Play, CheckCircle2, BadgeCheck, Edit, BarChart3 } from "lucide-react";
+import { Plus, Building2, Eye, Pause, Play, CheckCircle2, BadgeCheck, Edit, BarChart3, QrCode } from "lucide-react";
 import { OwnerShell } from "@/components/owner/owner-shell";
+import { QrStandeeModal } from "@/components/owner/qr-standee-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { getPrimaryImage, getStartingRent, getVerificationMeta } from "@/lib/property-utils";
+import { isPropertyQrEligible } from "@/lib/qr-standee";
 import { formatINR, formatRelativeTime } from "@/lib/utils";
 import { computeListingHealth } from "@/lib/listing-health";
 
 export default function OwnerPropertiesPage() {
   const { properties, currentOwner, setListingStatus, updateAvailability } = useMarketplace();
+  const { t } = useLanguage();
+  const [qrPropertyId, setQrPropertyId] = useState<string | null>(null);
   const ownerId = currentOwner.id;
   const myProperties = properties.filter((p) => p.ownerId === ownerId);
 
@@ -99,6 +105,15 @@ export default function OwnerPropertiesPage() {
                       <Link href={`/owner/properties/${p.id}/edit`} className={buttonStyles("outline", "sm")}>
                         <Edit className="h-3.5 w-3.5" /> Edit
                       </Link>
+                      {isPropertyQrEligible(p) && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setQrPropertyId(p.id)}
+                        >
+                          <QrCode className="h-3.5 w-3.5" /> {t("qr.createAction")}
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"
@@ -131,6 +146,11 @@ export default function OwnerPropertiesPage() {
           </div>
         )}
       </div>
+      <QrStandeeModal
+        open={Boolean(qrPropertyId)}
+        propertyId={qrPropertyId}
+        onClose={() => setQrPropertyId(null)}
+      />
     </OwnerShell>
   );
 }

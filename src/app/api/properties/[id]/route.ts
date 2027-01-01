@@ -198,6 +198,45 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       );
     }
 
+    // Validate merged short-stay consistency on partial PATCHes
+    const effectiveShortStay =
+      body.shortStayAvailable !== undefined ? body.shortStayAvailable : existing.shortStayAvailable;
+    const effectiveDailyAvail =
+      effectiveShortStay
+        ? (body.shortStayDailyAvailable !== undefined
+            ? body.shortStayDailyAvailable
+            : existing.shortStayDailyAvailable)
+        : false;
+    const effectiveWeeklyAvail =
+      effectiveShortStay
+        ? (body.shortStayWeeklyAvailable !== undefined
+            ? body.shortStayWeeklyAvailable
+            : existing.shortStayWeeklyAvailable)
+        : false;
+    const effectiveDailyPrice =
+      body.shortStayDailyPrice !== undefined
+        ? body.shortStayDailyPrice
+        : existing.shortStayDailyPrice;
+    const effectiveWeeklyPrice =
+      body.shortStayWeeklyPrice !== undefined
+        ? body.shortStayWeeklyPrice
+        : existing.shortStayWeeklyPrice;
+
+    if (effectiveShortStay) {
+      if (!effectiveDailyAvail && !effectiveWeeklyAvail) {
+        return privateJson(
+          { error: "Select at least Daily stay or Weekly stay when short-stay is enabled." },
+          { status: 400 }
+        );
+      }
+      if (effectiveDailyAvail && (effectiveDailyPrice === null || effectiveDailyPrice === undefined)) {
+        return privateJson({ error: "Enter a valid daily short-stay price." }, { status: 400 });
+      }
+      if (effectiveWeeklyAvail && (effectiveWeeklyPrice === null || effectiveWeeklyPrice === undefined)) {
+        return privateJson({ error: "Enter a valid weekly short-stay price." }, { status: 400 });
+      }
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const data: Record<string, unknown> = {};
       let availabilityChanged = false;
@@ -346,6 +385,48 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       }
       if (body.approxWalkTime !== undefined) data.approxWalkTime = body.approxWalkTime;
       if (body.twoWheelerParking !== undefined) data.twoWheelerParking = body.twoWheelerParking;
+      if (body.shortStayAvailable !== undefined) {
+        data.shortStayAvailable = body.shortStayAvailable;
+        if (!body.shortStayAvailable) {
+          data.shortStayDailyAvailable = false;
+          data.shortStayWeeklyAvailable = false;
+          data.shortStayDailyPrice = null;
+          data.shortStayWeeklyPrice = null;
+          data.shortStayMinimumNights = null;
+          data.shortStayNotes = null;
+        }
+      }
+      if (effectiveShortStay) {
+        if (body.shortStayDailyAvailable !== undefined) {
+          data.shortStayDailyAvailable = body.shortStayDailyAvailable;
+          if (!body.shortStayDailyAvailable) data.shortStayDailyPrice = null;
+        }
+        if (body.shortStayWeeklyAvailable !== undefined) {
+          data.shortStayWeeklyAvailable = body.shortStayWeeklyAvailable;
+          if (!body.shortStayWeeklyAvailable) data.shortStayWeeklyPrice = null;
+        }
+        if (body.shortStayDailyPrice !== undefined && effectiveDailyAvail) {
+          data.shortStayDailyPrice = body.shortStayDailyPrice;
+        }
+        if (body.shortStayWeeklyPrice !== undefined && effectiveWeeklyAvail) {
+          data.shortStayWeeklyPrice = body.shortStayWeeklyPrice;
+        }
+        if (body.shortStayMinimumNights !== undefined) {
+          data.shortStayMinimumNights = body.shortStayMinimumNights;
+        }
+        if (body.shortStayNotes !== undefined) {
+          data.shortStayNotes = body.shortStayNotes?.trim() || null;
+        }
+      }
+      if (body.entranceCctv !== undefined) data.entranceCctv = body.entranceCctv;
+      if (body.securityGuard !== undefined) data.securityGuard = body.securityGuard;
+      if (body.streetLighting !== undefined) data.streetLighting = body.streetLighting;
+      if (body.secureEntrance !== undefined) data.secureEntrance = body.secureEntrance;
+      if (body.drinkingWaterSource !== undefined) data.drinkingWaterSource = body.drinkingWaterSource;
+      if (body.waterloggingStatus !== undefined) data.waterloggingStatus = body.waterloggingStatus;
+      if (body.waterloggingNotes !== undefined) {
+        data.waterloggingNotes = body.waterloggingNotes?.trim() || null;
+      }
       if (body.foodCharge !== undefined && body.foodAvailable !== false) data.foodCharge = body.foodCharge;
       if (body.foodIncluded !== undefined && body.foodAvailable !== false) data.foodIncluded = body.foodIncluded;
       if (body.electricityCharge !== undefined) data.electricityCharge = body.electricityCharge;
@@ -404,6 +485,20 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
         body.nearestBusStop !== undefined ||
         body.approxWalkTime !== undefined ||
         body.twoWheelerParking !== undefined ||
+        body.shortStayAvailable !== undefined ||
+        body.shortStayDailyAvailable !== undefined ||
+        body.shortStayWeeklyAvailable !== undefined ||
+        body.shortStayDailyPrice !== undefined ||
+        body.shortStayWeeklyPrice !== undefined ||
+        body.shortStayMinimumNights !== undefined ||
+        body.shortStayNotes !== undefined ||
+        body.entranceCctv !== undefined ||
+        body.securityGuard !== undefined ||
+        body.streetLighting !== undefined ||
+        body.secureEntrance !== undefined ||
+        body.drinkingWaterSource !== undefined ||
+        body.waterloggingStatus !== undefined ||
+        body.waterloggingNotes !== undefined ||
         body.foodCharge !== undefined ||
         body.foodIncluded !== undefined ||
         body.electricityCharge !== undefined ||

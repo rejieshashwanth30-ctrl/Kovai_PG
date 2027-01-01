@@ -1,4 +1,5 @@
 import type { Property } from "@/types/domain";
+import { hasSafetyInfo, hasShortStayInfo } from "./property-features";
 import { isAvailabilityStale } from "./utils";
 
 export interface ListingHealthReport {
@@ -52,6 +53,14 @@ export function computeListingHealth(property: Property): ListingHealthReport {
     earned += 15;
   } else {
     missing.push({ id: "location", text: "Verify street address and map coordinates", section: "location" });
+  }
+
+  // Transparent nudges for newly introduced optional parent-decision sections
+  if (!hasSafetyInfo(property)) {
+    missing.push({ id: "safety", text: "Safety & local reality information", section: "safety" });
+  }
+  if (!hasShortStayInfo(property)) {
+    missing.push({ id: "short_stay", text: "Short-stay availability (if offered)", section: "short_stay" });
   }
 
   const score = Math.min(100, Math.round(earned));

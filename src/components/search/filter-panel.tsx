@@ -438,6 +438,16 @@ export function FilterPanel({
           </button>
         </div>
 
+        <label className="flex items-center justify-between rounded-lg border border-amber-200/90 bg-amber-50/45 px-3 py-2.5 text-sm cursor-pointer">
+          <span className="font-medium text-foreground text-xs">{t("shortStay.filterLabel")}</span>
+          <input
+            type="checkbox"
+            checked={filters.shortStayOnly}
+            onChange={(e) => onChange({ ...filters, shortStayOnly: e.target.checked })}
+            className="h-4 w-4 rounded accent-primary"
+          />
+        </label>
+
         <label className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2.5 text-sm cursor-pointer">
           <span className="font-medium text-foreground text-xs">{t("filters.verifiedPropertiesOnly")}</span>
           <input

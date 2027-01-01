@@ -457,6 +457,20 @@ export function ExploreClient() {
 
               <button
                 type="button"
+                aria-pressed={filters.shortStayOnly}
+                onClick={() => applyFilters({ ...filters, shortStayOnly: !filters.shortStayOnly })}
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer",
+                  filters.shortStayOnly
+                    ? "border-amber-300 bg-amber-50 text-amber-800"
+                    : "border-border-strong bg-background text-foreground hover:bg-surface"
+                )}
+              >
+                {t("shortStay.badge")}
+              </button>
+
+              <button
+                type="button"
                 aria-pressed={filters.foodFilters.includes("food_available")}
                 onClick={() =>
                   applyFilters({

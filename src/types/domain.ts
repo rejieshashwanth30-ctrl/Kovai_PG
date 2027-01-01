@@ -33,7 +33,12 @@ export type AnalyticsEventType =
   | "WHATSAPP_CLICK"
   | "DIRECTIONS_CLICK"
   | "IMAGE_VIEW"
-  | "MAP_VIEW";
+  | "MAP_VIEW"
+  | "SHORT_STAY_VIEW"
+  | "SAFETY_SECTION_VIEW"
+  | "QR_PREVIEW"
+  | "QR_DOWNLOAD"
+  | "QR_SCAN";
 
 export type PreferenceStrength = "required" | "preferred" | "not_required";
 export type FoodPreference = "required" | "not_required" | "flexible";
@@ -78,6 +83,21 @@ export type ApproxWalkTime =
   | "20_PLUS";
 
 export type TwoWheelerParking = "COVERED" | "OPEN" | "LIMITED" | "NONE";
+
+export type YesNoNotProvided = "YES" | "NO" | "NOT_PROVIDED";
+export type StreetLightingStatus = "GOOD" | "LIMITED" | "NOT_PROVIDED";
+export type DrinkingWaterSource =
+  | "RO"
+  | "CORPORATION_WATER"
+  | "BOREWELL"
+  | "RO_AND_CORPORATION"
+  | "OTHER"
+  | "NOT_PROVIDED";
+export type WaterloggingStatus =
+  | "NO_KNOWN_ISSUE"
+  | "OCCASIONAL"
+  | "REPORTED"
+  | "NOT_PROVIDED";
 
 export interface PropertyAnalyticsEvent {
   id: string;
@@ -235,6 +255,20 @@ export interface Property {
   nearestBusStop?: string | null;
   approxWalkTime?: ApproxWalkTime | null;
   twoWheelerParking?: TwoWheelerParking | null;
+  shortStayAvailable?: boolean;
+  shortStayDailyAvailable?: boolean;
+  shortStayWeeklyAvailable?: boolean;
+  shortStayDailyPrice?: number | null;
+  shortStayWeeklyPrice?: number | null;
+  shortStayMinimumNights?: number | null;
+  shortStayNotes?: string | null;
+  entranceCctv?: YesNoNotProvided;
+  securityGuard?: YesNoNotProvided;
+  streetLighting?: StreetLightingStatus;
+  secureEntrance?: YesNoNotProvided;
+  drinkingWaterSource?: DrinkingWaterSource;
+  waterloggingStatus?: WaterloggingStatus;
+  waterloggingNotes?: string | null;
   foodCharge?: number | null;
   foodIncluded?: boolean;
   electricityCharge?: number | null;
@@ -372,6 +406,7 @@ export interface SearchFilters {
   languages: SpokenLanguage[];
   foodFilters: FoodFilterKey[];
   availabilityFilter: "" | "available" | "limited";
+  shortStayOnly: boolean;
   verifiedOnly: boolean;
   sortBy: "recommended" | "distance" | "rent_asc" | "rent_desc" | "updated" | "rating";
 }

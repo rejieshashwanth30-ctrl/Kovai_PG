@@ -7,7 +7,15 @@ import { handleApiError } from "@/lib/api-error";
 // Short-term per-IP+property+type deduplication so rapid refreshes/clicks don't inflate analytics
 const recentEvents = new Map<string, number>();
 const DEDUPE_MS = 10 * 60_000;
-const DEDUPED_TYPES = new Set(["PROPERTY_VIEW", "WHATSAPP_CLICK", "PHONE_CLICK", "DIRECTIONS_CLICK"]);
+const DEDUPED_TYPES = new Set([
+  "PROPERTY_VIEW",
+  "WHATSAPP_CLICK",
+  "PHONE_CLICK",
+  "DIRECTIONS_CLICK",
+  "QR_SCAN",
+  "SHORT_STAY_VIEW",
+  "SAFETY_SECTION_VIEW",
+]);
 
 function shouldCountEvent(request: Request, propertyId: string, type: string): boolean {
   if (!DEDUPED_TYPES.has(type)) return true;

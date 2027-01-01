@@ -5,6 +5,7 @@ import type {
   SearchFilters,
 } from "@/types/domain";
 import { getStartingRent } from "@/lib/property-utils";
+import { hasShortStayInfo } from "@/lib/property-features";
 import { haversineKm } from "./distance";
 
 export const DEFAULT_FILTERS: SearchFilters = {
@@ -21,6 +22,7 @@ export const DEFAULT_FILTERS: SearchFilters = {
   languages: [],
   foodFilters: [],
   availabilityFilter: "",
+  shortStayOnly: false,
   verifiedOnly: false,
   sortBy: "recommended",
 };
@@ -295,6 +297,10 @@ export function filterAndSortProperties(
       return false;
     }
 
+    if (filters.shortStayOnly && !hasShortStayInfo(property)) {
+      return false;
+    }
+
     if (filters.verifiedOnly && property.verificationStatus !== "verified") {
       return false;
     }
@@ -349,6 +355,7 @@ export function countActiveFilters(filters: SearchFilters): number {
   if (filters.languages.length > 0) count += filters.languages.length;
   if (filters.foodFilters.length > 0) count += filters.foodFilters.length;
   if (filters.availabilityFilter) count++;
+  if (filters.shortStayOnly) count++;
   if (filters.verifiedOnly) count++;
   return count;
 }

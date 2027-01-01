@@ -23,7 +23,10 @@ import {
   formatCardFoodLabel,
   formatCardLanguagesLabel,
   formatCurfewLabel,
+  hasSafetyInfo,
+  hasShortStayInfo,
 } from "@/lib/property-features";
+import { PropertyFeatureBadge } from "@/components/property/property-feature-badge";
 import { FACILITY_MAP } from "@/data/facilities";
 import { useMarketplace } from "@/context/marketplace-context";
 import { useLanguage } from "@/context/language-context";
@@ -81,6 +84,9 @@ export function PropertyCard({
   const curfewSummary = formatCurfewLabel(property.curfewTime);
   const walkSummary = formatApproxWalkPhrase(property.approxWalkTime);
   const hasLifestyleRow = Boolean(languageSummary || foodSummary || curfewSummary || walkSummary);
+  const showShortStayBadge = hasShortStayInfo(property);
+  const showSafetyBadge = hasSafetyInfo(property);
+  const hasCardFeatureBadges = showShortStayBadge || showSafetyBadge;
 
   function prevImg(e: React.MouseEvent) {
     e.preventDefault();
@@ -196,8 +202,14 @@ export function PropertyCard({
 
       {/* Card body — compact mobile rhythm */}
       <div className="flex flex-1 flex-col p-4">
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <AccommodationBadge gender={property.gender} type={property.type} />
+          {hasCardFeatureBadges && showShortStayBadge && (
+            <PropertyFeatureBadge kind="short_stay" />
+          )}
+          {hasCardFeatureBadges && showSafetyBadge && (
+            <PropertyFeatureBadge kind="safety" />
+          )}
         </div>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

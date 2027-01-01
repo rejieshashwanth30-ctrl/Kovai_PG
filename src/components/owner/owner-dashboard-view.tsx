@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   Building2,
@@ -12,12 +13,17 @@ import {
   BadgeCheck,
   Clock,
   BarChart3,
+  QrCode,
+  ShieldCheck,
+  CalendarClock,
 } from "lucide-react";
 import { OwnerShell } from "@/components/owner/owner-shell";
+import { QrStandeeModal } from "@/components/owner/qr-standee-modal";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Badge } from "@/components/ui/badge";
-import { buttonStyles } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
 import { formatRelativeTime, isAvailabilityStale } from "@/lib/utils";
 import { formatBadgeCount } from "@/lib/notifications";
 import {
@@ -26,9 +32,13 @@ import {
   getGreetingByTime,
 } from "@/lib/listing-health";
 import { getVerificationMeta } from "@/lib/property-utils";
+import { hasSafetyInfo, hasShortStayInfo } from "@/lib/property-features";
+import { isPropertyQrEligible } from "@/lib/qr-standee";
 
 export function OwnerDashboardView() {
   const { properties, currentOwner, enquiries, unreadEnquiryCount } = useMarketplace();
+  const { t } = useLanguage();
+  const [qrPropertyId, setQrPropertyId] = useState<string | null>(null);
   const owner = currentOwner;
   const myProperties = properties.filter((p) => p.ownerId === owner.id);
   const myEnquiries = enquiries.filter((e) => e.ownerId === owner.id);
@@ -179,6 +189,21 @@ export function OwnerDashboardView() {
                     <Link href={`/owner/properties/${p.id}/edit`} className={buttonStyles("secondary", "sm")}>
                       Improve Listing
                     </Link>
+                    {!hasShortStayInfo(p) && (
+                      <Link href={`/owner/properties/${p.id}/edit`} className={buttonStyles("outline", "sm")}>
+                        <CalendarClock className="h-3.5 w-3.5" /> {t("shortStay.addAction")}
+                      </Link>
+                    )}
+                    {!hasSafetyInfo(p) && (
+                      <Link href={`/owner/properties/${p.id}/edit`} className={buttonStyles("outline", "sm")}>
+                        <ShieldCheck className="h-3.5 w-3.5" /> {t("safety.addAction")}
+                      </Link>
+                    )}
+                    {isPropertyQrEligible(p) && (
+                      <Button variant="outline" size="sm" onClick={() => setQrPropertyId(p.id)}>
+                        <QrCode className="h-3.5 w-3.5" /> {t("qr.createAction")}
+                      </Button>
+                    )}
                   </div>
                 </article>
               );
@@ -225,6 +250,11 @@ export function OwnerDashboardView() {
           )}
         </section>
       </div>
+      <QrStandeeModal
+        open={Boolean(qrPropertyId)}
+        propertyId={qrPropertyId}
+        onClose={() => setQrPropertyId(null)}
+      />
     </OwnerShell>
   );
 }

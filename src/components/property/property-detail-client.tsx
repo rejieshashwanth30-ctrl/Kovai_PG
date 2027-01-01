@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   GraduationCap,
   Check,
@@ -28,12 +29,18 @@ import {
   PropertyHouseRulesSection,
   PropertyLanguagesSection,
 } from "./property-discovery-sections";
+import { WhatThisPgOffers } from "./property-feature-badge";
+import {
+  PropertySafetySection,
+  PropertyShortStaySection,
+} from "./property-trust-sections";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Select, Textarea } from "@/components/ui/input";
 import { formatINR, formatShortDate } from "@/lib/utils";
 import { formatDistance } from "@/lib/distance";
+import { hasSafetyInfo, hasShortStayInfo } from "@/lib/property-features";
 import { calculateMonthlyCost, getStartingRent } from "@/lib/property-utils";
 import { getGenderDisplayLabel } from "@/components/property/accommodation-badge";
 import { formatRelativeTime, isAvailabilityStale } from "@/lib/utils";
@@ -46,11 +53,13 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
     enquiries,
     session,
     markViewed,
+    trackPropertyEvent,
     submitReport,
     submitReview,
     replyToReview,
   } = useMarketplace();
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
 
   const property = properties.find((p) => p.id === propertyId);
   const owner = property ? owners.find((o) => o.id === property.ownerId) : undefined;
@@ -79,6 +88,44 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
       markViewed(property.id);
     }
   }, [property, markViewed]);
+
+  // Privacy-safe QR attribution: record one deduplicated QR_SCAN per session when opened via ?src=qr
+  useEffect(() => {
+    if (!property || searchParams.get("src") !== "qr") return;
+    if (property.verificationStatus !== "verified") return;
+    try {
+      const key = `kovai_qr_scan_${property.id}`;
+      if (!window.sessionStorage.getItem(key)) {
+        window.sessionStorage.setItem(key, "1");
+        trackPropertyEvent(property.id, "QR_SCAN");
+      }
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+  }, [property, searchParams, trackPropertyEvent]);
+
+  // Privacy-safe deduplicated feature section engagement metrics
+  useEffect(() => {
+    if (!property || property.verificationStatus !== "verified") return;
+    try {
+      if (hasShortStayInfo(property)) {
+        const key = `kovai_shortstay_view_${property.id}`;
+        if (!window.sessionStorage.getItem(key)) {
+          window.sessionStorage.setItem(key, "1");
+          trackPropertyEvent(property.id, "SHORT_STAY_VIEW");
+        }
+      }
+      if (hasSafetyInfo(property)) {
+        const key = `kovai_safety_view_${property.id}`;
+        if (!window.sessionStorage.getItem(key)) {
+          window.sessionStorage.setItem(key, "1");
+          trackPropertyEvent(property.id, "SAFETY_SECTION_VIEW");
+        }
+      }
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+  }, [property, trackPropertyEvent]);
 
   if (!property) {
     return (
@@ -198,6 +245,12 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               </p>
             </div>
           </div>
+
+          {/* Truthful feature discovery summary — shows ONLY features with real data */}
+          <WhatThisPgOffers property={property} />
+
+          {/* Prominent Short-Stay / Parent Visit card (only when owner offers short stay) */}
+          <PropertyShortStaySection property={property} />
 
           {/* Primary daily-life differentiators: Languages Spoken (top) + Food & Cooking */}
           <div className="grid gap-4 md:grid-cols-2">
@@ -419,6 +472,9 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
 
           {/* Commute Reality — separate from Leaflet map & Google Maps directions */}
           <PropertyGettingAroundSection property={property} />
+
+          {/* Safety & Local Reality — factual owner-provided safety/water/monsoon info */}
+          <PropertySafetySection property={property} />
 
           {/* Reviews — Honest, never fake */}
           <section aria-labelledby="reviews-heading" className="space-y-4">
@@ -663,6 +719,11 @@ export function PropertyDetailClient({ propertyId }: { propertyId: string }) {
               <option>Wrong location</option>
               <option>Wrong accommodation type</option>
               <option>Wrong Boys/Girls category</option>
+              <option>Wrong accommodation category</option>
+              <option>Safety information appears incorrect</option>
+              <option>Water information appears incorrect</option>
+              <option>CCTV/security claim appears incorrect</option>
+              <option>Waterlogging information appears incorrect</option>
               <option>Property already occupied</option>
               <option>Fake listing</option>
               <option>Suspicious owner</option>

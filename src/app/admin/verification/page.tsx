@@ -7,6 +7,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { AccommodationBadge } from "@/components/property/accommodation-badge";
 import { AdminDiscoverySummary } from "@/components/property/property-discovery-sections";
+import { AdminTrustSummary } from "@/components/property/property-trust-sections";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/input";
@@ -148,6 +149,9 @@ export default function AdminVerificationPage() {
 
                   {/* Languages, Food, House Rules & Commute summary for review */}
                   <AdminDiscoverySummary property={p} />
+
+                  {/* Short-Stay, Safety/Water/Monsoon & QR eligibility summary for review */}
+                  <AdminTrustSummary property={p} />
 
                   <Textarea
                     label="Reviewer note (visible to owner on changes requested / rejection)"

@@ -122,6 +122,28 @@ export async function POST(request: Request) {
           nearestBusStop: body.nearestBusStop?.trim() || null,
           approxWalkTime: body.approxWalkTime ?? null,
           twoWheelerParking: body.twoWheelerParking ?? null,
+          shortStayAvailable: Boolean(body.shortStayAvailable),
+          shortStayDailyAvailable: body.shortStayAvailable ? Boolean(body.shortStayDailyAvailable) : false,
+          shortStayWeeklyAvailable: body.shortStayAvailable ? Boolean(body.shortStayWeeklyAvailable) : false,
+          shortStayDailyPrice:
+            body.shortStayAvailable && body.shortStayDailyAvailable
+              ? (body.shortStayDailyPrice ?? null)
+              : null,
+          shortStayWeeklyPrice:
+            body.shortStayAvailable && body.shortStayWeeklyAvailable
+              ? (body.shortStayWeeklyPrice ?? null)
+              : null,
+          shortStayMinimumNights: body.shortStayAvailable
+            ? (body.shortStayMinimumNights ?? null)
+            : null,
+          shortStayNotes: body.shortStayAvailable ? (body.shortStayNotes?.trim() || null) : null,
+          entranceCctv: body.entranceCctv ?? "NOT_PROVIDED",
+          securityGuard: body.securityGuard ?? "NOT_PROVIDED",
+          streetLighting: body.streetLighting ?? "NOT_PROVIDED",
+          secureEntrance: body.secureEntrance ?? "NOT_PROVIDED",
+          drinkingWaterSource: body.drinkingWaterSource ?? "NOT_PROVIDED",
+          waterloggingStatus: body.waterloggingStatus ?? "NOT_PROVIDED",
+          waterloggingNotes: body.waterloggingNotes?.trim() || null,
           foodCharge: body.foodAvailable === false ? null : (body.foodCharge ?? null),
           foodIncluded: body.foodAvailable === false ? false : Boolean(body.foodIncluded),
           electricityCharge: body.electricityCharge ?? null,

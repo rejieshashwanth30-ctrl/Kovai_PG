@@ -25,6 +25,7 @@ import type {
   AccommodationType,
   ApproxWalkTime,
   DietaryOption,
+  DrinkingWaterSource,
   FacilityKey,
   FoodType,
   GenderPreference,
@@ -34,8 +35,11 @@ import type {
   PropertyImage as PropertyImageType,
   Room,
   SpokenLanguage,
+  StreetLightingStatus,
   TwoWheelerParking,
   VisitorPolicy,
+  WaterloggingStatus,
+  YesNoNotProvided,
 } from "@/types/domain";
 import { DEMO_COLLEGES } from "@/data/locations";
 import { FACILITIES } from "@/data/facilities";
@@ -49,9 +53,12 @@ import {
   SPOKEN_LANGUAGES,
   TWO_WHEELER_PARKING_OPTIONS,
   VISITOR_POLICIES,
+  containsExaggeratedSafetyClaim,
   getCommuteRows,
   getHouseRuleRows,
   getPropertyFoodSummary,
+  hasSafetyInfo,
+  hasShortStayInfo,
   isValidClockTime,
   normalizeClockTime,
   SPOKEN_LANGUAGE_LABELS,
@@ -78,6 +85,7 @@ const STEP_KEYS = [
   "wizard.stepRooms",
   "wizard.stepLanguagesFood",
   "wizard.stepHouseRules",
+  "wizard.stepShortStaySafety",
   "wizard.stepPhotos",
   "wizard.stepReview",
 ] as const;
@@ -234,7 +242,58 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     existingProperty?.facilities ?? ["wifi", "food", "cctv", "power_backup"]
   );
 
-  // Step 6 — Real uploaded images ONLY (never pre-populate with sample/demo photos)
+  // Step 6: Short-Stay / Parent Visit Mode & Safety & Local Reality
+  const [shortStayAvailable, setShortStayAvailable] = useState<boolean>(
+    Boolean(existingProperty?.shortStayAvailable)
+  );
+  const [shortStayDailyAvailable, setShortStayDailyAvailable] = useState<boolean>(
+    Boolean(existingProperty?.shortStayDailyAvailable)
+  );
+  const [shortStayWeeklyAvailable, setShortStayWeeklyAvailable] = useState<boolean>(
+    Boolean(existingProperty?.shortStayWeeklyAvailable)
+  );
+  const [shortStayDailyPrice, setShortStayDailyPrice] = useState<string>(
+    existingProperty?.shortStayDailyPrice !== null && existingProperty?.shortStayDailyPrice !== undefined
+      ? String(existingProperty.shortStayDailyPrice)
+      : ""
+  );
+  const [shortStayWeeklyPrice, setShortStayWeeklyPrice] = useState<string>(
+    existingProperty?.shortStayWeeklyPrice !== null && existingProperty?.shortStayWeeklyPrice !== undefined
+      ? String(existingProperty.shortStayWeeklyPrice)
+      : ""
+  );
+  const [shortStayMinimumNights, setShortStayMinimumNights] = useState<string>(
+    existingProperty?.shortStayMinimumNights !== null && existingProperty?.shortStayMinimumNights !== undefined
+      ? String(existingProperty.shortStayMinimumNights)
+      : ""
+  );
+  const [shortStayNotes, setShortStayNotes] = useState<string>(
+    existingProperty?.shortStayNotes ?? ""
+  );
+
+  const [entranceCctv, setEntranceCctv] = useState<YesNoNotProvided>(
+    existingProperty?.entranceCctv ?? "NOT_PROVIDED"
+  );
+  const [securityGuard, setSecurityGuard] = useState<YesNoNotProvided>(
+    existingProperty?.securityGuard ?? "NOT_PROVIDED"
+  );
+  const [streetLighting, setStreetLighting] = useState<StreetLightingStatus>(
+    existingProperty?.streetLighting ?? "NOT_PROVIDED"
+  );
+  const [secureEntrance, setSecureEntrance] = useState<YesNoNotProvided>(
+    existingProperty?.secureEntrance ?? "NOT_PROVIDED"
+  );
+  const [drinkingWaterSource, setDrinkingWaterSource] = useState<DrinkingWaterSource>(
+    existingProperty?.drinkingWaterSource ?? "NOT_PROVIDED"
+  );
+  const [waterloggingStatus, setWaterloggingStatus] = useState<WaterloggingStatus>(
+    existingProperty?.waterloggingStatus ?? "NOT_PROVIDED"
+  );
+  const [waterloggingNotes, setWaterloggingNotes] = useState<string>(
+    existingProperty?.waterloggingNotes ?? ""
+  );
+
+  // Step 7 — Real uploaded images ONLY (never pre-populate with sample/demo photos)
   const [images, setImages] = useState<PropertyImageType[]>(existingProperty?.images ?? []);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -527,6 +586,43 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
         return "Notice period must be a whole number between 0 and 180 days.";
       }
     }
+    if (targetStep === 5) {
+      if (shortStayAvailable) {
+        if (!shortStayDailyAvailable && !shortStayWeeklyAvailable) {
+          return "Select Daily stay, Weekly stay, or both when short-stay is enabled.";
+        }
+        if (shortStayDailyAvailable) {
+          const daily = Number(shortStayDailyPrice);
+          if (shortStayDailyPrice.trim() === "" || !Number.isInteger(daily) || daily < 100 || daily > 50000) {
+            return "Daily short-stay price must be a whole number between ₹100 and ₹50,000.";
+          }
+        }
+        if (shortStayWeeklyAvailable) {
+          const weekly = Number(shortStayWeeklyPrice);
+          if (shortStayWeeklyPrice.trim() === "" || !Number.isInteger(weekly) || weekly < 500 || weekly > 200000) {
+            return "Weekly short-stay price must be a whole number between ₹500 and ₹2,00,000.";
+          }
+        }
+        if (shortStayMinimumNights.trim() !== "") {
+          const minNights = Number(shortStayMinimumNights);
+          if (!Number.isInteger(minNights) || minNights < 1 || minNights > 30) {
+            return "Minimum stay must be a whole number between 1 and 30 nights.";
+          }
+        }
+        if (shortStayNotes.trim().length > 300) {
+          return "Short-stay notes cannot exceed 300 characters.";
+        }
+        if (shortStayNotes.trim() && containsExaggeratedSafetyClaim(shortStayNotes)) {
+          return "Please avoid absolute safety claims in short-stay notes.";
+        }
+      }
+      if (waterloggingNotes.trim().length > 300) {
+        return "Waterlogging note cannot exceed 300 characters.";
+      }
+      if (waterloggingNotes.trim() && containsExaggeratedSafetyClaim(waterloggingNotes)) {
+        return "Please use factual descriptions rather than absolute claims like 'never floods' or '100% safe'.";
+      }
+    }
     return null;
   }
 
@@ -542,7 +638,7 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
 
   async function handlePublish() {
     if (saving) return;
-    for (const s of [0, 1, 2, 3, 4]) {
+    for (const s of [0, 1, 2, 3, 4, 5]) {
       const msg = validateStep(s);
       if (msg) {
         setStep(s);
@@ -585,6 +681,21 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
     const resolvedVisitorTime =
       resolvedVisitorPolicy === "ALLOWED_UNTIL" ? normalizeClockTime(visitorTime) : null;
     const resolvedNoticeDays = Number(noticePeriodDays);
+    const resolvedShortStayDailyPrice =
+      shortStayAvailable && shortStayDailyAvailable && shortStayDailyPrice.trim()
+        ? Math.round(Number(shortStayDailyPrice))
+        : null;
+    const resolvedShortStayWeeklyPrice =
+      shortStayAvailable && shortStayWeeklyAvailable && shortStayWeeklyPrice.trim()
+        ? Math.round(Number(shortStayWeeklyPrice))
+        : null;
+    const resolvedShortStayMinNights =
+      shortStayAvailable && shortStayMinimumNights.trim()
+        ? Math.round(Number(shortStayMinimumNights))
+        : null;
+    const resolvedShortStayNotes =
+      shortStayAvailable && shortStayNotes.trim() ? shortStayNotes.trim() : null;
+    const resolvedWaterloggingNotes = waterloggingNotes.trim() ? waterloggingNotes.trim() : null;
 
     const createPayload: CreatePropertyInput = {
       name: name.trim(),
@@ -610,6 +721,20 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
       nearestBusStop: nearestBusStop.trim() || null,
       approxWalkTime: approxWalkTime || null,
       twoWheelerParking: twoWheelerParking || null,
+      shortStayAvailable,
+      shortStayDailyAvailable: shortStayAvailable ? shortStayDailyAvailable : false,
+      shortStayWeeklyAvailable: shortStayAvailable ? shortStayWeeklyAvailable : false,
+      shortStayDailyPrice: resolvedShortStayDailyPrice,
+      shortStayWeeklyPrice: resolvedShortStayWeeklyPrice,
+      shortStayMinimumNights: resolvedShortStayMinNights,
+      shortStayNotes: resolvedShortStayNotes,
+      entranceCctv,
+      securityGuard,
+      streetLighting,
+      secureEntrance,
+      drinkingWaterSource,
+      waterloggingStatus,
+      waterloggingNotes: resolvedWaterloggingNotes,
       foodCharge: resolvedFoodAvailable === false ? null : parseCharge(foodCharge, foodIncluded),
       foodIncluded: resolvedFoodAvailable === false ? false : foodIncluded,
       electricityCharge: parseCharge(electricityCharge, electricityIncluded),
@@ -697,6 +822,20 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
             nearestBusStop: nearestBusStop.trim() || null,
             approxWalkTime: approxWalkTime || null,
             twoWheelerParking: twoWheelerParking || null,
+            shortStayAvailable,
+            shortStayDailyAvailable: shortStayAvailable ? shortStayDailyAvailable : false,
+            shortStayWeeklyAvailable: shortStayAvailable ? shortStayWeeklyAvailable : false,
+            shortStayDailyPrice: resolvedShortStayDailyPrice,
+            shortStayWeeklyPrice: resolvedShortStayWeeklyPrice,
+            shortStayMinimumNights: resolvedShortStayMinNights,
+            shortStayNotes: resolvedShortStayNotes,
+            entranceCctv,
+            securityGuard,
+            streetLighting,
+            secureEntrance,
+            drinkingWaterSource,
+            waterloggingStatus,
+            waterloggingNotes: resolvedWaterloggingNotes,
             foodCharge: createPayload.foodCharge,
             foodIncluded: createPayload.foodIncluded,
             electricityCharge: createPayload.electricityCharge,
@@ -1423,8 +1562,216 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
           </div>
         )}
 
-        {/* Step 6: Real Property Photos */}
+        {/* Step 6: Short-Stay & Safety */}
         {step === 5 && (
+          <div className="space-y-6">
+            {/* Short-Stay / Parent Visit Mode */}
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">{t("shortStay.title")}</h3>
+                <p className="text-xs text-muted-foreground">{t("shortStay.helper")}</p>
+              </div>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface/60 px-4 py-3 cursor-pointer">
+                <span className="text-sm font-medium text-foreground">{t("shortStay.toggleLabel")}</span>
+                <input
+                  type="checkbox"
+                  checked={shortStayAvailable}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setShortStayAvailable(checked);
+                    if (!checked) {
+                      setShortStayDailyAvailable(false);
+                      setShortStayWeeklyAvailable(false);
+                      setShortStayDailyPrice("");
+                      setShortStayWeeklyPrice("");
+                      setShortStayMinimumNights("");
+                      setShortStayNotes("");
+                    }
+                    setError("");
+                  }}
+                  className="h-4 w-4 accent-primary"
+                />
+              </label>
+
+              {shortStayAvailable && (
+                <div className="space-y-4 rounded-xl border border-border bg-surface/60 p-4">
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-foreground">{t("shortStay.optionsLabel")}</p>
+                    <div className="flex flex-wrap gap-3">
+                      <label className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={shortStayDailyAvailable}
+                          onChange={(e) => {
+                            setShortStayDailyAvailable(e.target.checked);
+                            if (!e.target.checked) setShortStayDailyPrice("");
+                            setError("");
+                          }}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        {t("shortStay.dailyOption")}
+                      </label>
+                      <label className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={shortStayWeeklyAvailable}
+                          onChange={(e) => {
+                            setShortStayWeeklyAvailable(e.target.checked);
+                            if (!e.target.checked) setShortStayWeeklyPrice("");
+                            setError("");
+                          }}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        {t("shortStay.weeklyOption")}
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {shortStayDailyAvailable && (
+                      <Input
+                        type="number"
+                        min={100}
+                        max={50000}
+                        inputMode="numeric"
+                        label={t("shortStay.dailyPrice")}
+                        placeholder="e.g. 500"
+                        value={shortStayDailyPrice}
+                        onChange={(e) => {
+                          setShortStayDailyPrice(e.target.value);
+                          setError("");
+                        }}
+                        required
+                      />
+                    )}
+                    {shortStayWeeklyAvailable && (
+                      <Input
+                        type="number"
+                        min={500}
+                        max={200000}
+                        inputMode="numeric"
+                        label={t("shortStay.weeklyPrice")}
+                        placeholder="e.g. 2500"
+                        value={shortStayWeeklyPrice}
+                        onChange={(e) => {
+                          setShortStayWeeklyPrice(e.target.value);
+                          setError("");
+                        }}
+                        required
+                      />
+                    )}
+                    <Input
+                      type="number"
+                      min={1}
+                      max={30}
+                      inputMode="numeric"
+                      label={t("shortStay.minStay")}
+                      placeholder="e.g. 2"
+                      value={shortStayMinimumNights}
+                      onChange={(e) => {
+                        setShortStayMinimumNights(e.target.value);
+                        setError("");
+                      }}
+                    />
+                  </div>
+
+                  <Textarea
+                    label={t("shortStay.notesLabel")}
+                    placeholder={t("shortStay.notesPlaceholder")}
+                    maxLength={300}
+                    value={shortStayNotes}
+                    onChange={(e) => {
+                      setShortStayNotes(e.target.value);
+                      setError("");
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Safety & Local Reality */}
+            <div className="border-t border-border pt-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">{t("safety.title")}</h3>
+                <p className="text-xs text-muted-foreground">{t("safety.helper")}</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Select
+                  label={t("safety.cctv")}
+                  value={entranceCctv}
+                  onChange={(e) => setEntranceCctv(e.target.value as YesNoNotProvided)}
+                >
+                  <option value="NOT_PROVIDED">{t("safety.notProvided")}</option>
+                  <option value="YES">{t("safety.yes")}</option>
+                  <option value="NO">{t("safety.no")}</option>
+                </Select>
+                <Select
+                  label={t("safety.guard")}
+                  value={securityGuard}
+                  onChange={(e) => setSecurityGuard(e.target.value as YesNoNotProvided)}
+                >
+                  <option value="NOT_PROVIDED">{t("safety.notProvided")}</option>
+                  <option value="YES">{t("safety.yes")}</option>
+                  <option value="NO">{t("safety.no")}</option>
+                </Select>
+                <Select
+                  label={t("safety.streetLighting")}
+                  value={streetLighting}
+                  onChange={(e) => setStreetLighting(e.target.value as StreetLightingStatus)}
+                >
+                  <option value="NOT_PROVIDED">{t("safety.notProvided")}</option>
+                  <option value="GOOD">{t("safety.good")}</option>
+                  <option value="LIMITED">{t("safety.limited")}</option>
+                </Select>
+                <Select
+                  label={t("safety.secureEntrance")}
+                  value={secureEntrance}
+                  onChange={(e) => setSecureEntrance(e.target.value as YesNoNotProvided)}
+                >
+                  <option value="NOT_PROVIDED">{t("safety.notProvided")}</option>
+                  <option value="YES">{t("safety.yes")}</option>
+                  <option value="NO">{t("safety.no")}</option>
+                </Select>
+                <Select
+                  label={t("safety.waterSource")}
+                  value={drinkingWaterSource}
+                  onChange={(e) => setDrinkingWaterSource(e.target.value as DrinkingWaterSource)}
+                >
+                  <option value="NOT_PROVIDED">{t("safety.notProvided")}</option>
+                  <option value="RO">{t("safety.waterRO")}</option>
+                  <option value="CORPORATION_WATER">{t("safety.waterCorp")}</option>
+                  <option value="BOREWELL">{t("safety.waterBorewell")}</option>
+                  <option value="RO_AND_CORPORATION">{t("safety.waterROCorp")}</option>
+                  <option value="OTHER">{t("safety.waterOther")}</option>
+                </Select>
+                <Select
+                  label={t("safety.waterlogging")}
+                  value={waterloggingStatus}
+                  onChange={(e) => setWaterloggingStatus(e.target.value as WaterloggingStatus)}
+                >
+                  <option value="NOT_PROVIDED">{t("safety.notProvided")}</option>
+                  <option value="NO_KNOWN_ISSUE">{t("safety.wlNone")}</option>
+                  <option value="OCCASIONAL">{t("safety.wlOccasional")}</option>
+                  <option value="REPORTED">{t("safety.wlReported")}</option>
+                </Select>
+              </div>
+              <Textarea
+                label={t("safety.waterloggingNote")}
+                placeholder={t("safety.waterloggingNotePlaceholder")}
+                maxLength={300}
+                value={waterloggingNotes}
+                onChange={(e) => {
+                  setWaterloggingNotes(e.target.value);
+                  setError("");
+                }}
+                hint={t("safety.ownerProvided")}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Step 7: Real Property Photos */}
+        {step === 6 && (
           <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-muted-foreground">
@@ -1500,8 +1847,8 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
           </div>
         )}
 
-        {/* Step 7: Review */}
-        {step === 6 && (() => {
+        {/* Step 8: Review */}
+        {step === 7 && (() => {
           const previewFood = getPropertyFoodSummary({
             foodAvailable:
               foodAvailableState === "yes" ? true : foodAvailableState === "no" ? false : null,
@@ -1583,6 +1930,46 @@ export function PropertyFormWizard({ existingProperty }: { existingProperty?: Pr
                       </span>
                     </div>
                   )}
+                  <div>
+                    <span className="font-semibold text-foreground">{t("shortStay.title")}: </span>
+                    <span className="text-secondary-text">
+                      {hasShortStayInfo({
+                        shortStayAvailable,
+                        shortStayDailyAvailable,
+                        shortStayWeeklyAvailable,
+                        shortStayDailyPrice:
+                          shortStayDailyPrice.trim() ? Math.round(Number(shortStayDailyPrice)) : null,
+                        shortStayWeeklyPrice:
+                          shortStayWeeklyPrice.trim() ? Math.round(Number(shortStayWeeklyPrice)) : null,
+                      })
+                        ? [
+                            shortStayDailyAvailable && shortStayDailyPrice.trim()
+                              ? `₹${Math.round(Number(shortStayDailyPrice)).toLocaleString("en-IN")}/day`
+                              : null,
+                            shortStayWeeklyAvailable && shortStayWeeklyPrice.trim()
+                              ? `₹${Math.round(Number(shortStayWeeklyPrice)).toLocaleString("en-IN")}/week`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : t("shortStay.notAvailable")}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-foreground">{t("safety.title")}: </span>
+                    <span className="text-secondary-text">
+                      {hasSafetyInfo({
+                        entranceCctv,
+                        securityGuard,
+                        streetLighting,
+                        secureEntrance,
+                        drinkingWaterSource,
+                        waterloggingStatus,
+                      })
+                        ? t("safety.ownerProvided")
+                        : t("safety.notProvided")}
+                    </span>
+                  </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {facilities.length} {facilities.length === 1 ? "facility" : "facilities"} selected ·{" "}

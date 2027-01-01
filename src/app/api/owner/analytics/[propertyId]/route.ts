@@ -97,6 +97,11 @@ export async function GET(request: Request, { params }: { params: Params }) {
         phoneClicks: countByType.get("PHONE_CLICK") ?? 0,
         directionsClicks: countByType.get("DIRECTIONS_CLICK") ?? 0,
         mapViews: countByType.get("MAP_VIEW") ?? 0,
+        shortStayViews: countByType.get("SHORT_STAY_VIEW") ?? 0,
+        safetyViews: countByType.get("SAFETY_SECTION_VIEW") ?? 0,
+        qrScans: countByType.get("QR_SCAN") ?? 0,
+        qrPreviews: countByType.get("QR_PREVIEW") ?? 0,
+        qrDownloads: countByType.get("QR_DOWNLOAD") ?? 0,
       },
       series,
     });

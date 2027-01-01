@@ -13,15 +13,22 @@ import {
   Edit,
   AlertCircle,
   Building2,
+  QrCode,
+  Download,
+  ShieldCheck,
+  CalendarClock,
 } from "lucide-react";
 import { OwnerShell } from "@/components/owner/owner-shell";
+import { QrStandeeModal } from "@/components/owner/qr-standee-modal";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { Tabs } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { buttonStyles } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMarketplace } from "@/context/marketplace-context";
+import { useLanguage } from "@/context/language-context";
+import { isPropertyQrEligible } from "@/lib/qr-standee";
 import { computeListingHealth, type TimeSeriesPoint } from "@/lib/listing-health";
 
 interface PropertyAnalyticsResponse {
@@ -34,15 +41,24 @@ interface PropertyAnalyticsResponse {
     phoneClicks: number;
     directionsClicks: number;
   };
+  rangeEvents?: {
+    shortStayViews: number;
+    safetyViews: number;
+    qrScans: number;
+    qrPreviews: number;
+    qrDownloads: number;
+  };
   series: TimeSeriesPoint[];
 }
 
 export default function OwnerPropertyAnalyticsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { properties } = useMarketplace();
+  const { t } = useLanguage();
   const [range, setRange] = useState<"7d" | "30d" | "90d" | "all">("30d");
   const [analytics, setAnalytics] = useState<PropertyAnalyticsResponse | null>(null);
   const [apiError, setApiError] = useState("");
+  const [qrOpen, setQrOpen] = useState(false);
 
   const property = properties.find((p) => p.id === id);
 
@@ -118,7 +134,12 @@ export default function OwnerPropertyAnalyticsPage({ params }: { params: Promise
                 {property ? `${property.location.area}, Coimbatore · ` : ""}Server-aggregated property analytics
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {property && isPropertyQrEligible(property) && (
+                <Button variant="outline" size="sm" onClick={() => setQrOpen(true)}>
+                  <QrCode className="h-3.5 w-3.5" /> {t("qr.createAction")}
+                </Button>
+              )}
               <Link href={`/owner/properties/${id}/edit`} className={buttonStyles("outline", "sm")}>
                 <Edit className="h-3.5 w-3.5" /> Edit Listing
               </Link>
@@ -154,6 +175,42 @@ export default function OwnerPropertyAnalyticsPage({ params }: { params: Promise
           <StatCard label="WhatsApp clicks" value={eng.whatsappClicks} icon={<MessageCircle className="h-4 w-4" />} />
           <StatCard label="Direction requests" value={eng.directionsClicks} icon={<Navigation className="h-4 w-4" />} />
         </section>
+
+        {analytics?.rangeEvents && (
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("qr.title")} &amp; Feature Engagement ({range})
+            </h2>
+            <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+              <StatCard
+                label={t("qr.qrScans")}
+                value={analytics.rangeEvents.qrScans}
+                icon={<QrCode className="h-4 w-4" />}
+                tone="primary"
+              />
+              <StatCard
+                label={t("qr.qrPreviews")}
+                value={analytics.rangeEvents.qrPreviews}
+                icon={<Eye className="h-4 w-4" />}
+              />
+              <StatCard
+                label={t("qr.qrDownloads")}
+                value={analytics.rangeEvents.qrDownloads}
+                icon={<Download className="h-4 w-4" />}
+              />
+              <StatCard
+                label={t("shortStay.badge")}
+                value={analytics.rangeEvents.shortStayViews}
+                icon={<CalendarClock className="h-4 w-4" />}
+              />
+              <StatCard
+                label={t("offers.safety")}
+                value={analytics.rangeEvents.safetyViews}
+                icon={<ShieldCheck className="h-4 w-4" />}
+              />
+            </div>
+          </section>
+        )}
 
         <section className="grid gap-5 lg:grid-cols-2">
           <TrendChart title="Views trend" subtitle={`Recorded events (${range})`} data={series} metric="views" color="#2442AD" />
@@ -217,6 +274,11 @@ export default function OwnerPropertyAnalyticsPage({ params }: { params: Promise
           )}
         </section>
       </div>
+      <QrStandeeModal
+        open={qrOpen}
+        propertyId={qrOpen ? id : null}
+        onClose={() => setQrOpen(false)}
+      />
     </OwnerShell>
   );
 }
