@@ -13,6 +13,7 @@ import {
   Flag,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { VisitorAnalyticsSection } from "@/components/admin/visitor-analytics-section";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
@@ -51,6 +52,8 @@ export default function AdminDashboardPage() {
             Control quality, verification, locations, and marketplace activity across Kovai PG.
           </p>
         </header>
+
+        <VisitorAnalyticsSection />
 
         <section className="grid gap-4 grid-cols-2 lg:grid-cols-4">
           <StatCard label="Total Students" value={students.length} icon={<GraduationCap className="h-4 w-4" />} />

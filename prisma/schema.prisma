@@ -512,3 +512,36 @@ model PlatformSetting {
 
   @@map("platform_settings")
 }
+
+model AnonymousVisitor {
+  id            String                @id
+  visitorId     String                @unique @map("visitor_id")
+  firstSeenAt   DateTime              @default(now()) @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt    DateTime              @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  firstPath     String                @map("first_path")
+  lastPath      String                @map("last_path")
+  firstReferrer String?               @map("first_referrer")
+  pageViews     Int                   @default(1) @map("page_views")
+  days          AnonymousVisitorDay[]
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([lastSeenAt])
+  @@index([firstSeenAt])
+  @@index([createdAt])
+  @@map("anonymous_visitors")
+}
+
+model AnonymousVisitorDay {
+  id        String           @id
+  visitorId String           @map("visitor_id")
+  visitor   AnonymousVisitor @relation(fields: [visitorId], references: [visitorId], onDelete: Cascade)
+  day       DateTime         @db.Date
+  isNew     Boolean          @default(false) @map("is_new")
+  pageViews Int              @default(1) @map("page_views")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([visitorId, day])
+  @@index([day, isNew])
+  @@map("anonymous_visitor_days")
+}

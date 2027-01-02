@@ -58,10 +58,13 @@ export default function PrivacyPage() {
           <section className="space-y-2">
             <h2 className="text-base font-semibold text-foreground">5. Cookies, Sessions &amp; Analytics</h2>
             <p>
-              Kovai PG uses secure session cookies strictly required for authentication via Supabase Auth. Your browser
-              may also store recent searches and recently viewed listing IDs locally on your device for convenience.
-              We track aggregated listing interactions (views, saves, enquiries, and contact clicks) without selling
-              personal data to third-party advertisers.
+              Kovai PG uses secure session cookies strictly required for authentication via Supabase Auth, and a
+              first-party random anonymous visitor cookie (<code>kovaipg_vid</code>) solely to measure aggregate
+              website traffic and live platform activity inside the administrator portal without collecting your name,
+              email, phone number, IP address, or cross-site tracking data. Your browser may also store recent searches
+              and recently viewed listing IDs locally on your device for convenience. We track aggregated listing
+              interactions (views, saves, enquiries, and contact clicks) without selling personal data to third-party
+              advertisers.
             </p>
           </section>
 

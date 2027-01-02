@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { MarketplaceProvider } from "@/context/marketplace-context";
 import { LanguageProvider } from "@/context/language-context";
 import { ToastContainer } from "@/components/ui/toast";
+import { VisitorTracker } from "@/components/analytics/visitor-tracker";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 
 export function Providers({
@@ -55,6 +56,7 @@ export function Providers({
   return (
     <LanguageProvider initialLocale={initialLocale}>
       <MarketplaceProvider>
+        <VisitorTracker />
         {children}
         <ToastContainer />
       </MarketplaceProvider>

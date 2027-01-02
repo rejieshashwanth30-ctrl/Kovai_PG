@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { VisitorAnalyticsSection } from "@/components/admin/visitor-analytics-section";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { Tabs } from "@/components/ui/tabs";
@@ -45,6 +46,8 @@ export default function AdminAnalyticsPage() {
             Marketplace activity, verification rate, and locality rent snapshots across Coimbatore.
           </p>
         </header>
+
+        <VisitorAnalyticsSection />
 
         <Tabs
           value={range}
