@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { mapPropertyFromDb } from "@/lib/prisma-mappers";
+import { mapPropertyFromDb, toPublicProperty } from "@/lib/prisma-mappers";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { handleApiError } from "@/lib/api-error";
 
 type Params = Promise<{ id: string }>;
@@ -14,7 +15,10 @@ type Params = Promise<{ id: string }>;
  * - private enquiries or moderation notes
  * - draft / suspended / paused listings
  */
-export async function GET(_request: Request, { params }: { params: Params }) {
+export async function GET(request: Request, { params }: { params: Params }) {
+  const limited = checkRateLimit(request, "owners:public", 60, 60_000);
+  if (limited) return limited;
+
   try {
     const { id } = await params;
     if (!id || id.length > 100) {
@@ -54,21 +58,9 @@ export async function GET(_request: Request, { params }: { params: Params }) {
       return NextResponse.json({ error: "Owner not found." }, { status: 404 });
     }
 
-    const publicProperties = owner.properties.map((p) => {
-      const mapped = mapPropertyFromDb(p);
-      // Strip private analytics & internal moderation notes from public owner profile payload
-      return {
-        ...mapped,
-        verificationNote: undefined,
-        viewsCount: 0,
-        savesCount: 0,
-        enquiriesCount: 0,
-        contactClicksCount: 0,
-        whatsappClicksCount: 0,
-        phoneClicksCount: 0,
-        directionsClicksCount: 0,
-      };
-    });
+    const publicProperties = owner.properties.map((p) =>
+      toPublicProperty(mapPropertyFromDb(p))
+    );
 
     const derivedArea = owner.area?.trim() || publicProperties[0]?.location.area || null;
 

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
   isAllowedPropertyImageUrl,
@@ -341,5 +343,26 @@ describe("Final pre-launch security hardening", () => {
     assert.equal(reviewCreateSchema.safeParse({ ...base, rating: 4.5 }).success, false);
     assert.equal(reviewCreateSchema.safeParse({ ...base, rating: 0 }).success, false);
     assert.equal(reviewCreateSchema.safeParse({ ...base, rating: 6 }).success, false);
+  });
+
+  it("ensures public marketplace and owner profile endpoints use toPublicProperty() and /api/events uses privateJson", () => {
+    const marketplaceRoute = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/marketplace/route.ts"),
+      "utf8"
+    );
+    assert.match(marketplaceRoute, /toPublicProperty\(mapPropertyFromDb\(p\)\)/);
+
+    const ownerProfileRoute = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/owners/[id]/route.ts"),
+      "utf8"
+    );
+    assert.match(ownerProfileRoute, /toPublicProperty\(mapPropertyFromDb\(p\)\)/);
+    assert.match(ownerProfileRoute, /checkRateLimit/);
+
+    const eventsRoute = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/events/route.ts"),
+      "utf8"
+    );
+    assert.match(eventsRoute, /privateJson/);
   });
 });

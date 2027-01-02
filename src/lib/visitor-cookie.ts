@@ -9,9 +9,18 @@ const SIGNED_PREFIX = "v1";
  * `v1.<uuid-v4>.<hmac-sha256-base64url>` and verified in constant time.
  * When omitted, cookies use validated server-issued UUID v4 tokens.
  */
+let warnedMissingSecret = false;
+
 function getSigningSecret(): string | null {
   const secret = process.env.VISITOR_COOKIE_SECRET?.trim() ?? "";
-  return secret.length >= 16 ? secret : null;
+  if (secret.length >= 16) return secret;
+  if (process.env.NODE_ENV === "production" && !warnedMissingSecret) {
+    warnedMissingSecret = true;
+    console.warn(
+      "VISITOR_COOKIE_SECRET is not configured in production; issuing unsigned UUID v4 visitor cookies. Configure a 32+ char server-only secret to enable HMAC signing."
+    );
+  }
+  return null;
 }
 
 function signUuid(uuid: string, secret: string): string {

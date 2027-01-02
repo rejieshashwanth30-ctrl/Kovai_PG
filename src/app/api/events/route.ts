@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { eventSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { handleApiError } from "@/lib/api-error";
+import { handleApiError, privateJson } from "@/lib/api-error";
 
 // Short-term per-IP+property+type deduplication so rapid refreshes/clicks don't inflate analytics
 const recentEvents = new Map<string, number>();
@@ -42,12 +41,12 @@ export async function POST(request: Request) {
     const raw = await request.json();
     const parsed = eventSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid event payload." }, { status: 400 });
+      return privateJson({ error: "Invalid event payload." }, { status: 400 });
     }
 
     const { propertyId, type } = parsed.data;
     if (!shouldCountEvent(request, propertyId, type)) {
-      return NextResponse.json({ ok: true, deduped: true });
+      return privateJson({ ok: true, deduped: true });
     }
 
     const prisma = await getDb();
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
       exists.verificationStatus !== "verified" ||
       (exists.listingStatus !== "active" && exists.listingStatus !== "full")
     ) {
-      return NextResponse.json({ error: "Property not found." }, { status: 404 });
+      return privateJson({ error: "Property not found." }, { status: 404 });
     }
 
     await prisma.propertyAnalyticsEvent.create({ data: { propertyId, type } });
@@ -81,7 +80,7 @@ export async function POST(request: Request) {
       await prisma.property.update({ where: { id: propertyId }, data: inc });
     }
 
-    return NextResponse.json({ ok: true });
+    return privateJson({ ok: true });
   } catch (err) {
     return handleApiError("POST /api/events", err);
   }

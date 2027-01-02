@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { AccommodationType, GenderPreference } from "@prisma/client";
 import { getDb } from "@/lib/db";
-import { mapLocationFromDb, mapPropertyFromDb } from "@/lib/prisma-mappers";
+import { mapLocationFromDb, mapPropertyFromDb, toPublicProperty } from "@/lib/prisma-mappers";
 import { SPOKEN_LANGUAGE_CODES } from "@/lib/property-features";
 
 function parseLanguageParam(raw: string | null): string[] | "INVALID" | null {
@@ -126,17 +126,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         source: "neon-postgresql",
-        properties: dbProperties.map((p) => ({
-          ...mapPropertyFromDb(p),
-          // Strip internal owner analytics counters from public marketplace responses
-          viewsCount: 0,
-          savesCount: 0,
-          enquiriesCount: 0,
-          contactClicksCount: 0,
-          whatsappClicksCount: 0,
-          phoneClicksCount: 0,
-          directionsClicksCount: 0,
-        })),
+        properties: dbProperties.map((p) => toPublicProperty(mapPropertyFromDb(p))),
         owners: dbOwners.map((o) => {
           const digits = (o.whatsappRef ?? "").replace(/\D/g, "");
           return {
