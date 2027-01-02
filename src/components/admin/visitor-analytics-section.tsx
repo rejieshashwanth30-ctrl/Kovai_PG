@@ -85,7 +85,29 @@ export function VisitorAnalyticsSection({ showDetails = true }: { showDetails?: 
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadAnalytics(controller.signal);
+    const fetchInitial = async () => {
+      try {
+        const res = await fetch("/api/admin/analytics/visitors", {
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          if (!controller.signal.aborted) setError(true);
+          return;
+        }
+        const json = (await res.json()) as VisitorAnalyticsPayload;
+        if (!controller.signal.aborted) {
+          setData(json);
+          setError(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setError(true);
+        }
+      }
+    };
+    void fetchInitial();
 
     const interval = window.setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;

@@ -1,21 +1,22 @@
-import crypto from "node:crypto";
-import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { getPrismaErrorCode, handleApiError, privateJson, safeId } from "@/lib/api-error";
+import { handleApiError, privateJson, safeId } from "@/lib/api-error";
 import {
   VISITOR_COOKIE_NAME,
   buildVisitorCookieOptions,
   getKolkataDateKey,
   isLikelyBot,
   isTrackablePublicPath,
-  isValidVisitorId,
   normalizeTrackedPath,
   parseDateKeyToUtcDate,
   readCookieFromHeader,
   sanitizeReferrerHost,
   visitorPingSchema,
 } from "@/lib/visitor-analytics";
+import {
+  mintVisitorCookieValue,
+  parseAndVerifyVisitorCookie,
+} from "@/lib/visitor-cookie";
 
 function isSecureCookie(request: Request): boolean {
   return (
@@ -23,18 +24,6 @@ function isSecureCookie(request: Request): boolean {
     request.headers.get("x-forwarded-proto") === "https" ||
     request.url.startsWith("https://")
   );
-}
-
-function clearVisitorCookie(res: NextResponse, secure: boolean) {
-  res.cookies.set({
-    name: VISITOR_COOKIE_NAME,
-    value: "",
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: 0,
-  });
 }
 
 export async function POST(request: Request) {
@@ -59,100 +48,82 @@ export async function POST(request: Request) {
 
     const referrerHost = sanitizeReferrerHost(parsed.data.referrer);
     const secure = isSecureCookie(request);
-    const existingCookie = readCookieFromHeader(request.headers.get("cookie"), VISITOR_COOKIE_NAME);
+    const rawCookie = readCookieFromHeader(request.headers.get("cookie"), VISITOR_COOKIE_NAME);
+    const verifiedVisitorId = parseAndVerifyVisitorCookie(rawCookie);
 
-    if (existingCookie !== null && !isValidVisitorId(existingCookie)) {
-      const res = privateJson({ error: "Invalid visitor identifier." }, { status: 400 });
-      clearVisitorCookie(res, secure);
-      return res;
-    }
-
-    const shouldSetCookie = existingCookie === null;
-    const visitorId = existingCookie ?? crypto.randomUUID();
+    // If cookie is absent OR invalid/tampered, silently issue a fresh valid server-side identity
+    const shouldSetCookie = verifiedVisitorId === null;
+    const minted = shouldSetCookie ? mintVisitorCookieValue() : null;
+    const visitorId = verifiedVisitorId ?? minted!.visitorId;
+    const cookieValue = minted?.cookieValue ?? "";
 
     // Server timestamp only — never trust client timestamps
     const now = new Date();
-    const todayKey = getKolkataDateKey(now);
-    const todayDate = parseDateKeyToUtcDate(todayKey);
+    const todayDate = parseDateKeyToUtcDate(getKolkataDateKey(now));
+    const visitorRowId = safeId("av");
+    const dayRowId = safeId("avd");
 
+    // Single atomic CTE upsert: race-condition safe across concurrent tabs & serverless instances.
+    // GREATEST(...) prevents an older request from overwriting a newer last_seen_at.
+    // `is_new` is derived atomically from first_seen_at in Asia/Kolkata inside PostgreSQL.
     const prisma = await getDb();
-    const existing = await prisma.anonymousVisitor.findUnique({
-      where: { visitorId },
-      select: { id: true, firstSeenAt: true },
-    });
-
-    if (!existing) {
-      try {
-        await prisma.$transaction([
-          prisma.anonymousVisitor.create({
-            data: {
-              id: safeId("av"),
-              visitorId,
-              firstSeenAt: now,
-              lastSeenAt: now,
-              firstPath: path,
-              lastPath: path,
-              firstReferrer: referrerHost,
-              pageViews: 1,
-            },
-          }),
-          prisma.anonymousVisitorDay.upsert({
-            where: { visitorId_day: { visitorId, day: todayDate } },
-            create: {
-              id: safeId("avd"),
-              visitorId,
-              day: todayDate,
-              isNew: true,
-              pageViews: 1,
-            },
-            update: {
-              pageViews: { increment: 1 },
-            },
-          }),
-        ]);
-      } catch (err) {
-        // Handle concurrent initial requests from the same browser gracefully
-        if (getPrismaErrorCode(err) !== "P2002") throw err;
-        await prisma.anonymousVisitor.update({
-          where: { visitorId },
-          data: {
-            lastSeenAt: now,
-            lastPath: path,
-            pageViews: { increment: 1 },
-          },
-        });
-      }
-    } else {
-      const isNewToday = getKolkataDateKey(existing.firstSeenAt) === todayKey;
-      await prisma.$transaction([
-        prisma.anonymousVisitor.update({
-          where: { visitorId },
-          data: {
-            lastSeenAt: now,
-            lastPath: path,
-            pageViews: { increment: 1 },
-          },
-        }),
-        prisma.anonymousVisitorDay.upsert({
-          where: { visitorId_day: { visitorId, day: todayDate } },
-          create: {
-            id: safeId("avd"),
-            visitorId,
-            day: todayDate,
-            isNew: isNewToday,
-            pageViews: 1,
-          },
-          update: {
-            pageViews: { increment: 1 },
-          },
-        }),
-      ]);
-    }
+    await prisma.$executeRaw`
+      WITH upserted_visitor AS (
+        INSERT INTO "anonymous_visitors" (
+          "id",
+          "visitor_id",
+          "first_seen_at",
+          "last_seen_at",
+          "first_path",
+          "last_path",
+          "first_referrer",
+          "page_views",
+          "created_at",
+          "updated_at"
+        )
+        VALUES (
+          ${visitorRowId},
+          ${visitorId},
+          ${now}::timestamptz,
+          ${now}::timestamptz,
+          ${path},
+          ${path},
+          ${referrerHost},
+          1,
+          ${now}::timestamptz,
+          ${now}::timestamptz
+        )
+        ON CONFLICT ("visitor_id") DO UPDATE SET
+          "last_seen_at" = GREATEST("anonymous_visitors"."last_seen_at", EXCLUDED."last_seen_at"),
+          "last_path" = EXCLUDED."last_path",
+          "page_views" = "anonymous_visitors"."page_views" + 1,
+          "updated_at" = GREATEST("anonymous_visitors"."updated_at", EXCLUDED."updated_at")
+        RETURNING "visitor_id", "first_seen_at"
+      )
+      INSERT INTO "anonymous_visitor_days" (
+        "id",
+        "visitor_id",
+        "day",
+        "is_new",
+        "page_views",
+        "created_at"
+      )
+      SELECT
+        ${dayRowId},
+        "visitor_id",
+        ${todayDate}::date,
+        (("first_seen_at" AT TIME ZONE 'Asia/Kolkata')::date = ${todayDate}::date),
+        1,
+        ${now}::timestamptz
+      FROM upserted_visitor
+      ON CONFLICT ("visitor_id", "day") DO UPDATE SET
+        "page_views" = "anonymous_visitor_days"."page_views" + 1
+    `;
 
     // Write-only endpoint: NEVER return visitor counts, totals, or raw visitor IDs
     const response = privateJson({ ok: true });
     if (shouldSetCookie) {
-      response.cookies.set(buildVisitorCookieOptions(visitorId, secure));
+      response.cookies.set(buildVisitorCookieOptions(cookieValue, secure));
     }
     return response;
   } catch (err) {

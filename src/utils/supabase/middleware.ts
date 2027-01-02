@@ -1,6 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { getRoleFromSupabaseUser } from "@/utils/supabase/auth-helpers";
+import {
+  VISITOR_COOKIE_NAME,
+  buildVisitorCookieOptions,
+  isLikelyBot,
+  isTrackablePublicPath,
+  readCookieFromHeader,
+} from "@/lib/visitor-analytics";
+import {
+  mintVisitorCookieValue,
+  parseAndVerifyVisitorCookie,
+} from "@/lib/visitor-cookie";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -114,6 +125,33 @@ export async function updateSession(request: NextRequest) {
 
     // Prevent browser back-button from serving cached private HTML after logout
     supabaseResponse.headers.set("Cache-Control", "private, no-store, max-age=0");
+  }
+
+  // Issue first-party anonymous visitor cookie on initial public HTML navigation
+  // so concurrent tabs/requests immediately share the same server-issued identity.
+  // Never writes to the database on GET, never tracks bots/prefetch/API/admin routes.
+  const isHtmlGet =
+    request.method === "GET" &&
+    (request.headers.get("accept") ?? "").includes("text/html") &&
+    !request.headers.get("next-router-prefetch") &&
+    request.headers.get("purpose") !== "prefetch";
+
+  if (
+    isHtmlGet &&
+    !isAdminPrivate &&
+    !isAdminPublicAuth &&
+    isTrackablePublicPath(pathname) &&
+    !isLikelyBot(request.headers.get("user-agent"))
+  ) {
+    const rawVid = readCookieFromHeader(request.headers.get("cookie"), VISITOR_COOKIE_NAME);
+    if (!parseAndVerifyVisitorCookie(rawVid)) {
+      const { cookieValue } = mintVisitorCookieValue();
+      const secure =
+        process.env.NODE_ENV === "production" ||
+        request.headers.get("x-forwarded-proto") === "https" ||
+        request.url.startsWith("https://");
+      supabaseResponse.cookies.set(buildVisitorCookieOptions(cookieValue, secure));
+    }
   }
 
   return supabaseResponse;

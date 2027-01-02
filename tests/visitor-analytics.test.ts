@@ -26,6 +26,10 @@ import {
 import { POST as postVisitor } from "../src/app/api/analytics/visitor/route";
 import { POST as postHeartbeat } from "../src/app/api/analytics/heartbeat/route";
 import { GET as getAdminVisitors } from "../src/app/api/admin/analytics/visitors/route";
+import {
+  mintVisitorCookieValue,
+  parseAndVerifyVisitorCookie,
+} from "../src/lib/visitor-cookie";
 
 describe("Anonymous visitor identity, cookies & privacy validation", () => {
   it("accepts strictly valid UUID v4 visitor IDs and rejects arbitrary/malformed tokens", () => {
@@ -103,6 +107,30 @@ describe("Anonymous visitor identity, cookies & privacy validation", () => {
     assert.equal(formatActivityLabel("/property/prop-secret-123"), "Property page");
     assert.equal(formatActivityLabel("/owners/owner-xyz"), "Owner profile");
   });
+
+  it("supports optional HMAC-signed visitor cookies and rejects tampered values", () => {
+    const prev = process.env.VISITOR_COOKIE_SECRET;
+    try {
+      delete process.env.VISITOR_COOKIE_SECRET;
+      const unsigned = mintVisitorCookieValue();
+      assert.equal(parseAndVerifyVisitorCookie(unsigned.cookieValue), unsigned.visitorId);
+      assert.equal(parseAndVerifyVisitorCookie("fake-value"), null);
+
+      process.env.VISITOR_COOKIE_SECRET = "test-secret-key-at-least-32-chars-long!!";
+      const signed = mintVisitorCookieValue();
+      assert.ok(signed.cookieValue.startsWith("v1."));
+      assert.equal(parseAndVerifyVisitorCookie(signed.cookieValue), signed.visitorId);
+      assert.equal(parseAndVerifyVisitorCookie(unsigned.visitorId), null);
+      assert.equal(parseAndVerifyVisitorCookie(`${signed.cookieValue}tamper`), null);
+      assert.equal(
+        parseAndVerifyVisitorCookie(`v1.${crypto.randomUUID()}.${signed.cookieValue.split(".")[2]}`),
+        null
+      );
+    } finally {
+      if (prev === undefined) delete process.env.VISITOR_COOKIE_SECRET;
+      else process.env.VISITOR_COOKIE_SECRET = prev;
+    }
+  });
 });
 
 describe("Asia/Kolkata calendar boundaries & anti-spoofing schemas", () => {
@@ -149,7 +177,7 @@ describe("Asia/Kolkata calendar boundaries & anti-spoofing schemas", () => {
 });
 
 describe("Visitor analytics route handler security & abuse guards", () => {
-  it("rejects spoofed timestamps, spoofed visitor IDs, and malformed cookies with 400", async () => {
+  it("rejects spoofed timestamps and visitor IDs in body and safely skips invalid heartbeat cookies", async () => {
     const spoofTsReq = new Request("https://www.kovaipg.site/api/analytics/visitor", {
       method: "POST",
       headers: {
@@ -172,19 +200,6 @@ describe("Visitor analytics route handler security & abuse guards", () => {
     });
     assert.equal((await postVisitor(spoofIdReq)).status, 400);
 
-    const badCookieReq = new Request("https://www.kovaipg.site/api/analytics/visitor", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-forwarded-for": "10.10.1.3",
-        "user-agent": "Mozilla/5.0 Chrome/131.0",
-        cookie: `${VISITOR_COOKIE_NAME}=injected-arbitrary-id`,
-      },
-      body: JSON.stringify({ path: "/" }),
-    });
-    const badCookieRes = await postVisitor(badCookieReq);
-    assert.equal(badCookieRes.status, 400);
-
     const badHbCookieReq = new Request("https://www.kovaipg.site/api/analytics/heartbeat", {
       method: "POST",
       headers: {
@@ -195,7 +210,27 @@ describe("Visitor analytics route handler security & abuse guards", () => {
       },
       body: JSON.stringify({ path: "/" }),
     });
-    assert.equal((await postHeartbeat(badHbCookieReq)).status, 400);
+    const badHbRes = await postHeartbeat(badHbCookieReq);
+    assert.equal(badHbRes.status, 200);
+    assert.equal(((await badHbRes.json()) as { skipped?: boolean }).skipped, true);
+
+    // Ensure visitor write route uses atomic INSERT ... ON CONFLICT + GREATEST(...)
+    const visitorRoute = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/analytics/visitor/route.ts"),
+      "utf8"
+    );
+    assert.match(visitorRoute, /ON CONFLICT \("visitor_id"\) DO UPDATE/);
+    assert.match(visitorRoute, /GREATEST\("anonymous_visitors"\."last_seen_at"/);
+    assert.match(visitorRoute, /ON CONFLICT \("visitor_id", "day"\) DO UPDATE/);
+
+    // Ensure heartbeat uses atomic conditional UPDATE + GREATEST(...)
+    const hbRoute = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/analytics/heartbeat/route.ts"),
+      "utf8"
+    );
+    assert.match(hbRoute, /GREATEST\("last_seen_at"/);
+    assert.match(hbRoute, /"last_seen_at" < /);
+    assert.match(hbRoute, /ON CONFLICT \("visitor_id", "day"\) DO NOTHING/);
   });
 
   it("ignores obvious bots without returning aggregate metrics and skips missing heartbeat cookie", async () => {
@@ -327,5 +362,36 @@ describe("Visitor deduplication & live window semantics", () => {
     // A returns later -> unique count remains 2
     recordVisit("A", t0 + 600_000);
     assert.equal(visitors.size, 2);
+  });
+
+  it("deduplicates daily, weekly, and same-IP devices accurately across multiple days", () => {
+    const days = new Set<string>();
+    const lifetime = new Set<string>();
+
+    function visitDay(visitorId: string, istDate: string) {
+      lifetime.add(visitorId);
+      days.add(`${visitorId}|${istDate}`);
+    }
+
+    function countUniqueForDates(dates: string[]) {
+      const set = new Set<string>();
+      for (const entry of days) {
+        const [vid, d] = entry.split("|");
+        if (dates.includes(d)) set.add(vid);
+      }
+      return set.size;
+    }
+
+    // Two distinct devices on same Wi-Fi IP -> separate identities A and B
+    visitDay("A", "2027-01-04"); // Mon
+    visitDay("A", "2027-01-05"); // Tue
+    visitDay("A", "2027-01-06"); // Wed
+    visitDay("B", "2027-01-05"); // Tue
+    visitDay("A", "2027-01-05"); // Duplicate Tue refresh
+
+    assert.equal(lifetime.size, 2);
+    assert.equal(countUniqueForDates(["2027-01-04"]), 1);
+    assert.equal(countUniqueForDates(["2027-01-05"]), 2);
+    assert.equal(countUniqueForDates(["2027-01-04", "2027-01-05", "2027-01-06"]), 2); // NOT 4
   });
 });
